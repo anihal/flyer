@@ -1,6 +1,6 @@
 ---
 paths:
-  - "**/*.{ts,tsx,js,jsx,py,go,rs,c,cpp,java,kt,rb,swift}"
+  - "**/*.{ts,tsx,js,jsx,mjs,sql}"
 ---
 # Code Quality Rules
 
