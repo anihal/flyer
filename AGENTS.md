@@ -19,7 +19,7 @@ Your user is the person who gives you the task.
 | Dev server | `npm run dev` (app only) or `npx netlify-cli dev` (app + functions) |
 | Build | `npm run build` |
 | Test (all) | `npm test` |
-| Test (single) | `npx vitest run <path>` |
+| Test (single) | `node --test <path>` |
 | Lint | `npm run lint` |
 | Typecheck | `npx tsc -b` |
 | Static | none |
