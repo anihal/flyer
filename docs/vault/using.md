@@ -1,56 +1,46 @@
 # Using this vault
 
-This vault is agent memory for this project.
-It is not a team wiki, a roadmap, or a design system.
-Canonical docs stay in `docs/*.md`.
-Agents read and write short notes here.
+This vault is agent memory for this project. It is not a team wiki or a design system.
 
-Related notes: [[00-index]], [[overview]], [[gotchas]], [[decisions]].
+Related notes: [[00-index]], [[Flyer]], [[overview]], [[gotchas]], [[decisions]].
+
+## Canonical sources
+
+- [[Flyer]] is the canonical project brief. Other docs link to it. Do not copy it.
+- The build plan and sprints live in `docs/superpowers/plans/`. Do not copy them into the vault.
+- `README.md` is for judges. Keep it short and link to [[Flyer]] for detail.
 
 ## Session start
 
 1. Read [[00-index]].
-2. Read [[using]].
-3. Read [[gotchas]].
-4. Read the matching playbook in `playbooks/`.
+2. Read [[gotchas]].
+3. Read the matching playbook in `playbooks/`, if the task deploys or migrates.
 
-## Task end
+## Write notes at milestones only
 
-1. Write `sessions/YYYY-MM-DD-<topic>.md` from `_templates/session.md`.
-2. Keep the log to 5–10 lines.
-3. Record the goal, the changes, the failures, and the next step.
-4. Add new traps to [[gotchas]].
-5. Add new architecture choices to [[decisions]].
+A milestone is a sprint end, a deploy, or a merged feature. Do not log each small task.
+
+1. At a milestone, write `sessions/YYYY-MM-DD-<topic>.md` from `_templates/session.md`. Keep it to 5–10 lines.
+2. Add each non-obvious bug fix to [[gotchas]] when you fix it.
+3. Add each architecture choice to [[decisions]] when you make it.
+
+## Eval cases (deferred)
+
+Do not write eval cases during the hackathon by default.
+
+1. Write one only when the same agent failure occurs a second time and a test cannot catch it.
+2. Copy `_templates/eval-case.md` to `evals/cases/NNN-<slug>.md`.
 
 ## Edits
 
-1. Agents own the vault.
-2. Fix, merge, or delete notes that are wrong or stale.
-3. Trust the code over notes. Tell your user about each stale note that you fix.
+1. Agents own the vault. Fix, merge, or delete notes that are wrong or stale.
+2. Trust the code over notes. Tell the user about each stale note that you fix.
+3. Commit vault notes in the same commit as the code.
+4. Before submission, check [[overview]] against the code.
 
-## Weekly
-
-1. Check [[overview]] against the code and the README.
-2. Fix stale notes.
-
-## Secrets and canonical docs
+## Secrets
 
 Never put secrets, connection strings, passwords, or personal data in the vault.
-
-Do not copy files from `docs/` into the vault. Link to them instead.
-
-Roadmap and owners live in the issue tracker, not in this vault.
-
-## Eval cases
-
-If the same agent failure repeats and a test cannot catch it, add an eval case.
-
-1. Copy `_templates/eval-case.md`.
-2. Write `evals/cases/NNN-slug.md`.
-
-## Commits
-
-Commit vault notes in the same commit or PR as the code (`AGENTS.md`).
 
 ## Open in Obsidian
 
