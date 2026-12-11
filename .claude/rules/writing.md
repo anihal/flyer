@@ -10,3 +10,4 @@ paths:
 - Use numbered lists for ordered steps. Put a warning before the step it applies to.
 - Use one term for each concept. Do not change to a synonym. Do not use idioms, slang, or metaphors.
 - In code comments, explain *why*, not *what*.
+- Keep quoted user text verbatim, such as the pitch in `docs/vault/Flyer.md`. These rules apply to text you write.
