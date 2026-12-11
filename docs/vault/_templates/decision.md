@@ -1,0 +1,4 @@
+- **YYYY-MM-DD | <Decision title>**
+  - **Reason:** <Why this was chosen>
+  - **Tradeoff:** <What was given up>
+  - **Source:** <File path, PR, or commit>
