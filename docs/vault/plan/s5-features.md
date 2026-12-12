@@ -42,12 +42,23 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Interfaces** · Inspect `confirmBiltCheckout` and the return handler. The current server response contains only status. The redirect supplies the item.
 
-- [ ] Run `node --test src/lib/bilt.test.ts netlify/functions/lib/biltCheckout.test.ts`. Verify with a key-free browser and mocked Checkout only.
-- [ ] Use a fictional completed session for one item and simulate a return for another. Expect unchanged RSVPs. Compare with a matching return for each item.
-- [ ] If a mismatch grants access, mark the release blocked and notify the user before N. The lead owns a separate remediation proposal.
-- [ ] Identify trusted session fields that could bind the purchase to the intended item. Request approval before expanding the Checkout contract or adding storage.
+- [x] Run `node --test src/lib/bilt.test.ts netlify/functions/lib/biltCheckout.test.ts`. Verify with a key-free browser and mocked Checkout only.
+- [x] Use a fictional completed session for one item and simulate a return for another. Expect unchanged RSVPs. Compare with a matching return for each item.
+- [x] If a mismatch grants access, mark the release blocked and notify the user before N. The lead owns a separate remediation proposal.
+- [x] Identify trusted session fields that could bind the purchase to the intended item. Request approval before expanding the Checkout contract or adding storage.
 - [ ] Keep independent planning and local feature work separate from the blocked release. Repeat the mismatch check after remediation and in Q.
-- [ ] Commit `Record Checkout session matching preflight` with the result and any needed escalation.
+- [x] Commit `Record Checkout session matching preflight` with the result and any needed escalation.
+
+**Result (2026-12-12, mocked Checkout, key-free dev at 390×844): BLOCKED.**
+- Unit tests: `node --test src/lib/bilt.test.ts netlify/functions/lib/biltCheckout.test.ts` → 19 pass.
+- Script: `.playwright-mcp/t1a-session-matching.cjs` (ignored). The mock reports one session as `COMPLETED`, as if it paid for drop A only.
+- Matching return for drop A → "Going ✓". Expected.
+- Same session returned as drop B → "Going ✓". **Mismatch grants access.**
+- Same session returned as `bilt_claimed=crawl` → "You're on the crawl ✓". **Mismatch grants access.**
+- Cause: `GET /api/bilt-checkout` returns only `{ status }`, and `App.tsx` trusts `flyer`/`crawl` from the redirect URL.
+- Trusted fields that could bind it: the server writes `orderId = flyer_<itemType>_<id>_<epochMs>` and `lineItems[0].integratorSkuId` when it creates the session. If Bilt's session read echoes `orderId` (not yet confirmed live), the GET can take `itemType` and `id` and return `COMPLETED` only when `orderId` starts with `flyer_<itemType>_<id>_`. No storage is needed.
+- Escalation: the user was asked to approve that Checkout contract change. Impact is low today, because a Drop RSVP and a crawl join are free, but the demo claims they are paid.
+
 
 ## Wave N — Bilt and map access
 
