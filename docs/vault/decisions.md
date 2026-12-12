@@ -2,6 +2,10 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Verify seed identities before upserting profiles**
+  - A duplicate email can belong to another account. Check the existing Auth ID and email before writing related rows.
+  - Use each table’s primary key for repeatable upserts in `scripts/seed.ts`.
+
 - **2026-12-12 | Share profile initialization across concurrent reads**
   - The app requests users, friendships and RSVPs in parallel. Each waits for the same profile promise so the demo trigger finishes first.
   - Clear the promise after a failure to allow another attempt. Replace it after a display name change.
