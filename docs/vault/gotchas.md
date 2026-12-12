@@ -12,6 +12,21 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
   - **Cause:** MapLibre CSS sets `position: relative` on the container and beats Tailwind layered classes. Vite pre-bundling breaks the worker URL.
   - **Fix:** Position a wrapper div, not the map container (`src/App.tsx`). Exclude `maplibre-gl` from `optimizeDeps` (`vite.config.ts`).
 
+- **2026-12-11 | oxlint warns `react(set-state-in-effect)`**
+  - **Problem:** `npm run lint` warned on `setState` calls inside `useEffect` in `src/App.tsx`.
+  - **Cause:** oxlint enforces the React rule against synchronous `setState` in an effect body.
+  - **Fix:** Adjust state during render behind a guard (see the deep-link and "just ended" blocks in `src/App.tsx`). Keep effects for external sync only, such as `history.replaceState`.
+
+- **2026-12-11 | Playwright MCP says "Browser is already in use"**
+  - **Problem:** Every Playwright MCP call failed, so the UI check could not run.
+  - **Cause:** Another session holds the shared Playwright Chrome profile.
+  - **Fix:** Close the other session. Otherwise run headless Chrome with a temp profile and drive it over CDP (`--remote-debugging-port`) with Node's built-in `WebSocket`.
+
+- **2026-12-11 | Share test shows no toast in headless Chrome**
+  - **Problem:** Clicking Share showed no "Link copied" toast.
+  - **Cause:** Mobile emulation exposes `navigator.share`, so the share sheet path runs. A JS `.click()` also lacks user activation, so clipboard writes fail.
+  - **Fix:** Use a real `Input.dispatchMouseEvent` click, and remove `navigator.share` to test the clipboard path.
+
 - **2026-12-11 | New Netlify site returns 401**
   - **Problem:** `flyer-nyc.netlify.app` served a "Login Redirect" page with HTTP 401.
   - **Cause:** The team default turns on team-login protection (`sso_login: true`) for new projects.
