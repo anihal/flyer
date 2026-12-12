@@ -2,6 +2,10 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | Invalid local start times can break the profile**
+  - A malformed saved timestamp can reach `nightKey` during render. Skip invalid dates in `listMyGoingVisits` before calculating the streak.
+  - See `src/lib/backend/visits.test.ts`.
+
 - **2026-12-12 | String search links expire and extraction can return invalid dates**
   - Google results can use six-hour redirects. Save the fetch response’s `x-final-url`. Skip unresolved redirects even with a custom API host.
   - One page returned a URL as `startsAt`. Require a date pattern in the schema and validate timestamps before normalization.
