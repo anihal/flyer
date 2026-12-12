@@ -136,11 +136,11 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Done (production seeded and verified) |
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
 | **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Done |
-| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Production deployed. Video and submission pending. |
+| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Production redeployed with String. Freeze and submission deferred. |
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-12. Production runs the merged waves K and L with the MapLibre worker fix. Both guest checkout sessions opened in staging. Payment, live returns and member OAuth remain unverified. The user owns the video. Devpost submission remains open.
+Status as of 2026-12-12. Production enables String alongside NYC permits. Member OAuth and local personalization passed. Both guest sessions opened, but the staging password prompt blocked payment and live returns. The user owns the video and plans more features before Devpost submission.
 
 ---
 

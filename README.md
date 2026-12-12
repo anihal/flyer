@@ -16,7 +16,9 @@ Rent Day gives members a reason to open Bilt on the first of the month. Flyer gi
 
 Bilt can use its existing loyalty and partner data to bring members to neighborhood venues between rent payments.
 
-The public app shows the disconnected fallback. The local demo uses a snapshot from Bilt Member MCP. Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer checks for `COMPLETED` before changing the RSVP to “Going ✓”. We verified that both staging sessions open. Payment and the live return flow remain unverified.
+The public app shows the disconnected fallback. We verified the local banner and profile with a consented Bilt Member MCP snapshot. The demo neighborhood is selected manually.
+
+Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer checks for `COMPLETED` before changing the RSVP to “Going ✓”. Both sessions opened in staging. A password prompt on the hosted page blocked payment and live return verification. Keep the API client secret on the server.
 
 #### Run the Bilt demo locally
 
@@ -46,7 +48,7 @@ Find a flyer, go out and post your own. Friends see an in-app banner and can joi
 
 ### String / live web
 
-NYC Open Data supplies permits and NYC Planning GeoSearch finds coordinates. Both the permit source and String implement [EventSource](netlify/functions/lib/sources/types.ts). The public deployment uses NYC permits. Set `STRING_API_KEY` to add String search and extraction. String takes priority when URLs match.
+NYC Open Data supplies permits and NYC Planning GeoSearch finds coordinates. Both the permit source and String implement [EventSource](netlify/functions/lib/sources/types.ts). Production enables both sources. For local ingestion, set `STRING_API_KEY` to add String search and extraction. String takes priority when URLs match.
 
 ### Netlify
 

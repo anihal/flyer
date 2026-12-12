@@ -1,6 +1,6 @@
 # Overview
 
-Waves K and L merged into main. S4 wave L added the opening map flight, neighborhood stamps and judge setup instructions. See [[plan/index]] for task status. Wave J verified the app against Supabase. Wave K added ingestion and expiry. Production runs the NYC permit source. Netlify lists both schedules. The String key remains local.
+Waves K and L merged into main. S4 wave L added the opening map flight, neighborhood stamps and judge setup instructions. See [[plan/index]] for task status. Wave J verified the app against Supabase. Wave K added ingestion and expiry. Production enables NYC permits and String. Netlify lists both schedules.
 
 ## Local setup and build
 1. Use Node 22.18+ and run `npm install`.
@@ -20,8 +20,8 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
 - **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes after publication.
 - **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. Set `STRING_API_KEY` to enable String. `STRING_API_URL` defaults to `https://request.usestring.ai`. String wins duplicate URLs.
-- **Bilt Checkout** — Both guest sessions opened in staging. Payment and live returns remain unverified. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
-- **Bilt Member MCP (UI done in B2):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
+- **Bilt Checkout** — Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
+- **Bilt Member MCP (verified locally):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
 - `src/main.tsx` — React entry.
@@ -65,4 +65,4 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 |---|---|---|
 | Vite | Local demo or Supabase. Dev builds can read a Bilt member snapshot. | http://localhost:5173 |
 | Netlify Dev | Same backend choices plus Functions and staging Checkout with credentials. Store the snapshot on this origin for Checkout. | http://localhost:8888 |
-| Production | Netlify deploy of `c5d66d1` with Supabase and NYC permits. Public builds ignore member snapshots. | https://flyer-nyc.netlify.app |
+| Production | Netlify deploy of `6515918` with Supabase, NYC permits and String. Public builds ignore member snapshots. | https://flyer-nyc.netlify.app |
