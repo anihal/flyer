@@ -1,6 +1,6 @@
 # Overview
 
-S4 wave L added the opening map flight, neighborhood stamps and judge setup instructions. See [[plan/index]] for task status. Wave J verified the app against Supabase. Wave K added ingestion and expiry. Production schedules and live Bilt staging Checkout still need verification.
+Waves K and L merged into main. S4 wave L added the opening map flight, neighborhood stamps and judge setup instructions. See [[plan/index]] for task status. Wave J verified the app against Supabase. Wave K added ingestion and expiry. Production schedules and live Bilt staging Checkout still need verification.
 
 ## Local setup and build
 1. Use Node 22.18+ and run `npm install`.
@@ -36,7 +36,7 @@ S4 wave L added the opening map flight, neighborhood stamps and judge setup inst
 - `netlify/functions/bilt-checkout.mts` + `lib/biltCheckout.ts` — Server-side Bilt Checkout: `POST` creates a session, `GET ?sessionId=` returns `{ status }`.
 - `src/lib/time.ts` — NYC night rule, active/now/soon checks, time labels.
 - `src/lib/{streak,filters,share,pinStyle}.ts` — Pure logic with `node --test` tests.
-- `src/lib/rewards.ts` — Counts distinct NYC nights by neighborhood for Going RSVPs once the event starts.
+- `src/lib/rewards.ts` — Counts distinct NYC nights by neighborhood. `App.tsx` passes only Going events that have started.
 - `src/lib/backend/index.ts` — Selects `local.ts` or `supabase.ts`. The Supabase backend uploads photos to `flyer-images`.
 - `netlify/functions/lib/supabaseAdmin.ts` — Server-only client using `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - `netlify/functions/lib/sources/types.ts` — Shared `RawEvent` and `EventSource` interfaces.
