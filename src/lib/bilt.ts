@@ -1,0 +1,94 @@
+/// <reference types="vite/client" />
+// Bilt track, browser side. Checkout runs only through /api/bilt-checkout.
+// Member context comes from localStorage in dev only (plan Contract: Bilt member context).
+
+export type BiltItemType = 'drop' | 'crawl'
+export interface BiltCheckoutRequest { itemType: BiltItemType; id: string; title: string }
+export interface BiltCheckoutSession { sessionId: string; checkoutUrl: string }
+export interface BiltPartner { name: string; neighborhood: string | null; offer: string | null; url: string }
+export interface BiltMemberContext {
+  connected: boolean
+  pointsBalance: number | null
+  tierName: string | null
+  nextTierName: string | null
+  pointsToNextTier: number | null
+  neighborhood: string | null
+  partners: BiltPartner[]
+}
+
+export const BILT_DISCONNECTED: BiltMemberContext = Object.freeze({
+  connected: false, pointsBalance: null, tierName: null, nextTierName: null,
+  pointsToNextTier: null, neighborhood: null, partners: Object.freeze([]) as unknown as BiltPartner[],
+})
+
+const STORAGE_KEY = 'flyer.bilt'
+const API_PATH = '/api/bilt-checkout'
+const MAX_PARTNERS = 3
+const MAX_TEXT = 200
+const PARTNER_URL_PREFIX = 'https://www.bilt.com/rewards/merchant/'
+
+function text(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() && v.length <= MAX_TEXT ? v : null
+}
+
+function count(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null
+}
+
+function parsePartner(raw: unknown): BiltPartner | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const p = raw as Record<string, unknown>
+  const name = text(p.name)
+  // Only Bilt merchant pages: this URL becomes a link in the UI.
+  const url = typeof p.url === 'string' && p.url.startsWith(PARTNER_URL_PREFIX) && p.url.length <= MAX_TEXT ? p.url : null
+  if (!name || !url) return null
+  return { name, neighborhood: text(p.neighborhood), offer: text(p.offer), url }
+}
+
+export function parseBiltMemberContext(raw: unknown): BiltMemberContext {
+  if (typeof raw !== 'object' || raw === null) return BILT_DISCONNECTED
+  const r = raw as Record<string, unknown>
+  if (r.connected !== true) return BILT_DISCONNECTED
+  const partners = Array.isArray(r.partners) ? r.partners.slice(0, MAX_PARTNERS).map(parsePartner) : []
+  return {
+    connected: true,
+    pointsBalance: count(r.pointsBalance),
+    tierName: text(r.tierName),
+    nextTierName: text(r.nextTierName),
+    pointsToNextTier: count(r.pointsToNextTier),
+    neighborhood: text(r.neighborhood),
+    partners: partners.filter((p): p is BiltPartner => p !== null),
+  }
+}
+
+export function loadBiltMemberContext(): BiltMemberContext {
+  if (!import.meta.env?.DEV || typeof localStorage === 'undefined') return BILT_DISCONNECTED
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? parseBiltMemberContext(JSON.parse(raw)) : BILT_DISCONNECTED
+  } catch {
+    // Bad JSON or blocked storage: show the disconnected state, never crash the map.
+    return BILT_DISCONNECTED
+  }
+}
+
+export async function startBiltCheckout(req: BiltCheckoutRequest, fetchFn: typeof fetch = fetch): Promise<BiltCheckoutSession> {
+  const res = await fetchFn(API_PATH, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  })
+  if (!res.ok) throw new Error(`Bilt Checkout failed (${res.status})`)
+  const body = (await res.json()) as Partial<BiltCheckoutSession>
+  if (typeof body.sessionId !== 'string' || typeof body.checkoutUrl !== 'string') {
+    throw new Error('Bilt Checkout returned an invalid session')
+  }
+  return { sessionId: body.sessionId, checkoutUrl: body.checkoutUrl }
+}
+
+export async function confirmBiltCheckout(sessionId: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  const res = await fetchFn(`${API_PATH}?sessionId=${encodeURIComponent(sessionId)}`)
+  if (!res.ok) return false
+  const body = (await res.json()) as { status?: unknown }
+  return body.status === 'COMPLETED'
+}

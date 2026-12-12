@@ -37,6 +37,15 @@ body { background: var(--color-ink); color: var(--color-paper); -webkit-font-smo
   animation: flyer-pulse 1.6s ease-out infinite;
 }
 
+@keyframes badge-pop {
+  50% { scale: 1.4; }
+}
+
+/* Replayed by a key change on the "going" badge when its count grows. */
+.flyer-badge-pop {
+  animation: badge-pop 300ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation: none !important;
