@@ -81,22 +81,23 @@ function memoryStorage() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
 }
 
-test('demoCheckoutEnabled is off by default and remembers ?checkout=demo for the tab', () => {
+test('demoCheckoutEnabled is on by default and ?checkout=live switches the tab to the real redirect', () => {
   const tab = memoryStorage()
-  assert.equal(demoCheckoutEnabled('', tab), false)
-  assert.equal(demoCheckoutEnabled('?flyer=f1', tab), false)
-  assert.equal(demoCheckoutEnabled('?checkout=demo', tab), true)
   assert.equal(demoCheckoutEnabled('', tab), true)
+  assert.equal(demoCheckoutEnabled('?flyer=f1', tab), true)
   assert.equal(demoCheckoutEnabled('?checkout=live', tab), false)
   assert.equal(demoCheckoutEnabled('', tab), false)
+  assert.equal(demoCheckoutEnabled('?checkout=demo', tab), true)
+  assert.equal(demoCheckoutEnabled('', tab), true)
 })
 
 test('demoCheckoutEnabled works without storage and when storage throws', () => {
-  assert.equal(demoCheckoutEnabled('?checkout=demo', undefined), true)
-  assert.equal(demoCheckoutEnabled('', undefined), false)
-  const blocked = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => {} }
+  assert.equal(demoCheckoutEnabled('', undefined), true)
+  assert.equal(demoCheckoutEnabled('?checkout=live', undefined), false)
+  const blocked = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => { throw new Error('blocked') } }
+  assert.equal(demoCheckoutEnabled('?checkout=live', blocked), false)
   assert.equal(demoCheckoutEnabled('?checkout=demo', blocked), true)
-  assert.equal(demoCheckoutEnabled('', blocked), false)
+  assert.equal(demoCheckoutEnabled('', blocked), true)
 })
 
 test('addDemoPaid records covered events and loadDemoPaid reads them back', () => {

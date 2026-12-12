@@ -206,7 +206,7 @@ export default function App() {
   const tonightShownRef = useRef(false)
   const checkoutPending = useRef(false)
   const biltReturnHandledRef = useRef(false)
-  // Simulated checkout for the demo (?checkout=demo). Read once on mount.
+  // Payment-success flow by default while Bilt staging is locked. ?checkout=live restores the redirect. Read once on mount.
   const [demoCheckoutMode] = useState(() => demoCheckoutEnabled(window.location.search))
   const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
   const [demoPaid, setDemoPaid] = useState(loadDemoPaid)
