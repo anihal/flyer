@@ -1,4 +1,5 @@
 import { VibeIcon } from './FlyerPin.tsx'
+import { useDesktop } from '../state/useDesktop.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { BiltPartner } from '../lib/bilt.ts'
@@ -40,6 +41,7 @@ interface FlyerCardProps {
 }
 
 export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, inviteSlot, nightSlot, presenceSlot, soldOut, onClaimDrop, onClose }: FlyerCardProps) {
+  const desktop = useDesktop()
   const [toast, setToast] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -100,12 +102,13 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
     <>
       <section
         aria-label={flyer.title}
-        className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
+        className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[60vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
         style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
       >
         <button
           type="button"
           aria-label="Close"
+          autoFocus={desktop}
           onClick={onClose}
           className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-xl leading-none"
         >
@@ -127,7 +130,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
 
         {flyer.image_url && <img src={flyer.image_url} alt="" className="mb-3 h-40 w-full rounded-lg object-cover" />}
 
-        <h2 className="min-h-10 pr-24 font-display text-2xl leading-tight">{flyer.title}</h2>
+        <h2 className="min-h-10 pr-24 font-display text-2xl leading-tight lg:wrap-anywhere">{flyer.title}</h2>
         {memoryOnly && <p role="status" className="text-sm">Storage unavailable. Save changes last for this visit only.</p>}
 
         {flyer.description && <p className="mt-2 text-sm leading-snug break-words">{flyer.description}</p>}
@@ -146,7 +149,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
           <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 font-hand text-paper">
             <VibeIcon vibe={flyer.vibe} className="size-4" />{flyer.vibe}
           </span>
-          {flyer.address && <span>{flyer.address}</span>}
+          {flyer.address && <span className="lg:wrap-anywhere">{flyer.address}</span>}
         </div>
         <p className="mt-1 text-sm text-ink/70">
           {walkMinutes(meters)} min walk · {km} km

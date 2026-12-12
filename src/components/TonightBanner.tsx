@@ -31,7 +31,7 @@ export function TonightBanner({ message, bilt, onTap, onDismiss }: TonightBanner
   return (
     <div
       role="status"
-      className="absolute inset-x-0 z-10 mx-auto flex w-fit max-w-[calc(100%-32px)] animate-[sheet-up_220ms_ease-out] items-center rounded-full bg-ink text-paper shadow-lg ring-2 ring-volt"
+      className="absolute inset-x-0 lg:left-(--rail) lg:top-6! lg:max-w-[calc(100%-var(--rail)-32px)] z-10 mx-auto flex w-fit max-w-[calc(100%-32px)] animate-[sheet-up_220ms_ease-out] items-center rounded-full bg-ink text-paper shadow-lg ring-2 ring-volt"
       style={{ top: 'calc(max(16px, env(safe-area-inset-top)) + 140px)' }}
     >
       <button type="button" onClick={onTap} className="flex min-h-11 items-center gap-2 py-2 pl-4 pr-1 text-left text-sm">

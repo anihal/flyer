@@ -45,7 +45,7 @@ export function DiscoveryControls({ query, neighborhoods, count, hasSponsors, on
         event.preventDefault()
         onClose()
       }}
-      className="fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] space-y-2 overflow-y-auto rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl"
+      className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] space-y-2 overflow-y-auto rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl lg:space-y-4 lg:pt-4"
       style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <div className="flex items-center gap-2">
