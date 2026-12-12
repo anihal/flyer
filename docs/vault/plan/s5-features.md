@@ -173,6 +173,9 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 ### Task T1 — Verify the release candidate (S5 Q, P0)
 
+- [ ] **Q baseline gate before R** · Record the verified baseline, outstanding live checks and rollback limitations in the dated session. Commit the vault update before starting [referrals](./s5-referrals.md).
+- [ ] **Q resumes after T or U** · Repeat the completed checks below against the final candidate. Verify regular sharing and RSVPs work during referral outages. Leave unresolved live checks open.
+
 **Local results** · Candidate `1c547bb` includes B3, B4, F12–F15, R2 and the D10 catalog. Previous production build `b3d2470` lacks purchase matching.
 Lint, typecheck, build, 160 tests and 48 focused checks passed. Chrome at both mobile sizes passed selection, search, picks, Friends, saving, posting and sharing.
 All 12 mocked Drop and Crawl outcomes passed. Hosted staging, live cross-client testing and the expanded Supabase seed remain pending. Keep M paused.
