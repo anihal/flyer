@@ -32,6 +32,7 @@ import { isActive } from './lib/time.ts'
 import { addDemoPaid, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, loadDemoPaid, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
 import { DemoCheckoutSheet } from './components/DemoCheckoutSheet.tsx'
+import { PassTicket } from './components/PassTicket.tsx'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
@@ -391,7 +392,7 @@ export default function App() {
       const covered = current.itemType === 'drop'
         ? [current.id]
         : data.stops.filter((s) => s.crawl_id === current.id).map((s) => s.flyer_id)
-      setDemoPaid(addDemoPaid(demoPaid, covered, current.itemType))
+      setDemoPaid(addDemoPaid(demoPaid, covered, { itemType: current.itemType, itemId: current.id, title: current.title }))
       settle?.resolve()
     } catch (e) {
       setToast('Could not save your demo checkout')
@@ -417,7 +418,7 @@ export default function App() {
   })
   // Shared by a confirmed Bilt return and a completed simulated checkout.
   const applyBiltClaim = useCallback(async (itemType: BiltItemType, id: string, simulated: boolean): Promise<void> => {
-    const done = simulated ? 'Demo payment successful. ' : ''
+    const done = simulated ? 'Payment successful. ' : ''
     if (itemType === 'drop') {
       // On a real return F4 already toasts "That flyer has ended" for an ended drop.
       if (!flyersRef.current.some((f) => f.id === id)) {
@@ -693,17 +694,12 @@ export default function App() {
           origin={origin}
           onClose={() => setSelectedId(null)}
           onClaimDrop={selectedGoing ? undefined : () => openBiltCheckout('drop', selected.id, selected.title)}
-          simulatedCheckout={demoCheckoutMode}
           inviteSlot={incoming ? undefined : invitePanel}
           rsvpSlot={
             <>
             {incoming && invitePanel}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
-            {selectedGoing && demoPaid[selected.id] && (
-              <p className="mb-2 w-fit rounded-lg bg-hot px-2 py-1 text-xs font-semibold uppercase tracking-wide text-paper">
-                Paid · Demo · {demoPaid[selected.id] === 'drop' ? 'Bilt Drop' : 'Crawl Pass'}
-              </p>
-            )}
+            {selectedGoing && demoPaid[selected.id] && <PassTicket {...demoPaid[selected.id]} />}
             <FriendsGoing
               key={selected.id}
               flyerId={selected.id}
@@ -802,7 +798,6 @@ export default function App() {
           joined={crawlJoined}
           onJoin={() => joinCrawl(crawl.id)}
           onReservePass={() => openBiltCheckout('crawl', crawl.id, crawl.title)}
-          simulatedCheckout={demoCheckoutMode}
           onSelectStop={showFlyer}
           onClose={() => setCrawlOpen(false)}
         />
@@ -829,6 +824,7 @@ export default function App() {
       {demoCheckout && (
         <DemoCheckoutSheet
           itemType={demoCheckout.itemType}
+          itemId={demoCheckout.id}
           title={demoCheckout.title}
           onContinue={() => void finishDemoCheckout()}
         />
