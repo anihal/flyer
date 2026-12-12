@@ -17,23 +17,23 @@
 - Mobile-first. Verify UI at 390x844. Check small screens at 375x667.
 - The app must run with no keys (local backend + seed data).
 - Tests: `node --test` only. No vitest or jest. UI is verified in a browser with Playwright, not unit tests.
-- Files shared with Node (`src/lib/*`, `src/data/*`, `netlify/*`, `scripts/*`) import with explicit `.ts` extensions.
+- Files shared with Node (`src/lib/*`, `src/data/*`, `netlify/*`, `scripts/*`) import with explicit `.ts` extensions, use `import type` for type-only imports, and avoid TS `enum` or parameter properties.
 - Allowed deps: react, maplibre-gl, @supabase/supabase-js, tailwindcss, @netlify/functions. Any other dep needs user approval.
 - Ask the user before applying a migration or running the seed script against Supabase (AGENTS.md).
 - Commits: user's git identity only. No `Co-Authored-By` trailer and no AI mention.
 - Every task ends with the AGENTS.md verification loop before its commit: `npm run lint`, `npm run typecheck`, `npm run build`, and `npm test` when tests exist. UI tasks add the Playwright MCP check. Where a task step lists only `npx tsc -b` and `npm run lint`, run the full loop.
 - Only files at the top level of `netlify/functions/` deploy as functions. Put helpers, tests, and fixtures in `netlify/functions/lib/`.
-- MapLibre: keep the map container inside an `absolute inset-0` wrapper. Keep `optimizeDeps.exclude: ['maplibre-gl']` (see vault gotchas).
+- MapLibre: keep the map container inside an `absolute inset-0` wrapper. Keep `optimizeDeps.exclude: ['maplibre-gl']` (see vault gotchas). Never apply CSS transforms or animations to MapLibre's outer marker `el`—apply them only to the inner `<button>`.
 - Do not impersonate real venues, brands, or people in seed data. Invent names.
 - Do not use the NYC Parks JSON feed: its robots.txt disallows `/xml/` and `*json`.
 
 ## Review Focus
 
-1. **Source timestamps are NYC local time with no offset.** Parsing them as UTC shifts every web event by 5 hours. Pinned by N4 `nyLocalToUtcIso` tests (December and July).
-2. **Late-night boundaries.** At 2am Saturday, the streak must still count Friday night, and a 9pm–1am flyer must stay active at 12:30am. Pinned by D1 `nightKey`/`isActive` tests and the D2 "2am" test.
-3. **A failing or duplicate-heavy source run.** Ingest must not wipe the map, block other sources, or send one URL twice in an upsert batch. Pinned by N6 "one source failing", "all sources fail", and "duplicates" tests.
+1. **Source timestamps are NYC local time with no offset.** Parsing them as UTC shifts every web event by 5 hours. Pinned by N4 `nyLocalToUtcIso` tests (December and July) and N5 String timestamp normalization.
+2. **Late-night and timezone boundaries.** At 2am Saturday ET (even when the server is UTC or the browser is PST), the streak must still count Friday night, and a 9pm–1am flyer must stay active at 12:30am. Pinned by D1 `nightKey`/`isActive` tests and the D2 "2am" test.
+3. **A failing or duplicate-heavy source run.** Ingest must not wipe the map, block other sources, send empty upserts, or send one URL twice in an upsert batch. Pinned by N6 "one source failing", "all sources fail", "empty batch", and "duplicates" tests.
 4. **Geolocation denied or slow.** The app must fall back to the Bilt HQ point within 9 s and show a note, not hang. Pinned by the F1 guard and the F5 no-permission browser check.
-5. **A flyer that ends while its card is open, or a deep link to an ended flyer.** The card must close with a toast, not show stale data. Pinned by F4 `/?flyer=bogus` check and F8 clock fast-forward check.
+5. **A flyer that ends while its card is open, or a deep link to an ended flyer.** The card must close with a toast, not show stale data, and valid deep links must not falsely toast before initial data loads. Pinned by F4 `/?flyer=bogus` + `/?flyer=<valid>` checks and F8 clock fast-forward check.
 
 ---
 
@@ -42,17 +42,17 @@
 Names below are binding for every task. Each task's **Interfaces** block repeats what it needs.
 
 ### Decisions
-- **Ended flyers:** the app hides flyers with `ends_at <= now`, and re-checks every 60 s. `expire-flyers` deletes web flyers that ended more than 24 h ago and user flyers that ended more than 7 days ago. The 7-day window keeps past RSVPs for streaks.
-- **Night:** a night runs 5:00pm to 4:59am, dated by its start day. Times 5:00am–4:59pm map to the same date (the upcoming night).
-- **Streak:** consecutive nights, ending tonight or last night, with a 'going' RSVP on a flyer that started that night.
+- **Ended flyers:** the app hides flyers with `ends_at <= now`, and re-checks every 60 s. `expire-flyers` deletes both web and user flyers that ended more than 7 days ago. Keeping ended web flyers for 7 days prevents `on delete cascade` on `rsvps` from breaking streaks.
+- **Night:** a night runs 5:00pm to 4:59am in `America/New_York`, dated by its start day. Times 5:00am–4:59pm ET map to the same date (the upcoming night).
+- **Streak:** consecutive NYC nights, ending tonight or last night, with a 'going' RSVP on a flyer that started that night.
 - **Filters:** "Happening now" and "Starting soon" combine with OR. "Walking distance" combines with AND. Inactive flyers are always dropped. Sort: boosted first, then `starts_at` ascending.
 - **Starting soon:** starts within 60 minutes. Seed "soon" flyers start 15–55 min after `now`.
 - **Join crawl:** sets 'going' RSVPs on every stop. No extra table.
 - **Web dedupe:** `flyers.source_url` has a plain `UNIQUE` constraint plus `CHECK ((source = 'web') = (source_url is not null))`. A partial index breaks supabase-js `onConflict`.
-- **Deployed demo social graph:** an `after insert on users` trigger befriends the seed users and copies the demo user's past 'going' RSVPs, so a fresh anonymous visitor sees friends and a 3-night streak.
-- **Live web sources:** NYC Open Data "NYC Permitted Event Information" (Socrata `tvpp-9vvx`), geocoded with NYC Planning GeoSearch v2. Both are key-free. The String source (usestring.ai) goes first when `STRING_API_KEY` is set. String is a web search + fetch API, not an events API: the source searches for tonight's NYC events, then fetches each result with a JSON-schema extraction.
+- **Deployed demo social graph:** an `after insert on users` trigger befriends existing seed users and copies the demo user's past 'going' RSVPs, so a fresh anonymous visitor sees friends and a 3-night streak. The trigger skips when `new.id` is a seed user and ignores missing seed rows so it never fails before or during seeding.
+- **Live web sources:** NYC Open Data "NYC Permitted Event Information" (Socrata `tvpp-9vvx`), geocoded with NYC Planning GeoSearch v2. Both are key-free. The String source (usestring.ai) goes first when `STRING_API_KEY` is set. Sources run concurrently with a 20 s per-source wall-clock budget to stay under Netlify's 30 s limit.
 - **Seed graph trigger:** approved by the user (2026-12-11).
-- **Seeding Supabase:** run the seed script once, at the end (S5), just before the prod deploy.
+- **Seeding Supabase:** run `scripts/seed.ts` in S2 right after D9 (with user approval) so auth, RLS, and trigger behavior are verified early, not at 2am Sunday.
 - **Fallback location:** keep the approximate Midtown point. Do not change it.
 - **Ingest-now header:** `x-ingest-secret`.
 
@@ -100,17 +100,19 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 
 | Sprint (ET) | Wave | Tasks |
 |---|---|---|
-| **S0** Fri 5–7pm | — | N1 (user steps), T0 |
-| **S1** Fri 7pm–1am | A | D1, D4, D7, N2, F1, F3a |
-| | B | D2, D3, N3, N5 |
-| | C | D5, N4, N6 |
-| | D | D6, N7 |
+| **S0** Fri 7–8pm | — | N1 (user steps) ∥ T0 |
+| **S1** Fri 8pm–1am | A | D1, D4, F1, F3a |
+| *(demoable local map tonight)* | B | D2, D3 |
+| | C | D5 |
+| | D | D6 |
 | | E (serial) | F2 → F3 → F4 |
-| **S2** Sat 9am–2pm | F | D9 (needs keys) ∥ F5, F6, F7 (component files in parallel; lead wires App.tsx serially) |
-| | G | F8 |
-| **S3** Sat 2–9pm | H | N8, F9 ∥ F10 |
-| **S4** Sat 9pm–2am | I | F11, N9, R1 (stretch) |
-| **S5** Sun 2–8am | J | D8 (seed Supabase) → N10 (freeze 4am, video, submit 7:30am) |
+| **S2** Sat 9am–2pm | F | D7 ∥ F5, F6, F7 (component files in parallel; lead wires App.tsx serially) |
+| *(Supabase + core UX)* | G | D9 (needs keys) ∥ N2 ∥ F8 |
+| | H | D8 (seed Supabase) ∥ N3 ∥ N4 |
+| **S3** Sat 2–9pm | I | N5 ∥ N6 ∥ F9 ∥ F10 |
+| *(live web + crawls + retention)* | J | N7 → N8 *(test live ingest Sat 6–11pm ET & capture live-web clip)* |
+| **S4** Sat 9pm–2am | K | F11 ∥ N9 ∥ R1 (stretch) |
+| **S5** Sun 2–8am | L | N10 (freeze 4am, video, submit 7:30am) |
 
 ---
 
@@ -124,7 +126,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 - [ ] **Step 2:** Run `npx netlify-cli sites:create --name flyer-nyc`. If the name is taken, use `flyer-nyc-2026`.
 - [ ] **Step 3:** Run `npx netlify-cli deploy --build`. Expected: a "Website draft URL". Open it at 390x844 and see the dark Manhattan map.
 - [ ] **Step 4:** Run `npx netlify-cli deploy --build --prod`. Expected: "Website URL: https://flyer-nyc.netlify.app" (or the chosen name).
-- [ ] **Step 5 (user):** Create a Supabase project (us-east-1). Enable Authentication → Anonymous sign-ins. Copy the Project URL, anon key, and service_role key.
+- [ ] **Step 5 (user):** Create a Supabase project (us-east-1). Enable Authentication → Anonymous sign-ins. Increase Authentication → Rate Limits for anonymous sign-ins (shared hackathon Wi-Fi puts all phones on one IP). Copy the Project URL, anon key, and service_role key.
 - [ ] **Step 6:** Write `.env.example` with all 8 vars, empty values, and one comment each. Mark `VITE_` vars "browser" and the rest "server only". Mark `VITE_MAP_STYLE_URL` and `STRING_*` optional.
 - [ ] **Step 7 (user):** Fill `.env`. Generate `INGEST_SECRET` with `openssl rand -hex 24`. Run `npx netlify-cli env:import .env`. Verify with `npx netlify-cli env:list` (names only).
 - [ ] **Step 8:** Commit: `git add .env.example docs/vault/playbooks/deploy.md` → "Add env example and record Netlify site".
@@ -133,27 +135,27 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 **Files:** Modify `tsconfig.app.json`, `tsconfig.node.json`, `src/lib/geo.ts`.
 **Interfaces:** Produces: test files under `src/` and `.mts` functions are typechecked by `npx tsc -b`. `geo.ts` imports cleanly under Node.
 
-- [ ] **Step 1:** In `tsconfig.app.json`, add `"exclude": ["src/**/*.test.ts"]`.
-- [ ] **Step 2:** In `tsconfig.node.json`, set `include` to `["vite.config.ts", "netlify/**/*.ts", "netlify/**/*.mts", "scripts/**/*.ts", "src/**/*.test.ts"]`.
+- [ ] **Step 1:** In `tsconfig.app.json`, add `"exclude": ["src/**/*.test.ts"]` and ensure `"allowImportingTsExtensions": true` and `"verbatimModuleSyntax": true` are set.
+- [ ] **Step 2:** In `tsconfig.node.json`, set `include` to `["vite.config.ts", "netlify/**/*.ts", "netlify/**/*.mts", "scripts/**/*.ts", "src/**/*.test.ts"]`, and ensure `"allowImportingTsExtensions": true` and `"verbatimModuleSyntax": true` are set.
 - [ ] **Step 3:** In `src/lib/geo.ts`, read `import.meta.env?.VITE_MAP_STYLE_URL`. If the node config still fails to typecheck, add `/// <reference types="vite/client" />` to `geo.ts`.
 - [ ] **Step 4:** Run `node -e "import('./src/lib/geo.ts').then(m => console.log(m.MAP_STYLE_URL))"`. Expected: the CARTO URL, no TypeError.
 - [ ] **Step 5:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
-- [ ] **Step 6:** Commit: `git add tsconfig.app.json tsconfig.node.json src/lib/geo.ts src/lib/types.ts` → "Typecheck tests and functions; make geo.ts Node-safe".
+- [ ] **Step 6:** Commit: `git add tsconfig.app.json tsconfig.node.json src/lib/geo.ts` → "Typecheck tests and functions; make geo.ts Node-safe".
 
 ---
 
-## S1 — Foundations, then the live map
+## S1 — Foundations, then the live local map
 
 ### Task D1: Time helpers  (S1 wave A, depends on: T0)
 **Files:** Create `src/lib/time.ts`. Test `src/lib/time.test.ts`.
-**Interfaces:** Consumes `Flyer`. Produces `isActive(f, now): boolean`, `isHappeningNow(f, now): boolean`, `isStartingSoon(f, now, withinMin = 60): boolean`, `formatWindow(f, now): string`, `nightKey(d: Date): string`.
+**Interfaces:** Consumes `Flyer`. Produces `isActive(f, now): boolean`, `isHappeningNow(f, now): boolean`, `isStartingSoon(f, now, withinMin = 60): boolean`, `formatWindow(f, now): string`, `nightKey(d: Date): string`, `nyDateParts(d: Date): { year: number; month: number; day: number; hour: number; minute: number }`.
 
-- [ ] **Step 1: Write the failing tests.** Build dates with the local constructor so tests pass in any time zone.
+- [ ] **Step 1: Write the failing tests.** Use explicit ISO timestamps with `-05:00` (EST) / `-04:00` (EDT) offsets so tests pass identically in UTC, PST, and EST.
 ```ts
-assert.equal(nightKey(new Date(2026, 11, 11, 23, 30)), '2026-12-11')
-assert.equal(nightKey(new Date(2026, 11, 12, 4, 59)), '2026-12-11')
-assert.equal(nightKey(new Date(2026, 11, 12, 5, 0)), '2026-12-12')
-assert.equal(nightKey(new Date(2027, 0, 1, 1, 0)), '2026-12-31')
+assert.equal(nightKey(new Date('2026-12-11T23:30:00-05:00')), '2026-12-11')
+assert.equal(nightKey(new Date('2026-12-12T04:59:00-05:00')), '2026-12-11')
+assert.equal(nightKey(new Date('2026-12-12T05:00:00-05:00')), '2026-12-12')
+assert.equal(nightKey(new Date('2027-01-01T01:00:00-05:00')), '2026-12-31')
 // isActive false when ends_at === now; isHappeningNow true at starts_at, false at ends_at
 // isStartingSoon: now+60 true, now+61 false, starts_at === now false
 assert.equal(formatWindow(fl('21:00', '23:30'), at('22:00')), 'Now · until 11:30pm')
@@ -162,9 +164,9 @@ assert.equal(formatWindow(fl('23:00', '02:00'), at('20:00')), 'Later · 11pm–2
 assert.equal(formatWindow(fl('18:00', '19:00'), at('20:00')), 'Ended')
 ```
 - [ ] **Step 2:** Run `node --test src/lib/time.test.ts`. Expected: FAIL (module not found).
-- [ ] **Step 3:** Implement in `src/lib/time.ts`. Compare with `Date.parse`. Build time labels by hand: lowercase am/pm, drop `:00`. Do not use `toLocaleTimeString`, because its output varies by ICU.
+- [ ] **Step 3:** Implement in `src/lib/time.ts`. Compute `nyDateParts` with `Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, ... })` (handle hour `'24'` as `0`). Use `nyDateParts` in both `nightKey` and `formatWindow` so labels and nights always reflect NYC time. Build time labels by hand: lowercase am/pm, drop `:00`. Compare timestamps with `Date.parse`.
 - [ ] **Step 4:** Run the test, then `npx tsc -b` and `npm run lint`. Expected: all pass.
-- [ ] **Step 5:** Commit: `git add src/lib/time.ts src/lib/time.test.ts` → "Add time helpers: active, now, soon, window label, nightKey".
+- [ ] **Step 5:** Commit: `git add src/lib/time.ts src/lib/time.test.ts` → "Add NYC-timezone time helpers: active, now, soon, window label, nightKey".
 
 ### Task D4: Share  (S1 wave A, depends on: T0)
 **Files:** Create `src/lib/share.ts`. Test `src/lib/share.test.ts`.
@@ -178,66 +180,6 @@ assert.equal(formatWindow(fl('18:00', '19:00'), at('20:00')), 'Ended')
 - [ ] **Step 3:** Implement with a local structural `ShareNav` type, because Node's `Navigator` type has no `share`. Read the origin from `globalThis.location?.origin`. Throw a clear error if both share and clipboard are missing.
 - [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
 - [ ] **Step 5:** Commit: `git add src/lib/share.ts src/lib/share.test.ts` → "Add flyer share with clipboard fallback".
-
-### Task D7: Schema migration  (S1 wave A, depends on: none. Applying it needs user approval.)
-**Files:** Create `supabase/migrations/0001_init.sql`.
-**Interfaces:** Produces the tables in `src/lib/types.ts`, with identical column names.
-
-- [ ] **Step 1:** Write a self-check list as a comment at the top of the file. Each item must be true of the SQL below it:
-  - `users(id uuid pk references auth.users on delete cascade, name text check (char_length(name) between 1 and 40), avatar_url text)`.
-  - `flyers`:
-    - `id uuid default gen_random_uuid()`.
-    - Checks: `vibe` is in the 9 VIBES; `ends_at > starts_at`; lat/lng ranges.
-    - `boosted bool default false`.
-    - `created_by references users on delete set null`.
-    - `source_url text unique`, plus `check ((source = 'web') = (source_url is not null))`.
-    - Indexes on `ends_at` and `starts_at`.
-  - `rsvps`: pk `(user_id, flyer_id)`. Flyer FK `on delete cascade`, so expiry deletes succeed. `created_at default now()`.
-  - `friendships`: pk `(user_id, friend_id)`, `check (user_id <> friend_id)`.
-  - `crawls` and `crawl_stops`: `crawl_stops` pk `(crawl_id, position)`. Both FKs cascade.
-  - RLS on all 6 tables:
-    - Reads: everyone can select `users`, `flyers`, `rsvps`, `crawls`, and `crawl_stops`. `friendships` is visible only to its two users.
-    - Writes, authenticated users only:
-      - `users`: insert and update where `id = auth.uid()`.
-      - `flyers`: insert with `created_by = auth.uid() and source = 'user'`; update and delete by the owner.
-      - `rsvps` and `friendships`: insert, update, and delete where `user_id = auth.uid()`.
-      - `crawls` and `crawl_stops`: owner only.
-  - Realtime: `alter publication supabase_realtime add table rsvps, flyers, crawl_stops`.
-  - Storage:
-    - Public bucket `flyer-images`, created with `on conflict do nothing`.
-    - Insert policy: authenticated users, where `(storage.foldername(name))[1] = auth.uid()::text`.
-  - Seed-graph trigger:
-    - A `security definer` function runs `after insert on users`.
-    - It inserts friendships both ways with every seed user. The seed user ids are hardcoded, and they must match `SEED_USER_IDS` in D5.
-    - It copies the demo user's 'going' RSVPs on ended flyers to the new user.
-- [ ] **Step 2:** Write the SQL. Comment *why*, not what.
-- [ ] **Step 3: Verify.** This needs keys and user approval. Paste the SQL into the Supabase SQL editor; it must run clean. Then check:
-  - An anonymous user can insert their own `users` row from the browser console.
-  - A flyer insert with someone else's `created_by` fails with an RLS error.
-  - `select * from pg_publication_tables where pubname = 'supabase_realtime'` lists the 3 tables.
-- [ ] **Step 4:** Add the web-dedupe and seed-graph decisions to `docs/vault/decisions.md`.
-- [ ] **Step 5:** Commit: `git add supabase/migrations/0001_init.sql docs/vault/decisions.md` → "Add initial Supabase schema, RLS, realtime, storage".
-
-### Task N2: Source types and Supabase admin client  (S1 wave A, depends on: T0)
-**Files:** Create `netlify/functions/lib/sources/types.ts`, `netlify/functions/lib/supabaseAdmin.ts`. Test `netlify/functions/lib/supabaseAdmin.test.ts`.
-**Interfaces:** Produces:
-```ts
-export interface RawEvent {
-  sourceName: string; externalId: string; title: string; description: string | null
-  startsAt: string            // ISO 8601 UTC; sources convert local time
-  endsAt: string | null       // null → normalize assumes 3 h
-  lat: number | null; lng: number | null; address: string | null
-  url: string                 // stable and unique per event → flyers.source_url
-  imageUrl: string | null; categoryHint: string | null
-}
-export interface EventSource { readonly name: string; fetchEvents(now: Date, limit: number): Promise<RawEvent[]> }
-export function getAdminClient(): SupabaseClient   // lazy singleton, auth.persistSession false
-```
-- [ ] **Step 1:** Write failing test "throws naming the missing var". With `SUPABASE_URL` deleted from `process.env`, `getAdminClient()` throws a message containing `SUPABASE_URL`. Repeat for `SUPABASE_SERVICE_ROLE_KEY`.
-- [ ] **Step 2:** Run `node --test netlify/functions/lib/supabaseAdmin.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement both files.
-- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
-- [ ] **Step 5:** Commit: `git add netlify/functions/lib/sources/types.ts netlify/functions/lib/supabaseAdmin.ts netlify/functions/lib/supabaseAdmin.test.ts` → "Add event source types and Supabase admin client".
 
 ### Task F1: useLocation hook  (S1 wave A, depends on: none)
 **Files:** Create `src/state/useLocation.ts`.
@@ -269,12 +211,12 @@ export function getAdminClient(): SupabaseClient   // lazy singleton, auth.persi
 **Files:** Create `src/lib/streak.ts`. Test `src/lib/streak.test.ts`.
 **Interfaces:** Consumes `nightKey`. Produces `computeStreak(goingNightKeys: string[], today: Date): number`.
 
-- [ ] **Step 1:** Write failing tests with `today = new Date(2026, 11, 11, 22, 0)`:
+- [ ] **Step 1:** Write failing tests with `today = new Date('2026-12-11T22:00:00-05:00')`:
   - `['2026-12-11','2026-12-10','2026-12-09']` → 3.
   - `['2026-12-10','2026-12-09','2026-12-08']` → 3 (the streak ends last night).
   - `['2026-12-09']` → 0. `[]` → 0. `['2026-12-11','2026-12-11']` → 1.
-  - `today = new Date(2026, 11, 12, 2, 0)` with `['2026-12-11','2026-12-10']` → 2.
-  - `today = new Date(2026, 11, 1, 21, 0)` with `['2026-12-01','2026-11-30']` → 2.
+  - `today = new Date('2026-12-12T02:00:00-05:00')` with `['2026-12-11','2026-12-10']` → 2.
+  - `today = new Date('2026-12-01T21:00:00-05:00')` with `['2026-12-01','2026-11-30']` → 2.
 - [ ] **Step 2:** Run `node --test src/lib/streak.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Implement:
   - Put the keys in a `Set`, then set `k = nightKey(today)`.
@@ -307,46 +249,6 @@ export function getAdminClient(): SupabaseClient   // lazy singleton, auth.persi
 - [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
 - [ ] **Step 5:** Commit: `git add src/lib/filters.ts src/lib/filters.test.ts` → "Add flyer filters".
 
-### Task N3: normalizeEvent  (S1 wave B, depends on: N2)
-**Files:** Create `netlify/functions/lib/normalize.ts`. Test `netlify/functions/lib/normalize.test.ts`.
-**Interfaces:** Produces `normalizeEvent(raw: RawEvent, now: Date): Omit<Flyer, 'id' | 'created_by'> | null`. Constants: `TONIGHT_HORIZON_H = 12`, `MAX_DURATION_H = 12`, `DEFAULT_DURATION_H = 3`.
-
-- [ ] **Step 1:** Write failing tests with `now = 2026-12-11T22:00:00Z`:
-  - **Happy path:** start 23:00Z, end 03:00Z → `source` 'web', `boosted` false, `source_url` is `raw.url`.
-  - **No end time:** `endsAt` null → `ends_at` is '2026-12-12T02:00:00.000Z'.
-  - **Rejected (each returns `null`):**
-    - It already ended.
-    - It starts after now+12 h.
-    - It lasts more than 12 h.
-    - `lat` is null.
-    - `lat` is 41.5 (outside the NYC box 40.47–40.93, -74.27 – -73.68).
-    - `startsAt` is 'garbage'.
-  - **Vibe:** 'Farmers Market' → 'food', 'Sidewalk Sale' → 'shopping', 'Parade' → 'outdoors', unknown → 'popup'.
-  - **Title:** ALL-CAPS becomes Title Case; the title is trimmed and capped at 80 characters.
-- [ ] **Step 2:** Run `node --test netlify/functions/lib/normalize.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement with early-return guards and a keyword → Vibe table. Define the NYC box locally; do not import `geo.ts`.
-- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
-- [ ] **Step 5:** Commit: `git add netlify/functions/lib/normalize.ts netlify/functions/lib/normalize.test.ts` → "Add web event normalization with tonight window rules".
-
-### Task N5: String stub and source registry  (S1 wave B, depends on: N2)
-**Files:** Create `netlify/functions/lib/sources/string.ts`, `netlify/functions/lib/sources/index.ts`. Test `netlify/functions/lib/sources/index.test.ts`.
-**Interfaces:** Produces `createStringSource(apiUrl: string, apiKey: string, fetchFn: typeof fetch = fetch): EventSource` (name 'string'). Produces `getEventSources(): EventSource[]`.
-**String API (docs.usestring.ai):** base `https://request.usestring.ai` (the `STRING_API_URL` default). Auth header `Authorization: Bearer <STRING_API_KEY>`. `POST /v1/search` returns top organic results. `POST /v1/fetch` with `{ url, format: 'markdown', jsonSchema }` returns structured fields (extraction is billed extra). Blocked requests are free.
-**Budget:** at most 3 searches and 12 fetches per run (about 360 requests per day at hourly runs). Every call uses `AbortSignal.timeout(8000)`, and the source stops at a 20 s total budget.
-
-- [ ] **Step 1:** Write failing tests:
-  - With `STRING_API_KEY` set → names `['string', 'nyc-permits']`. `STRING_API_URL` defaults to `https://request.usestring.ai`.
-  - With `STRING_API_KEY` unset → `['nyc-permits']`.
-  - With a fake `fetchFn`: search queries contain "tonight" and "NYC". Each fetch sends the `Authorization: Bearer` header and a `jsonSchema` with `title`, `startsAt`, `endsAt`, `address`, `lat`, `lng`.
-  - A fetch response without `title` or `startsAt` is dropped.
-  - A search returning 50 results produces at most 12 fetch calls.
-  - A 401 or 429 response rejects with an error naming 'string'.
-- [ ] **Step 2:** Run `node --test netlify/functions/lib/sources/index.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Map each extracted object to `RawEvent`, with `url` as the fetched page URL. Events without coordinates go through N4's geocoder (export `geocode(query, fetchFn)` from N4). Import `createNycPermitsSource` from N4. If N4 has not landed, add a one-line placeholder export in `nycPermits.ts`, and N4 replaces it.
-- [ ] **Step 3b (needs key):** Run one live search + fetch with the real key and save the responses as fixtures in `netlify/functions/lib/__fixtures__/string-*.json`. Fix the jsonSchema if the extraction misses fields.
-- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
-- [ ] **Step 5:** Commit: `git add netlify/functions/lib/sources/string.ts netlify/functions/lib/sources/index.ts netlify/functions/lib/sources/index.test.ts` → "Add String web search source and source registry".
-
 ### Task D5: Seed data  (S1 wave C, depends on: D1, D2, D3)
 **Files:** Create `src/data/seed.ts`. Test `src/data/seed.test.ts`.
 **Interfaces:** Produces:
@@ -355,7 +257,7 @@ export function getAdminClient(): SupabaseClient   // lazy singleton, auth.persi
 - `type SeedData = { users; flyers; rsvps; friendships; crawls; crawlStops }`.
 - `buildSeedData(now: Date): SeedData`.
 
-- [ ] **Step 1:** Write failing tests with `now = new Date(2026, 11, 11, 21, 7)`:
+- [ ] **Step 1:** Write failing tests with `now = new Date('2026-12-11T21:07:00-05:00')`:
   - Two calls to `buildSeedData` are `deepEqual`.
   - Ids:
     - All ids are unique.
@@ -367,82 +269,18 @@ export function getAdminClient(): SupabaseClient   // lazy singleton, auth.persi
     - At least 8 active flyers are within `WALK_RADIUS_M` of `FALLBACK_LOCATION`.
   - Every vibe is in `VIBES`, and every flyer has `ends_at > starts_at`.
   - Every RSVP, friendship, and stop references an existing id. Every crawl stop is an active flyer.
-  - Mapping the demo user's 'going' RSVPs on ended flyers through `nightKey` and `computeStreak` gives 3. The same holds at `new Date(2026, 11, 12, 2, 0)`.
+  - Mapping the demo user's 'going' RSVPs on ended flyers through `nightKey` and `computeStreak` gives 3. The same holds at `new Date('2026-12-12T02:00:00-05:00')`.
   - At least one friend of the demo user is 'going' to a now-flyer.
 - [ ] **Step 2:** Run `node --test src/data/seed.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Implement the seed data:
   - **Ids:** `seedId(kindHex, n)` → `00000000-0000-4000-8000-<kind><n padded>`.
   - **Timing:** floor `now` to 15 min. "Now" flyers start −30 to −120 min and end +60 to +240 min. "Soon" flyers start +15 to +55 min. "Later" flyers start +90 min to +5 h.
   - **Places:** about 30 active flyers across LES, East Village, West Village, SoHo, Chelsea, Flatiron, Midtown and Williamsburg, all vibes, with 3–4 boosted. Use invented venue names and accurate street coordinates.
-  - **Past flyers:** at 9pm on each of the 3 previous nights, `source: 'user'`.
+  - **Past flyers:** at 9pm ET on each of the 3 previous NYC nights, `source: 'user'`.
   - **People:** 8 users, including "You". The demo user has 5 friends.
   - **Crawls:** 2, with 3–4 close LES stops each and ETAs 45 min apart.
 - [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
 - [ ] **Step 5:** Commit: `git add src/data/seed.ts src/data/seed.test.ts` → "Add deterministic demo seed data".
-
-### Task N4: NYC permitted-events source  (S1 wave C, depends on: N2)
-**Files:**
-- Create `netlify/functions/lib/sources/nycPermits.ts`.
-- Create `netlify/functions/lib/__fixtures__/nyc-permits.json`, captured live with `$limit=60`.
-- Create `netlify/functions/lib/__fixtures__/geosearch-dante-park.json`.
-- Test `netlify/functions/lib/sources/nycPermits.test.ts`.
-
-**Interfaces:** Produces:
-- `nyLocalToUtcIso(local: string): string`
-- `utcToNyLocal(d: Date): string`
-- `geocodeQuery(location: string, borough: string): string | null`
-- `geocode(query: string, borough: string | null, fetchFn: typeof fetch): Promise<LngLat | null>` (shared with the String source in N5; the bounds below apply per run)
-- `parsePermitRows(rows: unknown): RawEvent[]`
-- `createNycPermitsSource(fetchFn: typeof fetch = fetch): EventSource` (name 'nyc-permits')
-
-**Source details:**
-- **Endpoint:** `https://data.cityofnewyork.us/resource/tvpp-9vvx.json`.
-- **Query:**
-  - `$select=event_id,event_name,event_type,event_borough,event_location,start_date_time,end_date_time`.
-  - `$where=start_date_time < '<nyLocal(now+12h)>' AND end_date_time > '<nyLocal(now)>' AND event_type not in ('Sport - Youth','Sport - Adult','Production Event','Theater Load in and Load Outs','Shooting Permit','Clean-Up')`.
-  - `$order=start_date_time`, `$limit=<limit*3>`.
-- **Name filter:** drop names that match `/closure|closed|construction|renovation|no amplified|maintenance/i`.
-- **`source_url`:** `https://data.cityofnewyork.us/resource/tvpp-9vvx.json?event_id=<id>`.
-- **Geocoder:** `https://geosearch.planninglabs.nyc/v2/search?text=<q>&size=1`. Keep the first hit only if its borough matches and it is inside the NYC box.
-- **Geocoder bounds:** at most 40 lookups per run, made one at a time, each with a 4 s timeout. Cache by query. Stop at a 20 s total budget, because scheduled functions time out at 30 s.
-
-- [ ] **Step 1:** Write failing tests:
-  - `nyLocalToUtcIso('2026-12-11T17:00:00.000') === '2026-12-11T22:00:00.000Z'`. A July input gives +4 h.
-  - `geocodeQuery('Dante Park: Dante Park', 'Manhattan') === 'Dante Park, Manhattan'`.
-  - A `between` location keeps only the text before ` between `. An empty location → null.
-  - The fixture parses to a nonzero count, and every url matches `/event_id=\d+$/`. Closure names are excluded. A row with no `start_date_time` is skipped and does not throw.
-  - With a fake `fetchFn`:
-    - `fetchEvents(now, 10)` returns at most 10 events.
-    - A Dante Park event gets `lng` -73.98254.
-    - A borough mismatch leaves `lat` null.
-    - At most 40 geocode calls are made, and they are cached.
-    - A Socrata 500 rejects with an error naming 'nyc-permits'.
-- [ ] **Step 2:** Run `node --test netlify/functions/lib/sources/nycPermits.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement:
-  - Time zones: use `Intl.DateTimeFormat` with `timeZone: 'America/New_York'` to get the offset.
-  - Timeouts: `AbortSignal.timeout(8000)` for Socrata and `AbortSignal.timeout(4000)` for GeoSearch.
-- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
-- [ ] **Step 5:** Commit: `git add netlify/functions/lib/sources/nycPermits.ts netlify/functions/lib/sources/nycPermits.test.ts netlify/functions/lib/__fixtures__/` → "Add NYC permitted events source with GeoSearch geocoding".
-
-### Task N6: Ingest and expiry core  (S1 wave C, depends on: N3)
-**Files:** Create `netlify/functions/lib/jobs.ts`. Test `netlify/functions/lib/jobs.test.ts`.
-**Interfaces:** Produces:
-```ts
-type FlyerRow = Omit<Flyer, 'id' | 'created_by'>
-interface IngestDeps { sources: EventSource[]; upsert(rows: FlyerRow[]): Promise<number>; now: Date; limit?: number }  // limit default 60
-interface IngestResult { fetched: number; kept: number; upserted: number; errors: string[] }
-runIngest(deps: IngestDeps): Promise<IngestResult>
-expiryCutoffs(now: Date): { web: string; user: string }
-```
-- [ ] **Step 1:** Write failing tests:
-  - **One source fails:** source A throws and source B returns 2 valid events → `upserted` is 2, and there is 1 error naming A.
-  - **Duplicates:** two sources return the same url → `upsert` gets 1 row, and the first source wins.
-  - **All sources fail:** `upsert` is never called.
-  - **Expiry cutoffs:** `expiryCutoffs(new Date('2026-12-12T12:00:00Z'))` deep-equals `{ web: '2026-12-11T12:00:00.000Z', user: '2026-12-05T12:00:00.000Z' }`.
-- [ ] **Step 2:** Run `node --test netlify/functions/lib/jobs.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `Promise.allSettled`. Dedupe by `source_url` in source order. Ingest never deletes.
-- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
-- [ ] **Step 5:** Commit: `git add netlify/functions/lib/jobs.ts netlify/functions/lib/jobs.test.ts` → "Add ingest and expiry core logic".
 
 ### Task D6: Backend interface and local backend  (S1 wave D, depends on: D5)
 **Files:** Create `src/lib/backend/types.ts`, `src/lib/backend/local.ts`, `src/lib/backend/index.ts`. Test `src/lib/backend/local.test.ts`.
@@ -453,7 +291,7 @@ expiryCutoffs(now: Date): { web: string; user: string }
   - `listActiveFlyers(now)` has no flyer with `ends_at <= now`.
   - `setRsvp(id, 'going')` then `setRsvp(id, null)`: each change shows in `listRsvps()`.
   - `createFlyer(input)` returns `source 'user'` and `created_by === DEMO_ME_ID`, and the flyer is listed.
-  - With a `globalThis.localStorage` Map shim, a second `createLocalBackend()` still sees the created flyer.
+  - With a `globalThis.localStorage` Map shim, a second `createLocalBackend()` still sees the created flyer (and any `blob:` image_url is stripped on hydrate so it does not render a broken image).
   - `joinCrawl(c)` gives 'going' on every stop.
   - `listMyGoingNights()` contains the 3 past seed nights.
   - With `mock.timers.enable({ apis: ['setTimeout'] })`, ticking 20000 ms calls the callback with `{ kind: 'rsvps' }`. The new RSVP comes from a friend, on a flyer within `WALK_RADIUS_M` of `FALLBACK_LOCATION`. Unsubscribing clears the timer.
@@ -461,41 +299,24 @@ expiryCutoffs(now: Date): { web: string; user: string }
 - [ ] **Step 2:** Run `node --test src/lib/backend/local.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Implement:
   - Keep state in a closure; do not use module globals.
-  - Guard storage access with `typeof localStorage === 'undefined'`.
-  - Persist only my flyers, my RSVPs, and my name, under the key `flyer:local:v1`.
-  - Turn a photo into a URL with `URL.createObjectURL` when it exists.
+  - Guard storage access with `typeof localStorage === 'undefined'` and wrap `localStorage.setItem` in `try/catch` (quota safety).
+  - Persist only my flyers, my RSVPs, and my name, under the key `flyer:local:v1`. Strip `blob:` URLs on hydrate (or do not persist them) so reloads never show broken images.
+  - Turn an in-session photo into a URL with `URL.createObjectURL` when it exists.
   - `index.ts` caches one instance. Until D9 lands, it always picks local and keeps a TODO for supabase.
 - [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
 - [ ] **Step 5:** Commit: `git add src/lib/backend/types.ts src/lib/backend/local.ts src/lib/backend/index.ts src/lib/backend/local.test.ts` → "Add backend interface and local seed backend".
-
-### Task N7: Scheduled functions  (S1 wave D, depends on: N5, N6. Live runs need D7 applied.)
-**Files:** Create `netlify/functions/ingest-events.mts`, `netlify/functions/expire-flyers.mts`.
-**Interfaces:**
-- Each file exports `default async (req: Request) => Response` and `config: Config`.
-- Schedules: `'@hourly'` for ingest and `'*/15 * * * *'` for expiry.
-- Ingest upserts with `getAdminClient().from('flyers').upsert(rows, { onConflict: 'source_url' })`.
-- Expiry deletes web flyers with `ends_at < cutoffs.web` and user flyers with `ends_at < cutoffs.user`.
-- Both return and log a JSON summary.
-
-- [ ] **Step 1:** Implement both handlers as thin wrappers over N6.
-- [ ] **Step 2:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
-- [ ] **Step 3: Verify.** This needs keys and D7.
-  - Run `npx netlify-cli dev`.
-  - Run `curl -s localhost:8888/.netlify/functions/ingest-events`. Expected: `"errors":[]` and `upserted > 0` between 5pm and 4am ET.
-  - Run it a second time. Expected: the web row count in Supabase is unchanged.
-  - Run `curl -s localhost:8888/.netlify/functions/expire-flyers`. Expected: `{"deletedWeb":n,"deletedUser":m}`.
-- [ ] **Step 4:** Commit: `git add netlify/functions/ingest-events.mts netlify/functions/expire-flyers.mts` → "Add hourly ingest and 15-minute expiry scheduled functions".
 
 ### Task F2: useFlyerData hook  (S1 wave E, depends on: D1, D2, D6)
 **Files:** Create `src/state/useFlyerData.ts`.
 **Interfaces:** Produces `useFlyerData(): FlyerData`:
 ```ts
 export interface FlyerData {
+  loaded: boolean                 // true after initial load resolves
   me: User | null; users: User[]; friendIds: string[]
   flyers: Flyer[]                 // isActive(f, now) only
   rsvps: Rsvp[]; crawls: Crawl[]; stops: CrawlStop[]
-  streak: number                  // computeStreak(listMyGoingNights(), now)
-  nightsOut: number               // count of distinct keys from listMyGoingNights()
+  streak: number                  // computeStreak(myGoingNights, now)
+  nightsOut: number               // count of distinct keys from myGoingNights
   now: Date                       // ticks every 60 s
   error: string | null            // initial load failure
   refresh(): Promise<void>
@@ -507,8 +328,9 @@ export interface FlyerData {
 }
 ```
 - [ ] **Step 1:** Implement the hook:
-  - Load with `Promise.all`.
-  - On a BackendEvent, refetch only that slice.
+  - Load with `Promise.all`, then set `loaded = true`.
+  - On a `BackendEvent`, refetch only that slice; when `kind === 'rsvps'`, also refetch `listMyGoingNights()` so `streak` and `nightsOut` update live.
+  - In `setRsvp`, update `rsvps` optimistically and refresh `listMyGoingNights()` after it resolves (revert on error).
   - Derive `lastEvent` by diffing the old and new slices for rows from friends.
   - Use a cancelled flag, so StrictMode does not set state twice.
   - Unsubscribe on unmount.
@@ -521,25 +343,26 @@ export interface FlyerData {
 - `FlyerPin` props: `{ flyer: Flyer; now: Date; index: number; selected: boolean; goingCount: number; onSelect(id: string): void }`.
 - `FlyerMap` props: `{ flyers: Flyer[]; now: Date; origin: LngLat; selectedId: string | null; goingCounts: ReadonlyMap<string, number>; onSelect(id: string | null): void; route?: LngLat[]; pickMode?: boolean; picked?: LngLat | null; onPick?(p: LngLat): void; walkRadiusM?: number }`.
 
-- [ ] **Step 1:** In FlyerMap, create the map once with `MAP_STYLE_URL`, zoom 14, and `attributionControl: { compact: true }`.
+- [ ] **Step 1:** In `FlyerMap`, create the map once with `MAP_STYLE_URL`, zoom 14, and `attributionControl: { compact: true }`. Track `styleLoaded` via `map.once('load', () => setStyleLoaded(true))` for future overlay effects.
   - Keep a `Map<id, { marker, el }>`.
   - Diff it when `flyers` changes. Add `maplibregl.Marker({ element: el, anchor: 'bottom' })` for new ids and remove missing ones.
+  - Keep outer `el` free of CSS transforms/animations (MapLibre owns `el.style.transform`). Control stacking by setting `el.style.zIndex` (`30` selected, `20` boosted, `10` default).
   - Render each pin into its `el` with `createPortal`.
   - A click on the map background calls `onSelect(null)`.
-- [ ] **Step 2:** Build the pin as a `<button aria-label={title}>`. It is a 96px paper card (`bg-paper text-ink`).
+- [ ] **Step 2:** Build the pin as a `<button aria-label={title}>` that calls `e.stopPropagation()` on click. It is a 96px paper card (`bg-paper text-ink`). Apply rotation, scale, and animations to this inner `<button>` (not `el`).
   - **Text:** the title in `font-display` 12px, clamped to 2 lines, and a vibe tag in `font-hand`.
   - **Tape:** a translucent volt tape strip. The rotation comes from `pinRotationDeg`.
   - **Happening now:** a hot pulse ring (`flyer-pulse`, 1.6 s, infinite).
   - **Soon:** a volt chip with text "in 25 min".
-  - **Boosted:** scale 1.25, hot tape, raised z-index.
-  - **Selected:** top z-index, rotation 0, scale +10%.
+  - **Boosted:** scale 1.25, hot tape.
+  - **Selected:** rotation 0, scale +10%.
   - **Going badge:** shows "{n} going" when `goingCount > 0`.
 - [ ] **Step 3:** Add a `pin-drop` keyframe in `index.css`:
   - Motion: from -40px and opacity 0, overshoot by 6px, then come to rest.
   - Timing: 450 ms with `cubic-bezier(.34,1.56,.64,1)`, delayed by `pinDelayMs(index)`.
   - It plays only when a marker is added.
   - Disable it under `prefers-reduced-motion`.
-- [ ] **Step 4:** Build the App.tsx skeleton:
+- [ ] **Step 4:** Build the `App.tsx` skeleton:
   - State: `selectedId`, `filters: Set<FilterId>`, `sheet: 'none' | 'post' | 'profile' | 'crawl'`, and `pickMode`.
   - The "FLYER" wordmark sits at `top: max(16px, env(safe-area-inset-top))`.
   - Leave one comment per later mount point: `{/* FilterBar */}`, `{/* FlyerCard */}`, `{/* PostFlyerSheet */}`, `{/* CrawlPanel */}`, `{/* TonightBanner */}`, `{/* ProfileSheet */}`.
@@ -568,43 +391,60 @@ export interface FlyerData {
 - [ ] **Step 2:** Share calls `shareFlyer` and shows a 2 s "Link copied" toast for `'copied'`. Swallow a user cancel, with a comment that says why.
 - [ ] **Step 3:** When a pin is selected, call `map.easeTo({ center, offset: [0, -180], duration: 500 })`.
 - [ ] **Step 4:** Deep link:
-  - Read `?flyer=` on the first load.
+  - Read `?flyer=` once `loaded === true` (never before initial load finishes).
   - If the flyer is not active, toast "That flyer has ended".
   - Sync `selectedId` to the URL with `history.replaceState`.
   - If the selected flyer drops out of `flyers`, close the card and toast "That one just ended".
 - [ ] **Step 5: Verify** in Playwright:
   - Click the first seed pin. The card shows its title, "min walk", and "Share".
   - Click "Share". "Link copied" shows.
-  - `/?flyer=<that id>` opens the card on load.
+  - `/?flyer=<that id>` opens the card on load without false "ended" toast.
   - `/?flyer=bogus` shows "That flyer has ended".
 - [ ] **Step 6:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FlyerCard.tsx src/components/Avatar.tsx src/App.tsx` → "Add flyer card with share and deep link".
 
 ---
 
-## S2 — Filters, posting, RSVPs, expiry, Supabase
+## S2 — Schema, filters, posting, RSVPs, Supabase, seeding
 
-### Task D9: Supabase backend  (S2 wave F, depends on: D6, D7 applied. Needs keys. Until D8 runs, verify with a few hand-made rows.)
-**Files:** Create `src/lib/backend/supabase.ts`. Modify `src/lib/backend/index.ts`.
-**Interfaces:** Produces `createSupabaseBackend(url: string, anonKey: string): Backend`.
+### Task D7: Schema migration  (S2 wave F, depends on: none. Applying it needs user approval.)
+**Files:** Create `supabase/migrations/0001_init.sql`.
+**Interfaces:** Produces the tables in `src/lib/types.ts`, with identical column names.
 
-- [ ] **Step 1:** Implement each method:
-  - `me()`: memoize the promise. Get the session, or `signInAnonymously`. Upsert `{ id, name: 'Night Owl' }` with `ignoreDuplicates`, then select the row.
-  - `listActiveFlyers`: `.gt('ends_at', now.toISOString()).order('starts_at')`.
-  - `listRsvps`: RSVPs joined with `flyers!inner(ends_at)` where the flyer is still active, merged with all of mine.
-  - `listMyGoingNights`: my 'going' RSVPs joined with their flyers' `starts_at`, mapped through `nightKey`.
-  - `setRsvp`: null deletes the row; otherwise upsert with `onConflict: 'user_id,flyer_id'`.
-  - `createFlyer`: upload the photo to `flyer-images/<uid>/<randomUUID>.<ext>` and use `getPublicUrl`.
-  - `joinCrawl`: one upsert that covers every stop.
-  - `subscribe`: one channel with 3 `postgres_changes` listeners. `crawl_stops` changes map to `{ kind: 'crawls' }`.
-  - Errors: throw Supabase errors with the table name.
-- [ ] **Step 2:** In `index.ts`, use `pickBackendMode` with `import.meta.env.VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-- [ ] **Step 3:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
-- [ ] **Step 4: Verify.** Put the keys in `.env.local` and run `npm run dev`:
-  - Seed flyers show.
-  - "I'm going" survives a reload.
-  - A second browser's RSVP shows in the first browser within about 2 s.
-  - A photo post shows its Storage image.
-- [ ] **Step 5:** Commit: `git add src/lib/backend/supabase.ts src/lib/backend/index.ts` → "Add Supabase backend with realtime and photo upload".
+- [ ] **Step 1:** Write a self-check list as a comment at the top of the file. Each item must be true of the SQL below it:
+  - `users(id uuid pk references auth.users on delete cascade, name text check (char_length(name) between 1 and 40), avatar_url text)`.
+  - `flyers`:
+    - `id uuid default gen_random_uuid()`.
+    - Checks: `vibe` is in the 9 VIBES; `ends_at > starts_at`; lat/lng ranges.
+    - `boosted bool default false`.
+    - `created_by references users on delete set null`.
+    - `source_url text unique`, plus `check ((source = 'web') = (source_url is not null))`.
+    - Indexes on `ends_at` and `starts_at`.
+  - `rsvps`: pk `(user_id, flyer_id)`. Flyer FK `on delete cascade`, so expiry deletes succeed. `created_at default now()`.
+  - `friendships`: pk `(user_id, friend_id)`, `check (user_id <> friend_id)`.
+  - `crawls` and `crawl_stops`: `crawl_stops` pk `(crawl_id, position)`. Both FKs cascade.
+  - RLS on all 6 tables:
+    - Reads: everyone can select `users`, `flyers`, `rsvps`, `crawls`, and `crawl_stops`. `friendships` is visible only to its two users.
+    - Writes, authenticated users only:
+      - `users`: insert and update where `id = auth.uid()`.
+      - `flyers`: insert with `created_by = auth.uid() and source = 'user'`; update and delete by the owner.
+      - `rsvps` and `friendships`: insert, update, and delete where `user_id = auth.uid()`.
+      - `crawls` and `crawl_stops`: owner only.
+  - Realtime: `alter publication supabase_realtime add table rsvps, flyers, crawl_stops`.
+  - Storage:
+    - Public bucket `flyer-images`, created with `on conflict do nothing`.
+    - Insert policy: authenticated users, where `(storage.foldername(name))[1] = auth.uid()::text`.
+  - Seed-graph trigger:
+    - A `security definer` function runs `after insert on users`.
+    - Hardcode `seed_ids` matching `SEED_USER_IDS` in D5.
+    - **Guards:** immediately `return new;` if `new.id = any(seed_ids)` (prevents self-friendship violation during seeding). Insert friendships only for `seed_ids` that currently exist in `public.users` (`select id from public.users where id = any(seed_ids)`) with `on conflict do nothing` (prevents FK crash before seeding).
+    - Copy the demo user's 'going' RSVPs on ended flyers to `new.id` with `on conflict do nothing`.
+- [ ] **Step 2:** Write the SQL. Comment *why*, not what.
+- [ ] **Step 3: Verify.** This needs keys and user approval. Paste the SQL into the Supabase SQL editor; it must run clean. Then check:
+  - An anonymous user can insert their own `users` row from the browser console (even before seeding).
+  - A flyer insert with someone else's `created_by` fails with an RLS error.
+  - `select * from pg_publication_tables where pubname = 'supabase_realtime'` lists the 3 tables.
+- [ ] **Step 4:** Add the web-dedupe and seed-graph decisions to `docs/vault/decisions.md`.
+- [ ] **Step 5:** Commit: `git add supabase/migrations/0001_init.sql docs/vault/decisions.md` → "Add initial Supabase schema, RLS, realtime, storage".
 
 ### Task F5: Filters, location, count chip  (S2 wave F, depends on: F1, F3, D3)
 **Files:** Create `src/components/FilterBar.tsx`. Modify `src/App.tsx`, `src/components/FlyerMap.tsx` (walk circle and "you" dot, in their own `useEffect`).
@@ -618,7 +458,7 @@ export interface FlyerData {
   - Text: "{n} things happening near you", or "{n} happening right now" when only `now` is active.
   - It counts up over 600 ms on the first load.
   - With `source === 'fallback'`, show the note "Using Midtown — location off".
-- [ ] **Step 3:** App computes `visible = applyFilters(flyers, filters, now, origin)`. When `walk` is active, FlyerMap draws a volt circle (a 64-point polygon, `WALK_RADIUS_M`) and a blue "you" dot.
+- [ ] **Step 3:** App computes `visible = applyFilters(flyers, filters, now, origin)`. When `walk` is active and `styleLoaded` is true, `FlyerMap` draws a volt circle (a 64-point polygon, `WALK_RADIUS_M`) and a blue "you" dot.
 - [ ] **Step 4: Verify** in Playwright:
   - Grant geolocation at Union Square (40.7359, -73.9911). Turning on "Walking distance" lowers the count, the circle shows, and there is no note.
   - With no permission, the note appears within 9 s.
@@ -636,7 +476,7 @@ export interface FlyerData {
 - [ ] **Step 2:** Show who is going:
   - Up to 5 stacked Avatars: "You" first, then friends, then others, then "+N".
   - The line reads "Maya, Theo + 4 going", with friends named first.
-- [ ] **Step 3:** App passes FriendsGoing as `rsvpSlot`, and passes `goingCounts` to FlyerMap. A badge that grows pops for 300 ms.
+- [ ] **Step 3:** App passes `FriendsGoing` as `rsvpSlot`, and passes `goingCounts` to `FlyerMap`. A badge that grows pops for 300 ms.
 - [ ] **Step 4: Verify** in Playwright:
   - Click "I'm going". The button reads "Going ✓" and "You" shows.
   - Reload. The RSVP is still there.
@@ -653,16 +493,16 @@ export interface FlyerData {
 - `windowFromPresets(start: 'now' | '30m' | '1h' | '9pm', durationH: 1 | 2 | 3 | 'late', now: Date): { starts_at: string; ends_at: string }`
 - `PostFlyerSheet` props: `{ origin: LngLat; picked: LngLat | null; onStartPick(): void; onSubmit(input: NewFlyer, photo?: File): Promise<void>; onClose(): void }`
 
-- [ ] **Step 1:** Write failing tests:
+- [ ] **Step 1:** Write failing tests (using explicit ET ISO timestamps):
   - Every preset combination gives `ends_at > starts_at`.
-  - "9pm" at 10pm gives 9pm the next day.
-  - "late" means 4:00am. At 1am it gives 4am the same morning.
-- [ ] **Step 2:** Run `node --test src/lib/postWindow.test.ts`. Expected: FAIL. Implement, then run again. Expected: PASS.
+  - "9pm" at 10pm ET gives 9pm ET the next day.
+  - "late" means 4:00am ET. At 1am ET it gives 4am ET the same morning.
+- [ ] **Step 2:** Run `node --test src/lib/postWindow.test.ts`. Expected: FAIL. Implement in `America/New_York` time, then run again. Expected: PASS.
 - [ ] **Step 3:** Build the sheet. A hot "+" button opens it.
   - **Title:** required, autofocus, max 60 characters.
   - **Vibe:** chips from `VIBES`.
   - **Time:** start and duration preset chips, defaulting to "now" and 2 h. There are no free time inputs, so the end can never come before the start.
-  - **Location:** "Use my location" (default) or "Pick on map". Picking hides the sheet and shows "Tap where it's happening". After one tap, the sheet comes back with "Pinned ✓".
+  - **Location:** "Use my location" (default) or "Pick on map". Picking hides the sheet, adds `pointer-events-none` to map pins so taps hit the map, and shows "Tap where it's happening". After one tap, the sheet comes back with "Pinned ✓".
   - **Photo:** optional, `accept="image/*" capture="environment"`. Over 5 MB shows an inline error.
 - [ ] **Step 4:** Add the "Drop it" submit button:
   - It is disabled while the title is blank, and shows "Posting…" while posting.
@@ -676,46 +516,181 @@ export interface FlyerData {
   - Expected: the card for "Rooftop cypher" is open, the count went up by 1, and the whole flow took under 30 s of interaction.
 - [ ] **Step 6:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/PostFlyerSheet.tsx src/lib/postWindow.ts src/lib/postWindow.test.ts src/components/FlyerMap.tsx src/App.tsx` → "Add 30-second post flyer sheet with map pick and photo".
 
+### Task D9: Supabase backend  (S2 wave G, depends on: D6, D7 applied. Needs keys.)
+**Files:** Create `src/lib/backend/supabase.ts`. Modify `src/lib/backend/index.ts`.
+**Interfaces:** Produces `createSupabaseBackend(url: string, anonKey: string): Backend`.
+
+- [ ] **Step 1:** Implement each method:
+  - `me()`: memoize the promise. Get the session, or `signInAnonymously`. Upsert `{ id, name: 'Night Owl' }` with `ignoreDuplicates`, then select the row.
+  - `listActiveFlyers`: `.gt('ends_at', now.toISOString()).order('starts_at')`.
+  - `listRsvps`: RSVPs joined with `flyers!inner(ends_at)` where the flyer is still active, merged with all of mine.
+  - `listMyGoingNights`: my 'going' RSVPs joined with their flyers' `starts_at`, mapped through `nightKey`.
+  - `setRsvp`: null deletes the row; otherwise upsert with `onConflict: 'user_id,flyer_id'`.
+  - `createFlyer`: sanitize file extension (fallback `'jpg'`), upload the photo to `flyer-images/<uid>/<randomUUID>.<ext>` with `{ contentType: photo.type || 'image/jpeg' }`, and use `getPublicUrl`.
+  - `joinCrawl`: one upsert that covers every stop.
+  - `subscribe`: one channel with 3 `postgres_changes` listeners. `crawl_stops` changes map to `{ kind: 'crawls' }`.
+  - Errors: throw Supabase errors with the table name.
+- [ ] **Step 2:** In `index.ts`, use `pickBackendMode` with `import.meta.env.VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+- [ ] **Step 3:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
+- [ ] **Step 4:** Commit: `git add src/lib/backend/supabase.ts src/lib/backend/index.ts` → "Add Supabase backend with realtime and photo upload".
+
+### Task N2: Source types and Supabase admin client  (S2 wave G, depends on: T0)
+**Files:** Create `netlify/functions/lib/sources/types.ts`, `netlify/functions/lib/supabaseAdmin.ts`. Test `netlify/functions/lib/supabaseAdmin.test.ts`.
+**Interfaces:** Produces:
+```ts
+export interface RawEvent {
+  sourceName: string; externalId: string; title: string; description: string | null
+  startsAt: string            // ISO 8601 UTC; sources convert local time
+  endsAt: string | null       // null → normalize assumes 3 h
+  lat: number | null; lng: number | null; address: string | null
+  url: string                 // stable and unique per event → flyers.source_url
+  imageUrl: string | null; categoryHint: string | null
+}
+export interface EventSource { readonly name: string; fetchEvents(now: Date, limit: number): Promise<RawEvent[]> }
+export function getAdminClient(): SupabaseClient   // lazy singleton, auth.persistSession false
+```
+- [ ] **Step 1:** Write failing test "throws naming the missing var". With `SUPABASE_URL` deleted from `process.env`, `getAdminClient()` throws a message containing `SUPABASE_URL`. Repeat for `SUPABASE_SERVICE_ROLE_KEY`.
+- [ ] **Step 2:** Run `node --test netlify/functions/lib/supabaseAdmin.test.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement both files.
+- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
+- [ ] **Step 5:** Commit: `git add netlify/functions/lib/sources/types.ts netlify/functions/lib/supabaseAdmin.ts netlify/functions/lib/supabaseAdmin.test.ts` → "Add event source types and Supabase admin client".
+
 ### Task F8: Ended flyers disappear  (S2 wave G, depends on: F4, F5–F7 merged)
 **Files:** Modify `src/components/FlyerMap.tsx`.
 
-- [ ] **Step 1:** When an id leaves `flyers`, add the class `pin-out` (fade and shrink, 300 ms). Remove the marker on `animationend`, with a 500 ms timeout fallback.
+- [ ] **Step 1:** When an id leaves `flyers`, add the class `pin-out` (fade and shrink, 300 ms) to the inner `<button>` (not outer `el`). Remove the marker on `animationend`, with a 500 ms timeout fallback.
 - [ ] **Step 2: Verify** in Playwright:
-  - Run `page.clock.install({ time: '2026-12-11T22:30:00-05:00' })` before navigating.
+  - Run `page.clock.install({ time: '2026-12-11T22:30:00-05:00' })` before navigating, then `page.clock.resume()` if needed so MapLibre `requestAnimationFrame` stays active.
   - Then run `page.clock.fastForward('02:00:00')`.
   - Expected: the pin count drops, and the count chip matches the pin count.
   - Expected: an open card for an expired flyer closes with "That one just ended".
 - [ ] **Step 3:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FlyerMap.tsx` → "Fade out ended flyers on tick".
 
+### Task D8: Seed script & live Supabase check  (S2 wave H, depends on: D5, D7 applied, D9, N2. Needs user approval to run.)
+**Files:** Create `scripts/seed.ts`.
+**Interfaces:** Consumes `buildSeedData` and `getAdminClient` (from `../netlify/functions/lib/supabaseAdmin.ts`).
+
+- [ ] **Step 1:** For each seed user, call `auth.admin.createUser({ id, email: 'seed-<n>@flyer.test', email_confirm: true, user_metadata: { name } })`. Treat `email_exists` as OK.
+- [ ] **Step 2:** Upsert by id in foreign-key order: users, flyers, friendships, crawls, crawl_stops, rsvps. Print the counts. Exit non-zero on the first error.
+- [ ] **Step 3:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
+- [ ] **Step 4: Verify** (with user approval). Run `node --env-file=.env scripts/seed.ts` twice. Both runs exit 0 with the same counts. `select count(*) from flyers where ends_at > now()` returns 28 or more.
+- [ ] **Step 5: Verify Supabase end-to-end.** Put keys in `.env.local` and run `npm run dev`:
+  - A fresh browser profile sees seed flyers, friends going, and streak 3 (proves D7 trigger).
+  - "I'm going" survives a reload.
+  - A second browser's RSVP shows in the first browser within ~2 s.
+  - A photo post shows its Storage image.
+- [ ] **Step 6:** Commit: `git add scripts/seed.ts` → "Add Supabase seed script".
+
+### Task N3: normalizeEvent  (S2 wave H, depends on: N2)
+**Files:** Create `netlify/functions/lib/normalize.ts`. Test `netlify/functions/lib/normalize.test.ts`.
+**Interfaces:** Produces `normalizeEvent(raw: RawEvent, now: Date): Omit<Flyer, 'id' | 'created_by'> | null`. Constants: `TONIGHT_HORIZON_H = 12`, `MAX_DURATION_H = 12`, `DEFAULT_DURATION_H = 3`.
+
+- [ ] **Step 1:** Write failing tests with `now = 2026-12-11T22:00:00Z`:
+  - **Happy path:** start 23:00Z, end 03:00Z → `source` 'web', `boosted` false, `source_url` is `raw.url`.
+  - **No end time:** `endsAt` null → `ends_at` is '2026-12-12T02:00:00.000Z'.
+  - **Rejected (each returns `null`):**
+    - It already ended.
+    - It starts after now+12 h.
+    - It lasts more than 12 h.
+    - `lat` is null.
+    - `lat` is 41.5 (outside the NYC box 40.47–40.93, -74.27 – -73.68).
+    - `startsAt` is 'garbage'.
+  - **Vibe:** 'Farmers Market' → 'food', 'Sidewalk Sale' → 'shopping', 'Parade' → 'outdoors', unknown → 'popup'.
+  - **Title:** ALL-CAPS becomes Title Case; the title is trimmed and capped at 80 characters.
+- [ ] **Step 2:** Run `node --test netlify/functions/lib/normalize.test.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement with early-return guards and a keyword → Vibe table. Define the NYC box locally; do not import `geo.ts`.
+- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
+- [ ] **Step 5:** Commit: `git add netlify/functions/lib/normalize.ts netlify/functions/lib/normalize.test.ts` → "Add web event normalization with tonight window rules".
+
+### Task N4: NYC permitted-events source  (S2 wave H, depends on: N2)
+**Files:**
+- Create `netlify/functions/lib/sources/nycPermits.ts`.
+- Create `netlify/functions/lib/__fixtures__/nyc-permits.json`, captured live with `$limit=60`.
+- Create `netlify/functions/lib/__fixtures__/geosearch-dante-park.json`.
+- Test `netlify/functions/lib/sources/nycPermits.test.ts`.
+
+**Interfaces:** Produces:
+- `nyLocalToUtcIso(local: string): string`
+- `utcToNyLocal(d: Date): string`
+- `geocodeQuery(location: string, borough: string): string | null`
+- `geocode(query: string, borough: string | null, fetchFn: typeof fetch): Promise<LngLat | null>` (shared with N5)
+- `parsePermitRows(rows: unknown): RawEvent[]`
+- `createNycPermitsSource(fetchFn: typeof fetch = fetch): EventSource` (name 'nyc-permits')
+
+**Source details:**
+- **Endpoint:** `https://data.cityofnewyork.us/resource/tvpp-9vvx.json`.
+- **Query:**
+  - `$select=event_id,event_name,event_type,event_borough,event_location,start_date_time,end_date_time`.
+  - `$where=start_date_time < '<nyLocal(now+12h)>' AND end_date_time > '<nyLocal(now)>' AND event_type not in ('Sport - Youth','Sport - Adult','Production Event','Theater Load in and Load Outs','Shooting Permit','Clean-Up')`.
+  - `$order=start_date_time`, `$limit=<limit*3>`.
+- **Name filter:** drop names that match `/closure|closed|construction|renovation|no amplified|maintenance/i`.
+- **`source_url`:** `https://data.cityofnewyork.us/resource/tvpp-9vvx.json?event_id=<id>`.
+- **Geocoder:** `https://geosearch.planninglabs.nyc/v2/search?text=<q>&size=1`. Keep the first hit only if its borough matches (when `borough` is non-null) and it is inside the NYC box.
+- **Geocoder bounds:** at most 40 lookups per run, made one at a time, each with a 4 s timeout. Cache by query. Stop at a 20 s total budget.
+
+- [ ] **Step 1:** Write failing tests:
+  - `nyLocalToUtcIso('2026-12-11T17:00:00.000') === '2026-12-11T22:00:00.000Z'`. A July input gives +4 h.
+  - `geocodeQuery('Dante Park: Dante Park', 'Manhattan') === 'Dante Park, Manhattan'`.
+  - A `between` location keeps only the text before ` between `. An empty location → null.
+  - The fixture parses to a nonzero count, and every url matches `/event_id=\d+$/`. Closure names are excluded. A row with no `start_date_time` is skipped and does not throw.
+  - With a fake `fetchFn`:
+    - `fetchEvents(now, 10)` returns at most 10 events.
+    - A Dante Park event gets `lng` -73.98254.
+    - A borough mismatch leaves `lat` null.
+    - At most 40 geocode calls are made, and they are cached.
+    - A Socrata 500 rejects with an error naming 'nyc-permits'.
+- [ ] **Step 2:** Run `node --test netlify/functions/lib/sources/nycPermits.test.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement:
+  - Time zones: use `Intl.DateTimeFormat` with `timeZone: 'America/New_York'` to get the offset.
+  - Timeouts: `AbortSignal.timeout(8000)` for Socrata and `AbortSignal.timeout(4000)` for GeoSearch.
+- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
+- [ ] **Step 5:** Commit: `git add netlify/functions/lib/sources/nycPermits.ts netlify/functions/lib/sources/nycPermits.test.ts netlify/functions/lib/__fixtures__/` → "Add NYC permitted events source with GeoSearch geocoding".
+
 ---
 
 ## S3 — Live web, crawls, retention
 
-### Task D8: Seed script  (S5 wave J, before N10, depends on: D5, D7 applied, N2. The user approved seeding at the end.)
-**Files:** Create `scripts/seed.ts`.
-**Interfaces:** Consumes `buildSeedData` and `getAdminClient` (from `../netlify/functions/lib/supabaseAdmin.ts`).
+### Task N5: String source and source registry  (S3 wave I, depends on: N2, N4)
+**Files:** Create `netlify/functions/lib/sources/string.ts`, `netlify/functions/lib/sources/index.ts`. Test `netlify/functions/lib/sources/index.test.ts`.
+**Interfaces:** Produces `createStringSource(apiUrl: string, apiKey: string, fetchFn: typeof fetch = fetch): EventSource` (name 'string'). Produces `getEventSources(): EventSource[]`.
+**String API (docs.usestring.ai):** base `https://request.usestring.ai` (the `STRING_API_URL` default). Auth header `Authorization: Bearer <STRING_API_KEY>`. `POST /v1/search` returns top organic results. `POST /v1/fetch` with `{ url, format: 'markdown', jsonSchema }` returns structured fields.
+**Budget:** at most 3 searches and 12 fetches per run. Every call uses `AbortSignal.timeout(8000)`, and the source stops at a 20 s total budget (runs concurrently with N4).
 
-- [ ] **Step 1:** For each seed user, call `auth.admin.createUser({ id, email: 'seed-<n>@flyer.test', email_confirm: true, user_metadata: { name } })`. The installed auth-js supports a fixed `id`. Treat `email_exists` as OK.
-- [ ] **Step 2:** Upsert by id in foreign-key order: users, flyers, friendships, crawls, crawl_stops, rsvps. Print the counts. Exit non-zero on the first error.
-- [ ] **Step 3:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
-- [ ] **Step 4: Verify.** Run `node --env-file=.env scripts/seed.ts` twice. Both runs exit 0 with the same counts. `select count(*) from flyers where ends_at > now()` returns 28 or more. A fresh browser profile on the app shows streak 3 and friends going (proves the D7 trigger).
-- [ ] **Step 5:** Commit: `git add scripts/seed.ts` → "Add Supabase seed script".
+- [ ] **Step 1:** Write failing tests:
+  - With `STRING_API_KEY` set → names `['string', 'nyc-permits']`. `STRING_API_URL` defaults to `https://request.usestring.ai`.
+  - With `STRING_API_KEY` unset → `['nyc-permits']`.
+  - With a fake `fetchFn`: search queries contain "tonight" and "NYC". Each fetch sends the `Authorization: Bearer` header and a `jsonSchema` with `title`, `startsAt`, `endsAt`, `address`, `lat`, `lng`.
+  - Offset-less `startsAt` / `endsAt` strings (e.g., `'2026-12-11T21:00:00'`) are converted to UTC via `nyLocalToUtcIso`.
+  - A fetch response without `title` or `startsAt` is dropped.
+  - A search returning 50 results produces at most 12 fetch calls.
+  - A 401 or 429 response rejects with an error naming 'string'.
+- [ ] **Step 2:** Run `node --test netlify/functions/lib/sources/index.test.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement. Import `geocode`, `nyLocalToUtcIso`, and `createNycPermitsSource` from `./nycPermits.ts`. Map each extracted object to `RawEvent`, with `url` as the fetched page URL. Pass offset-less timestamps through `nyLocalToUtcIso`. Geocode events without coordinates using `geocode(address, null, fetchFn)`.
+- [ ] **Step 3b (needs key):** Run one live search + fetch with the real key and save the responses as fixtures in `netlify/functions/lib/__fixtures__/string-*.json`. Fix the `jsonSchema` if the extraction misses fields.
+- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
+- [ ] **Step 5:** Commit: `git add netlify/functions/lib/sources/string.ts netlify/functions/lib/sources/index.ts netlify/functions/lib/sources/index.test.ts` → "Add String web search source and source registry".
 
-### Task N8: ingest-now trigger  (S3 wave H, depends on: N7)
-**Files:** Create `netlify/functions/ingest-now.mts`.
-**Interfaces:** `POST /api/ingest-now` with header `x-ingest-secret`. It returns the `IngestResult` JSON.
-- Status codes: 405 for a non-POST, 401 for a wrong or missing secret, and 500 when `INGEST_SECRET` is unset (fail closed).
-- Use `crypto.timingSafeEqual` on equal-length buffers.
+### Task N6: Ingest and expiry core  (S3 wave I, depends on: N3)
+**Files:** Create `netlify/functions/lib/jobs.ts`. Test `netlify/functions/lib/jobs.test.ts`.
+**Interfaces:** Produces:
+```ts
+type FlyerRow = Omit<Flyer, 'id' | 'created_by'>
+interface IngestDeps { sources: EventSource[]; upsert(rows: FlyerRow[]): Promise<number>; now: Date; limit?: number }  // limit default 60
+interface IngestResult { fetched: number; kept: number; upserted: number; errors: string[] }
+runIngest(deps: IngestDeps): Promise<IngestResult>
+expiryCutoffs(now: Date): { web: string; user: string }
+```
+- [ ] **Step 1:** Write failing tests:
+  - **One source fails:** source A throws and source B returns 2 valid events → `upserted` is 2, and there is 1 error naming A.
+  - **Duplicates:** two sources return the same url → `upsert` gets 1 row, and the first source wins.
+  - **All sources fail or return 0 valid events:** `upsert` is never called.
+  - **Expiry cutoffs:** `expiryCutoffs(new Date('2026-12-12T12:00:00Z'))` deep-equals `{ web: '2026-12-05T12:00:00.000Z', user: '2026-12-05T12:00:00.000Z' }` (both 7 days to preserve RSVP streaks).
+- [ ] **Step 2:** Run `node --test netlify/functions/lib/jobs.test.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement with `Promise.allSettled` (sources run concurrently). Dedupe by `source_url` in source order. Skip calling `upsert` when `rows.length === 0`. Ingest never deletes.
+- [ ] **Step 4:** Run the test, `npx tsc -b`, `npm run lint`. Expected: all pass.
+- [ ] **Step 5:** Commit: `git add netlify/functions/lib/jobs.ts netlify/functions/lib/jobs.test.ts` → "Add ingest and expiry core logic".
 
-- [ ] **Step 1:** Implement the handler.
-- [ ] **Step 2:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
-- [ ] **Step 3: Verify** with `npx netlify-cli dev`:
-  - `curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8888/api/ingest-now` → `401`.
-  - `curl -s -o /dev/null -w '%{http_code}' localhost:8888/api/ingest-now` → `405`.
-  - The same POST with `-H "x-ingest-secret: $INGEST_SECRET"` → JSON with `"errors":[]`.
-- [ ] **Step 4:** Commit: `git add netlify/functions/ingest-now.mts` → "Add secret-guarded manual ingest trigger".
-
-### Task F9: Crawl mode  (S3 wave H, depends on: F6)
+### Task F9: Crawl mode  (S3 wave I, depends on: F6)
 **Files:** Create `src/components/CrawlPanel.tsx`. Modify `src/components/FlyerMap.tsx` (route layer, in its own `useEffect`) and `src/App.tsx`.
 **Interfaces:** `CrawlPanel` props: `{ crawl: Crawl; stops: CrawlStop[]; flyers: Flyer[]; now: Date; joined: boolean; onJoin(): Promise<void>; onSelectStop(id: string): void; onClose(): void }`.
 
@@ -724,10 +699,10 @@ export interface FlyerData {
   - Each stop shows a numbered circle, the title, and "ETA 9:30pm".
   - Ended stops are struck through.
   - The panel is about 45% of the screen height.
-- [ ] **Step 3:** Draw the route:
+- [ ] **Step 3:** Draw the route (gated on `styleLoaded`):
   - A GeoJSON source `crawl-route` with a line layer: hot, width 4, `dasharray [1.5, 1]`.
   - The line runs through the active stops in order. The stop pins show their numbers.
-  - Add the layer after the style `load` event and update it with `setData`.
+  - Add the layer after `styleLoaded` is true and update it with `setData`.
   - Call `fitBounds` with 60px padding plus room for the panel.
 - [ ] **Step 4:** "Join crawl" calls `joinCrawl`, and then the button reads "You're on the crawl ✓". `joined` means every active stop has my 'going' RSVP.
 - [ ] **Step 5: Verify** in Playwright:
@@ -736,7 +711,7 @@ export interface FlyerData {
   - Stop 2's card shows "Going ✓".
 - [ ] **Step 6:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/CrawlPanel.tsx src/components/FlyerMap.tsx src/App.tsx` → "Add crawl mode with route line and join".
 
-### Task F10: Tonight banner and profile streak  (S3 wave H, depends on: F6)
+### Task F10: Tonight banner and profile streak  (S3 wave I, depends on: F6)
 **Files:** Create `src/components/TonightBanner.tsx`, `src/components/ProfileSheet.tsx`. Modify `src/App.tsx`.
 **Interfaces:**
 - `TonightBanner` props: `{ message: string; onTap(): void; onDismiss(): void }`.
@@ -759,11 +734,43 @@ export interface FlyerData {
   - The profile shows "3" and "night streak".
 - [ ] **Step 5:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/TonightBanner.tsx src/components/ProfileSheet.tsx src/App.tsx` → "Add tonight banner and nights-out streak profile".
 
+### Task N7: Scheduled functions  (S3 wave J, depends on: N5, N6, D7 applied)
+**Files:** Create `netlify/functions/ingest-events.mts`, `netlify/functions/expire-flyers.mts`.
+**Interfaces:**
+- Each file exports `default async (req: Request) => Response` and `config: Config`.
+- Schedules: `'@hourly'` for ingest and `'*/15 * * * *'` for expiry.
+- Ingest upserts with `getAdminClient().from('flyers').upsert(rows, { onConflict: 'source_url' })`.
+- Expiry deletes web flyers with `ends_at < cutoffs.web` and user flyers with `ends_at < cutoffs.user`, using `.delete({ count: 'exact' })` so counts are returned instead of `null`.
+- Both return and log a JSON summary.
+
+- [ ] **Step 1:** Implement both handlers as thin wrappers over N6.
+- [ ] **Step 2:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
+- [ ] **Step 3: Verify** (Saturday evening 6–11pm ET when NYC has active events):
+  - Run `npx netlify-cli dev`.
+  - Run `curl -s localhost:8888/.netlify/functions/ingest-events`. Expected: `"errors":[]` and `upserted > 0`.
+  - Run it a second time. Expected: the web row count in Supabase is unchanged.
+  - Run `curl -s localhost:8888/.netlify/functions/expire-flyers`. Expected: `{"deletedWeb":n,"deletedUser":m}` with numeric counts.
+- [ ] **Step 4:** Commit: `git add netlify/functions/ingest-events.mts netlify/functions/expire-flyers.mts` → "Add hourly ingest and 15-minute expiry scheduled functions".
+
+### Task N8: ingest-now trigger  (S3 wave J, depends on: N7)
+**Files:** Create `netlify/functions/ingest-now.mts`.
+**Interfaces:** Exports `export const config: Config = { path: '/api/ingest-now' }` and `default async (req: Request) => Response`. Accepts `POST /api/ingest-now` with header `x-ingest-secret`. Returns `IngestResult` JSON.
+- Status codes: 405 for a non-POST, 401 for a wrong or missing secret, and 500 when `INGEST_SECRET` is unset (fail closed).
+- Check buffer byte lengths first (`if (a.length !== b.length) return 401`), then compare with `crypto.timingSafeEqual(a, b)`.
+
+- [ ] **Step 1:** Implement the handler.
+- [ ] **Step 2:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
+- [ ] **Step 3: Verify** with `npx netlify-cli dev`:
+  - `curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8888/api/ingest-now` → `401`.
+  - `curl -s -o /dev/null -w '%{http_code}' localhost:8888/api/ingest-now` → `405`.
+  - The same POST with `-H "x-ingest-secret: $INGEST_SECRET"` → JSON with `"errors":[]`.
+- [ ] **Step 4:** Commit: `git add netlify/functions/ingest-now.mts` → "Add secret-guarded manual ingest trigger".
+
 ---
 
-## S4 — Polish, docs, prod
+## S4 — Polish, docs, stretch
 
-### Task F11: First-20-seconds polish  (S4 wave I, depends on: F3–F10)
+### Task F11: First-20-seconds polish  (S4 wave K, depends on: F3–F10)
 **Files:** Modify `src/components/FlyerMap.tsx`, `src/App.tsx`, `src/index.css`.
 
 - [ ] **Step 1:** Intro flight:
@@ -781,7 +788,7 @@ export interface FlyerData {
   - Nothing is clipped by the notch or the home bar.
 - [ ] **Step 4:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FlyerMap.tsx src/App.tsx src/index.css` → "Polish intro flight, loading and empty states".
 
-### Task N9: README with Tracks section  (S4 wave I, depends on: N1, N7)
+### Task N9: README with Tracks section  (S4 wave K, depends on: N1, N7)
 **Files:** Create `README.md`. Modify `docs/vault/overview.md` (key entry points, environments).
 
 - [ ] **Step 1:** Write the README sections:
@@ -794,13 +801,13 @@ export interface FlyerData {
   - **Tracks:**
     - Consumer/Vert: the retention loop (see → go → post → friends notified → they go) and the streak.
     - String / live web: the `EventSource` interface, NYC Open Data + GeoSearch, and the String swap through `STRING_API_KEY`.
-    - Netlify: hosting, Functions, Scheduled Functions (hourly ingest, 15-min expiry), and the `/api` redirect.
+    - Netlify: hosting, Functions, Scheduled Functions (hourly ingest, 15-min expiry), and the `/api` route.
     - Bilt: neighborhood and venue rewards for showing up.
   - **Data attribution:** NYC Open Data and NYC Planning GeoSearch.
 - [ ] **Step 2:** Run every command in the README once. Each must work as written.
 - [ ] **Step 3:** Commit: `git add README.md docs/vault/overview.md` → "Add README with setup, deploy, and tracks".
 
-### Task R1 (stretch): Showed-up rewards  (S4 wave I, depends on: F10. Skip if S4 runs late.)
+### Task R1 (stretch): Showed-up rewards  (S4 wave K, depends on: F10. Skip if S4 runs late.)
 **Files:** Create `src/lib/rewards.ts`. Test `src/lib/rewards.test.ts`. Modify `src/components/ProfileSheet.tsx`.
 **Interfaces:** Produces `neighborhoodBadges(goingFlyers: Flyer[]): { neighborhood: string; nights: number }[]`. Neighborhoods come from fixed lat/lng boxes for the 8 seed neighborhoods.
 
@@ -815,14 +822,14 @@ export interface FlyerData {
 
 ## S5 — Ship
 
-### Task N10: Prod deploy and submission  (S5 wave J, depends on: all)
+### Task N10: Prod deploy and submission  (S5 wave L, depends on: all)
 **Files:** Create `docs/vault/sessions/2026-12-13-submit.md`.
 
 - [ ] **Step 1:** Check the environment and deploy:
   - Run `npx netlify-cli env:list` and confirm all 8 names.
   - Run `npm test`, `npx tsc -b`, `npm run lint`, and `npm run build`. Expected: all pass.
   - Run `npx netlify-cli deploy --build --prod`.
-- [ ] **Step 2:** Run `curl -s -X POST -H "x-ingest-secret: $INGEST_SECRET" https://<site>.netlify.app/api/ingest-now`. Expected: `upserted > 0`.
+- [ ] **Step 2:** Trigger `POST https://<site>.netlify.app/api/ingest-now` with `-H "x-ingest-secret: $INGEST_SECRET"`. Note: run this and record the live-web video clip on **Saturday evening (6pm–11pm ET)** when NYC has active permits/events, not at 3am Sunday.
 - [ ] **Step 3:** Check the Netlify dashboard under Logs → Functions. Expected: `ingest-events` and `expire-flyers` show a "Scheduled" badge and a next run.
 - [ ] **Step 4:** Open the prod URL at 390x844. Web flyers and seed flyers both show.
 - [ ] **Step 5:** Freeze at 4:00am. After that, only revert to the last good deploy (Deploys → Publish deploy).
@@ -851,7 +858,7 @@ export interface FlyerData {
 ## Resolved decisions (2026-12-11)
 
 1. **Bilt HQ address:** keep the approximate Midtown point.
-2. **Seed-graph trigger:** approved. Seed Supabase at the end (D8 in S5).
+2. **Seed-graph trigger:** approved, with seed-user and missing-row guards. Seed Supabase in S2 (D8) right after D9.
 3. **String:** usestring.ai web search + fetch API. Free signup credit, no card. The source is built against its docs and verified once a key exists.
 4. **Project instructions** live in `AGENTS.md`.
 5. **Repository:** `https://github.com/anihal/flyer.git` (public), branch `main`.
