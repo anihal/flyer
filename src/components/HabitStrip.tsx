@@ -19,7 +19,7 @@ export function HabitStrip({ progress, plan, biltConnected, onSelect }: HabitStr
       <p className={progress.dailyRewardUnlocked ? 'font-semibold text-volt' : ''}>
         {progress.dailyRewardUnlocked ? "Today's reward unlocked ✓" : "Today's reward locked"}
       </p>
-      <p className="text-paper/70">{progress.weeklyOutings}/{WEEKLY_GOAL} nights this week · {progress.nextMilestoneLabel}</p>
+      <p className="text-paper/70">{Math.min(progress.weeklyOutings, WEEKLY_GOAL)}/{WEEKLY_GOAL} nights this week · {progress.nextMilestoneLabel}</p>
       <h4 className="mt-2 font-semibold">Tonight's plan</h4>
       {plan.length === 0 ? (
         <p className="text-paper/70">Tap “Add to my night” on a flyer.</p>

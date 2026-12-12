@@ -78,6 +78,10 @@ create function public.reap_drop_holds() returns integer
 language sql security definer set search_path = ''
 as $$ select private.reap_drop_holds(null) $$;
 
+create function public.drop_has_inventory(p_flyer_id uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.drop_inventory where flyer_id = p_flyer_id) $$;
+
 -- Returns the hold ID, or null when sold out, ended or missing.
 create function public.reserve_drop_seat(p_flyer_id uuid, p_user_id uuid) returns uuid
 language plpgsql security definer set search_path = ''
@@ -237,14 +241,55 @@ exception when unique_violation then return false;
 end;
 $$;
 
-revoke execute on function private.reap_drop_holds(uuid), private.finish_hold(private.drop_holds, text),
+-- Partner Console and demo yield events. Same trigger ID updates the same drop.
+create function public.upsert_merchant_drop(
+  p_trigger_id text, p_title text, p_description text, p_vibe text, p_lat double precision, p_lng double precision,
+  p_address text, p_starts_at timestamptz, p_ends_at timestamptz, p_capacity integer, p_perk_label text, p_merchant_name text
+) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  fid uuid;
+begin
+  select flyer_id into fid from public.drop_inventory where external_trigger_id = p_trigger_id for update;
+  if found then
+    update public.flyers set title = p_title, description = p_description, vibe = p_vibe, lat = p_lat, lng = p_lng,
+      address = p_address, starts_at = p_starts_at, ends_at = p_ends_at, boosted = true where id = fid;
+    -- Never shrink below seats already taken.
+    update public.drop_inventory set capacity = greatest(p_capacity, claimed_count + reserved_count),
+      perk_label = p_perk_label, merchant_name = p_merchant_name where flyer_id = fid;
+    return fid;
+  end if;
+  insert into public.flyers(title, description, vibe, lat, lng, address, starts_at, ends_at, source, boosted)
+  values (p_title, p_description, p_vibe, p_lat, p_lng, p_address, p_starts_at, p_ends_at, 'user', true)
+  returning id into fid;
+  insert into public.drop_inventory(flyer_id, capacity, perk_label, merchant_name, external_trigger_id)
+  values (fid, p_capacity, p_perk_label, p_merchant_name, p_trigger_id);
+  return fid;
+end;
+$$;
+
+-- Verified guests per hosted occurrence, for the settled half of the demo wallet.
+create function public.my_referral_presence()
+returns table(flyer_id uuid, starts_at timestamptz, verified_guests integer)
+language sql stable security definer set search_path = ''
+as $$
+  select a.flyer_id, a.starts_at, count(*)::integer
+  from private.referral_attributions a
+  join public.presence_proofs p on p.user_id = a.guest_id and p.flyer_id = a.flyer_id and p.revoked_at is null
+  where a.inviter_id = auth.uid() and not a.cancelled
+  group by a.flyer_id, a.starts_at;
+$$;
+
+revoke execute on function public.drop_has_inventory(uuid), public.my_referral_presence(), private.reap_drop_holds(uuid), private.finish_hold(private.drop_holds, text),
   public.reap_drop_holds(), public.reserve_drop_seat(uuid, uuid), public.attach_drop_session(uuid, text),
   public.release_drop_hold(uuid), public.release_drop_seat(text), public.commit_drop_seat(text),
   public.reverse_drop_seat(text), public.record_presence(uuid, uuid, text, text), public.user_for_alias(text),
-  public.link_neighborhood(text)
+  public.link_neighborhood(text), public.upsert_merchant_drop(text, text, text, text, double precision, double precision, text, timestamptz, timestamptz, integer, text, text)
   from public, anon, authenticated;
-grant execute on function public.reap_drop_holds(), public.reserve_drop_seat(uuid, uuid), public.attach_drop_session(uuid, text),
+grant execute on function public.drop_has_inventory(uuid), public.reap_drop_holds(), public.reserve_drop_seat(uuid, uuid), public.attach_drop_session(uuid, text),
   public.release_drop_hold(uuid), public.release_drop_seat(text), public.commit_drop_seat(text),
-  public.reverse_drop_seat(text), public.record_presence(uuid, uuid, text, text), public.user_for_alias(text)
+  public.reverse_drop_seat(text), public.record_presence(uuid, uuid, text, text), public.user_for_alias(text),
+  public.upsert_merchant_drop(text, text, text, text, double precision, double precision, text, timestamptz, timestamptz, integer, text, text)
   to service_role;
-grant execute on function public.link_neighborhood(text) to authenticated;
+grant execute on function public.link_neighborhood(text), public.my_referral_presence() to authenticated;

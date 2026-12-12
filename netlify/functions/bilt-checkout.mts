@@ -1,6 +1,8 @@
 import type { Config } from '@netlify/functions'
 import { createBiltCheckout, getBiltCheckoutStatus } from './lib/biltCheckout.ts'
 import type { BiltCheckoutEnv } from './lib/biltCheckout.ts'
+import { commitAfterConfirm, withDropHold } from './lib/dropHolds.ts'
+import { adminRpc, userIdFromToken } from './lib/supabaseAdmin.ts'
 
 export const config: Config = { path: '/api/bilt-checkout' }
 
@@ -15,6 +17,10 @@ function readEnv(req: Request): BiltCheckoutEnv {
   }
 }
 
+function bearer(req: Request): string {
+  return req.headers.get('authorization')?.replace(/^Bearer /, '') ?? ''
+}
+
 export default async (req: Request): Promise<Response> => {
   if (req.method === 'POST') {
     let body: unknown
@@ -23,13 +29,25 @@ export default async (req: Request): Promise<Response> => {
     } catch {
       return Response.json({ error: 'Body must be JSON' }, { status: 400 })
     }
-    return createBiltCheckout(body, readEnv(req))
+    const mint = () => createBiltCheckout(body, readEnv(req))
+    const { itemType, id } = (body ?? {}) as { itemType?: unknown; id?: unknown }
+    const rpc = adminRpc()
+    // Capacity-capped drops hold a seat for three minutes. Everything else is unchanged.
+    if (!rpc || itemType !== 'drop' || typeof id !== 'string') return mint()
+    return withDropHold({ rpc, flyerId: id, userId: await userIdFromToken(bearer(req)), mint })
   }
   if (req.method === 'GET') {
     const params = new URL(req.url).searchParams
-    return getBiltCheckoutStatus(params.get('sessionId') ?? '', readEnv(req), fetch, {
+    const sessionId = params.get('sessionId') ?? ''
+    const res = await getBiltCheckoutStatus(sessionId, readEnv(req), fetch, {
       itemType: params.get('itemType'), id: params.get('id'),
     })
+    const rpc = adminRpc()
+    if (rpc && res.ok && params.get('itemType') === 'drop') {
+      const body = await res.clone().json() as { status?: unknown; matched?: unknown }
+      if (body.status === 'COMPLETED' && body.matched === true) await commitAfterConfirm(rpc, sessionId)
+    }
+    return res
   }
   return Response.json({ error: 'Method not allowed' }, { status: 405, headers: { allow: 'GET, POST' } })
 }
