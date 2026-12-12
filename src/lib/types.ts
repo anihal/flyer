@@ -68,23 +68,3 @@ export interface ReferralSummary {
   guests: number
   joinedByInvite: boolean
 }
-
-export interface DropInventory {
-  flyer_id: string
-  capacity: number
-  claimed_count: number
-  reserved_count: number
-  unit_price_cents: number
-  perk_label: string
-  merchant_name: string
-}
-
-export type PresenceMethod = 'checkout' | 'pos_spend' | 'lyft' | 'venue_code'
-
-export interface PresenceProof {
-  user_id: string
-  flyer_id: string
-  method: PresenceMethod
-  verified_at: string
-  revoked_at: string | null
-}
