@@ -13,6 +13,14 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--color-ink); color: var(--color-paper); -webkit-font-smoothing: antialiased; }
 
+@keyframes wordmark-pulse {
+  50% { opacity: 0.4; }
+}
+
+.flyer-loading {
+  animation: wordmark-pulse 1s ease-in-out infinite;
+}
+
 @keyframes pin-drop {
   from { translate: 0 -40px; opacity: 0; }
   to { translate: 0 0; opacity: 1; }
