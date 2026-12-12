@@ -1,3 +1,4 @@
+import { inviteUrl } from './inviteLinks.ts'
 import type { Flyer } from './types.ts'
 
 // Node's Navigator type has no `share`, so describe only what we use.
@@ -14,26 +15,45 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError'
 }
 
-export async function shareFlyer(f: Flyer): Promise<'shared' | 'copied'> {
-  const nav = (globalThis as { navigator?: ShareNav }).navigator
-  const origin = (globalThis as { location?: { origin: string } }).location?.origin ?? ''
-  const url = flyerShareUrl(f.id, origin)
+function shareOrigin() {
+  return (globalThis as { location?: { origin: string } }).location?.origin ?? ''
+}
 
+function shareNav() {
+  return (globalThis as { navigator?: ShareNav }).navigator
+}
+
+async function copyUrl(url: string) {
+  const clipboard = shareNav()?.clipboard
+  if (!clipboard) throw new Error('Copying is not supported on this device')
+  await clipboard.writeText(url)
+}
+
+async function shareUrl(f: Flyer, url: string): Promise<'shared' | 'copied' | 'cancelled'> {
+  const nav = shareNav()
   if (nav?.share) {
     try {
       await nav.share({ title: f.title, text: f.title, url })
       return 'shared'
     } catch (err) {
-      // AbortError means the user closed the share sheet: not a failure.
-      if (isAbortError(err)) return 'shared'
-      // Any other share error (e.g. NotAllowedError) falls through to the
-      // clipboard, so the user can still get the link.
+      if (isAbortError(err)) return 'cancelled'
+      // Other failures fall through to the clipboard.
     }
   }
-
-  if (!nav?.clipboard) {
-    throw new Error('Sharing is not supported: no share or clipboard API')
-  }
-  await nav.clipboard.writeText(url)
+  await copyUrl(url)
   return 'copied'
+}
+
+export async function shareFlyer(f: Flyer): Promise<'shared' | 'copied'> {
+  const result = await shareUrl(f, flyerShareUrl(f.id, shareOrigin()))
+  // Regular Share treats closing the sheet as a silent completion.
+  return result === 'cancelled' ? 'shared' : result
+}
+
+export async function shareInvite(f: Flyer, code: string) {
+  return shareUrl(f, inviteUrl(f.id, code, shareOrigin()))
+}
+
+export async function copyInvite(f: Flyer, code: string): Promise<void> {
+  await copyUrl(inviteUrl(f.id, code, shareOrigin()))
 }
