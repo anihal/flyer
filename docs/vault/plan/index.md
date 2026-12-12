@@ -16,8 +16,8 @@
 2. Give a subagent only the Contract section it needs and its single task block.
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
-**Current** · [Q verification](./s5-features.md#wave-q--integration-and-release) is open. N–P passed locally. The [referral plan](./s5-referrals.md) awaits review. No implementation has started.
-Close the Q baseline gate before R. Run final Q checks after T or optional U. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
+**Current** · [Wave R](./s5-referrals.md) approved. The [Q baseline](./s5-features.md#wave-q--integration-and-release) passed locally. Live checks remain open.
+Run final Q checks after T or optional U. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
 
 
 ## Global Constraints
@@ -101,7 +101,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - Supabase RPCs are `create_referral`, `accept_referral` and `my_referrals`. Use the authenticated UID. Never take a user ID, price or points amount from the browser.
 - Planned migration 0002 adds private invite and attribution tables. Scope by flyer ID and start time. Keep cancellation history until flyer deletion. No changes to Bilt or public RSVP read policies.
 - Local mode simulates distinct guests only on explicit request. Namespace saved demo activity by user, flyer and NYC night for moving seeds. Do not claim cross-device settlement.
-- Proposed rules and file ownership live in [S5 referrals](./s5-referrals.md). The lead alone edits App.tsx. Keep the baseline releasable if referral services fail.
+- Approved rules and file ownership live in [S5 referrals](./s5-referrals.md). The lead alone edits App.tsx. Keep the baseline releasable if referral services fail.
 
 ### Env vars
 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_MAP_STYLE_URL` (optional), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STRING_API_URL`, `STRING_API_KEY`, `INGEST_SECRET`, `BILT_CHECKOUT_CLIENT_ID` (server only), `BILT_CHECKOUT_CLIENT_SECRET` (server only), `BILT_CHECKOUT_API_URL` (server only, optional).
@@ -173,7 +173,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
 | | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
-| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Planning only. Migration approved, unapplied |
+| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | In progress. Production application reserved for T |
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Target Sat 6pm |
 | | T | P1 | RF7 demo wallet → RF8 release checks and database rollout | Target Sat 9pm |
 | | U | P3 | RF9 passport progress | Optional by Sat 10pm |

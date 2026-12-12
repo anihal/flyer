@@ -1,6 +1,6 @@
 # S5 — Invite & Earn
 
-**Planning only · Dec 12, 2026.** Read the [referral contract](./index.md#referral-contract-planned) and the assigned task. No application code or migration has shipped for this phase.
+**Approved · Dec 12, 2026.** Read the [referral contract](./index.md#referral-contract-planned) and the assigned task. Production application stays in RF8.
 
 ## Triage before implementation
 
@@ -15,7 +15,7 @@
 
 Cut real point issuance, redemption, cash value, notifications and recurring Rent Day multipliers from this round. Flyer cannot verify physical attendance from a Going RSVP.
 
-## Proposed experience and scoring
+## Approved experience and scoring
 
 1. Open a flyer, tap **Invite & Earn**, then share or copy the event-specific link. Keep regular Share available.
 2. The recipient sees the event, the benefit for each party and **Accept invite & go**. Opening a link creates no RSVP.
@@ -27,7 +27,7 @@ Cut real point issuance, redemption, cash value, notifications and recurring Ren
 8. Show recent demo points for retained events. Existing expiry deletes events seven days after they end. Never promise a lifetime balance.
 9. In local mode, show **Simulate guest RSVP** and an undo action. Keep simulation visibly separate from actual link sharing. Never simulate a guest in Supabase mode.
 
-**Review choices** · Confirm the proposed rates, cap and cancellation policy before implementation. Confirm whether to include RF9. The user already approved the referral migration and production application.
+**Approved scope** · The user approved the rates, cap, cancellation policy, optional RF9 if time permits and migration through production application in T.
 No new dependency, environment variable, real Bilt credit, seed run or deployment is included. Expanded sponsor data still needs a separate production seed decision.
 
 ## Schedule and verification
