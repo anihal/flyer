@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Flyer, Vibe } from '../lib/types.ts'
 import { pinTransform } from '../lib/pinGroups.ts'
 import { pinDelayMs } from '../lib/pinStyle.ts'
+import { isSponsoredFlyer } from '../lib/referralRewards.ts'
 import { isHappeningNow, isStartingSoon, minutesUntilStart } from '../lib/time.ts'
 
 const icons: Record<Vibe, string> = {
@@ -74,11 +75,13 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
   // Rotation and scale live on the button because MapLibre owns the transform of the outer marker element.
   const { scale, rotation } = pinTransform(flyer, selected)
   const stacked = groupCount > 1
+  const sponsored = isSponsoredFlyer(flyer.id)
+  const label = stacked ? `Choose from ${groupCount} flyers including ${flyer.title}, ${flyer.vibe}` : `${flyer.title}, ${flyer.vibe}`
 
   return (
     <button
       type="button"
-      aria-label={stacked ? `Choose from ${groupCount} flyers including ${flyer.title}, ${flyer.vibe}` : `${flyer.title}, ${flyer.vibe}`}
+      aria-label={sponsored ? `${label}, demo sponsor, double invite points` : label}
       aria-haspopup={stacked ? 'dialog' : undefined}
       onClick={(e) => {
         e.stopPropagation()
@@ -121,6 +124,11 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
       {stopNumber !== undefined && (
         <span className="absolute -left-3 -top-3 flex h-6 w-6 items-center justify-center rounded-full bg-hot font-display text-xs text-paper shadow">
           {stopNumber}
+        </span>
+      )}
+      {sponsored && (
+        <span aria-hidden="true" className="mb-1 block rounded-sm bg-amber-300 text-center text-[10px] font-bold leading-4">
+          2× demo pts
         </span>
       )}
       <span className="line-clamp-2 font-display text-xs leading-tight">{flyer.title}</span>

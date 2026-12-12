@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { buildDemoData } from '../data/demoCatalog.ts'
 import { buildSeedData } from '../data/seed.ts'
 import { EMPTY_DISCOVERY, narrowFlyers, neighborhoodsFor } from './discovery.ts'
 
@@ -29,4 +30,17 @@ test('vibes widen each other while neighborhood and search narrow the results', 
 
 test('available areas are sorted and unique, omitting unknown points', () => {
   assert.deepEqual(neighborhoodsFor([...events, flyers[6]]), ['East Village', 'Lower East Side'])
+})
+
+test('sponsored search finds eight local rewards and combines with text, vibe and area', () => {
+  const demo = buildDemoData(new Date('2026-12-12T21:00:00-05:00')).flyers
+  const sponsored = { ...EMPTY_DISCOVERY, sponsoredOnly: true }
+  assert.equal(narrowFlyers(demo, sponsored).length, 8)
+  assert.deepEqual(narrowFlyers(flyers, sponsored), [])
+  const query = { ...sponsored, text: 'rent day', vibes: new Set([dumplings.vibe]), neighborhood: 'Lower East Side' }
+  assert.deepEqual(narrowFlyers(demo, query).map(f => f.title), ['Copperstoop Rent Day Supper'])
+  assert.deepEqual(narrowFlyers(demo, { ...query, text: 'arcade' }), [])
+  assert.deepEqual(narrowFlyers(demo, { ...query, vibes: new Set([roof.vibe]) }), [])
+  assert.deepEqual(narrowFlyers(demo, { ...query, neighborhood: 'Midtown' }), [])
+  assert.deepEqual(narrowFlyers(demo, EMPTY_DISCOVERY), demo)
 })
