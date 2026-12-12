@@ -2,6 +2,13 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Demo checkout shows the payment-successful state and a pass**
+  - Bilt's hosted staging page needs a password the team lacks. The user asked to skip simulating checkout and show only the success state and what the app does next.
+  - `?checkout=demo` turns it on for this tab, and `?checkout=live` turns it off. The real redirect stays the default. The demo makes no `/api/bilt-checkout` call.
+  - The user asked for no "demo" wording in this UI, so disclosure that payment was simulated belongs in the video and Devpost copy. Flyer styling only, no Bilt branding.
+  - "Back to Flyer" runs the same claim steps as a confirmed return (`applyBiltClaim`) without the server check. Claims are free RSVPs and crawl joins, so this grants nothing extra.
+  - The purchase is saved in sessionStorage (`flyer.demoPaid`) for each covered event: the Drop's event, or every crawl stop. Those cards show PassTicket while I am going. Its QR pattern (`src/lib/passCode.ts`) is decorative and does not scan, which avoids adding a dependency. Real returns record no pass yet.
+
 - **2026-12-12 | Tonight’s plan routes events by start time**
   - Combine manually saved events with the user's active Going RSVPs. Keep each event once and prefer its saved dining pairing.
   - Canceling an RSVP leaves manual saves intact. Join friends with Going RSVPs for each event.

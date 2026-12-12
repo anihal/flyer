@@ -18,7 +18,7 @@ Bilt can use its existing loyalty and partner data to bring members to neighborh
 
 The public app shows the disconnected fallback. We verified the local banner and profile with a consented Bilt Member MCP snapshot. The demo neighborhood is selected manually.
 
-Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer verifies the session, item type, item ID and `COMPLETED` status before updating the RSVP. Both sessions opened in staging. A password prompt on the hosted page blocked payment and live return verification. Keep the API client secret on the server.
+Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer verifies the session, item type, item ID and `COMPLETED` status before updating the RSVP. Both sessions opened in staging. A password prompt on the hosted page blocked payment and live return verification. Keep the API client secret on the server. For the demo video, open the app with `?checkout=demo`: the Checkout buttons skip the hosted page, show a "Payment successful" screen with a pass, save the RSVP or crawl join, and put the pass on each covered event. No payment happens. `?checkout=live` switches back.
 
 #### Run the Bilt demo locally
 
