@@ -4,11 +4,10 @@ import type { LngLat } from '../lib/geo.ts'
 import { VIBES } from '../lib/types.ts'
 import type { NewFlyer, Vibe } from '../lib/types.ts'
 import { windowFromPresets } from '../lib/postWindow.ts'
+import type { DurationPreset, StartPreset } from '../lib/postWindow.ts'
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
-type StartPreset = 'now' | '30m' | '1h' | '9pm'
-type DurationPreset = 1 | 2 | 3 | 'late'
 type LocationMode = 'me' | 'pick'
 
 const STARTS: readonly { value: StartPreset; label: string }[] = [

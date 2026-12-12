@@ -241,6 +241,7 @@ export default function App() {
   async function submitFlyer(input: NewFlyer, photo?: File): Promise<void> {
     const created = await data.createFlyer(input, photo)
     setPostOpen(false)
+    setPicking(false)
     setSelectedId(created.id)
   }
 
@@ -255,6 +256,7 @@ export default function App() {
       setCrawlOpen(false)
       setProfileOpen(false)
       setPostOpen(false)
+      setPicking(false)
       setSelectedId(banner.flyerId)
     } else {
       setFilters((prev) => new Set([...prev, 'walk']))
@@ -354,6 +356,7 @@ export default function App() {
           setSelectedId(null)
           setProfileOpen(false)
           setPostOpen(false)
+          setPicking(false)
           setCrawlOpen(true)
         }}
       />
@@ -365,6 +368,7 @@ export default function App() {
             setSelectedId(null)
             setCrawlOpen(false)
             setPostOpen(false)
+            setPicking(false)
             setProfileOpen(true)
           }}
           className="absolute right-4 rounded-full ring-2 ring-volt"
