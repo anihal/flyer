@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@supabase/supabase-js'
 import { connectedReferrals } from './referrals.ts'
 import { nightKey } from '../time.ts'
-import type { Flyer, Rsvp, User } from '../types.ts'
+import type { Flyer, PresenceProof, Rsvp, User } from '../types.ts'
+import { parseDropInventory } from '../dropInventory.ts'
 import type { Backend, GoingVisit } from './types.ts'
 
 type Result = { data: unknown; error: { message: string } | null }
@@ -114,6 +115,67 @@ function rsvps(client: SupabaseClient, me: Backend['me']) {
   } satisfies Pick<Backend, 'listRsvps' | 'listMyGoingVisits' | 'listMyGoingNights' | 'setRsvp'>
 }
 
+const OS_HOOK = '/api/neighborhood-os-hook'
+
+async function postHook(body: unknown, headers: Record<string, string>): Promise<Record<string, unknown> | null> {
+  const res = await fetch(OS_HOOK, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  })
+  if (!res.ok) return null
+  return await res.json() as Record<string, unknown>
+}
+
+function yieldApi(client: SupabaseClient, me: Backend['me']) {
+  async function accessToken() {
+    await me()
+    const { data } = await client.auth.getSession()
+    return data.session?.access_token ?? null
+  }
+  return {
+    accessToken,
+    async listDropInventory() {
+      const { data, error } = await client.from('drop_inventory').select()
+      return error || !Array.isArray(data) ? [] : data.flatMap((row) => parseDropInventory(row) ?? [])
+    },
+    async listPresence() {
+      const { data, error } = await client.from('presence_proofs').select('user_id, flyer_id, method, verified_at, revoked_at')
+      return error || !Array.isArray(data) ? [] : data as PresenceProof[]
+    },
+    subscribeYield(onChange) {
+      // A separate channel, so a database without 0003 cannot break the core realtime channel.
+      const changes = { event: '*', schema: 'public' } as const
+      const channel = client.channel(`flyer-yield-${crypto.randomUUID()}`)
+        .on('postgres_changes', { ...changes, table: 'drop_inventory' }, onChange)
+        .on('postgres_changes', { ...changes, table: 'presence_proofs' }, onChange)
+        .subscribe()
+      return () => { client.removeChannel(channel).catch(() => {}) }
+    },
+    async publishMerchantDrop(input, partnerKey) {
+      const now = Date.now()
+      const data = {
+        triggerId: `console-${crypto.randomUUID()}`, title: input.title, merchantName: input.merchantName,
+        perkLabel: input.perkLabel, capacity: input.capacity, vibe: input.vibe, lat: input.lat, lng: input.lng,
+        startsAt: new Date(now).toISOString(), endsAt: new Date(now + input.minutes * 60_000).toISOString(),
+      }
+      const body = await postHook({ type: 'yield.drop.created', data }, { 'x-partner-key': partnerKey ?? '' })
+      if (typeof body?.flyerId !== 'string') throw new Error('Partner Console: drop was not published')
+      return body.flyerId
+    },
+    async venueCode(flyerId, partnerKey) {
+      const body = await postHook({ type: 'venue.code.issue', flyerId }, { 'x-partner-key': partnerKey ?? '' })
+      return typeof body?.code === 'string' ? body.code : null
+    },
+    async checkIn(flyerId, code) {
+      const token = await accessToken()
+      if (!token) return 'unavailable'
+      const body = await postHook({ type: 'presence.venue_code', flyerId, code }, { authorization: `Bearer ${token}` })
+      const outcome = body?.outcome
+      return outcome === 'verified' || outcome === 'duplicate' || outcome === 'out_of_window' || outcome === 'invalid_code' ? outcome : 'unavailable'
+    },
+  } satisfies Pick<Backend, 'accessToken' | 'listDropInventory' | 'listPresence' | 'subscribeYield' | 'publishMerchantDrop' | 'venueCode' | 'checkIn'>
+}
+
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
   const client = createClient(url, anonKey)
   const users = profiles(client)
@@ -122,6 +184,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     ...users,
     ...flyers(client, users.me),
     ...rsvps(client, users.me),
+    ...yieldApi(client, users.me),
     ...connectedReferrals(async (name, params) => {
       await users.me()
       return client.rpc(name, params).abortSignal(AbortSignal.timeout(8000))

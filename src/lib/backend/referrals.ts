@@ -2,7 +2,7 @@ import type { ReferralSummary } from '../types.ts'
 import type { Backend } from './types.ts'
 
 type Rpc = (
-  name: 'create_referral' | 'accept_referral' | 'my_referrals',
+  name: 'create_referral' | 'accept_referral' | 'my_referrals' | 'my_referral_presence',
   params?: Record<string, string>,
 ) => Promise<{ data: unknown; error: unknown }>
 
@@ -48,7 +48,15 @@ export function connectedReferrals(rpc: Rpc): Pick<Backend, 'createInvite' | 'ac
         if (!parsed) return null
         result.push(parsed)
       }
-      return result
+      // S6: verified guest counts. Missing before migration 0003, so every guest stays pending.
+      const verified = await call('my_referral_presence')
+      if (!Array.isArray(verified)) return result
+      const counts = new Map(verified.flatMap((v) => {
+        const { flyer_id, starts_at, verified_guests } = (v ?? {}) as Record<string, unknown>
+        return typeof flyer_id === 'string' && typeof starts_at === 'string' && typeof verified_guests === 'number' && Number.isSafeInteger(verified_guests)
+          ? [[`${flyer_id}|${Date.parse(starts_at)}`, verified_guests] as const] : []
+      }))
+      return result.map((r) => ({ ...r, verifiedGuests: counts.get(`${r.flyerId}|${Date.parse(r.startsAt)}`) ?? 0 }))
     },
   }
 }
