@@ -2,6 +2,18 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | String search links expire and extraction can return invalid dates**
+  - Google results can use six-hour redirects. Save the fetch response’s `x-final-url`. Skip unresolved redirects even with a custom API host.
+  - One page returned a URL as `startsAt`. Require a date pattern in the schema and validate timestamps before normalization.
+  - See `netlify/functions/lib/sources/string.ts` and [String search](https://docs.usestring.ai/api-reference/search).
+
+- **2026-12-12 | Supabase wildcard counts can become null in JSON**
+  - Supabase parses the wildcard total as NaN. Both scheduled functions reject missing, negative and unsafe counts before reporting success.
+
+- **2026-12-12 | Netlify Dev hides scheduled return bodies**
+  - The local URL returns a debugging notice. Check logs or invoke the handler directly for its JSON summary.
+  - See [scheduled functions](https://docs.netlify.com/build/functions/scheduled-functions/).
+
 - **2026-12-12 | Small NYC permit queries returned no usable events**
   - Long installations filled the first 30 rows before Flyer applied its 12-hour duration limit.
   - Restrict starts to the past 12 hours or later in the Socrata query. Keep the duration check before GeoSearch.
