@@ -2,74 +2,114 @@
 
 A live map of what's happening around you right now — pop-ups, bar crawls, sample sales, rooftop sets, one-night-only events — built to get you off your phone and out the door.
 
-- **Live app:** `<TODO: Netlify URL>`
-- **Demo video:** `<TODO: video URL>`
-- **Built at:** NYU EEG x Peri x Bilt hackathon, Dec 11–13, 2026. Full brief: [docs/vault/Flyer.md](docs/vault/Flyer.md).
-
-## Core features
-
-`<TODO: before submission, remove each feature that did not ship.>`
-
-- **Map of digital flyers:** Each event is a paper-style flyer pinned to its location, with a time window and a vibe tag.
-- **Built for now:** Filters for "Happening now", "Starting soon", and "Walking distance". Flyers disappear when the event ends.
-- **Post in seconds:** Anyone can drop a flyer with a title, vibe, time window, location, and optional photo.
-- **I'm going:** One tap to RSVP. See which friends are going, updated live.
-- **Crawls:** Join a bar crawl. Its stops show as a route on the map.
-- **Retention loop:** A "tonight near you" banner and a nights-out streak bring people back.
-- **Live web seeding:** Real NYC events from the live web fill the map, so it is never empty.
-
-## Tech stack
-
-- **App:** TypeScript, React, Vite, Tailwind CSS, MapLibre GL.
-- **Data:** Supabase (Postgres, anonymous auth, realtime, Storage).
-- **Hosting and jobs:** Netlify, Netlify Functions, Netlify Scheduled Functions.
-- **Live web:** String API (usestring.ai), NYC Open Data, NYC Planning GeoSearch.
-
-## Environment variables
-
-Copy `.env.example` to `.env` and fill the values. The app runs on demo data with no variables set.
-
-| Name | Where | Required |
-|---|---|---|
-| `VITE_SUPABASE_URL` | Browser | For live data |
-| `VITE_SUPABASE_ANON_KEY` | Browser | For live data |
-| `VITE_MAP_STYLE_URL` | Browser | No (free dark map by default) |
-| `SUPABASE_URL` | Server | For functions and seeding |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server | For functions and seeding |
-| `STRING_API_URL` | Server | No (defaults to the String API) |
-| `STRING_API_KEY` | Server | For the String source |
-| `INGEST_SECRET` | Server | For the manual ingest trigger |
-
-`<TODO: add .env.example to the repo (plan task N1).>`
-
-## Run locally
-
-Requires Node 22.
-
-```bash
-npm install
-npm run dev              # app only, http://localhost:5173
-npx netlify-cli dev      # app + Netlify Functions, http://localhost:8888
-```
-
-## Build and check
-
-```bash
-npm run lint        # oxlint
-npm run typecheck   # tsc -b
-npm run build       # tsc -b && vite build → dist/
-npm test            # Node test runner
-```
-
-## Deploy
-
-Netlify builds with `npm run build` and publishes `dist/` (see `netlify.toml`). Steps: [docs/vault/playbooks/deploy.md](docs/vault/playbooks/deploy.md).
+[Open the NYC map](https://flyer-nyc.netlify.app) · [Read the hackathon brief](docs/vault/Flyer.md)
 
 ## Tracks
 
-`<TODO: fill after the features ship (plan task N9).>`
+### Bilt (lead track)
 
-- **Best Consumer App (Vert):** the retention loop.
-- **Best Use of String:** live web event seeding.
-- **Netlify:** Functions and Scheduled Functions for ingest and expiry.
-- **Grand Prize (EEG/Bilt):** neighborhood rewards for showing up.
+Rent Day gives members a reason to open Bilt on the first of the month. Flyer gives them a reason every Friday night.
+
+1. **Bilt Night Out** brings points and nearby partners into tonight’s banner. The profile shows tier progress and partner offers.
+2. **New to the Neighborhood** helps members see where friends are going with the Neighbors filter. Reserve a Welcome Crawl Pass to join the route.
+3. **Spontaneous Bilt Drops** let members claim a limited-time offer before the countdown ends.
+
+Bilt can use its existing loyalty and partner data to bring members to neighborhood venues between rent payments.
+
+The public app shows the disconnected fallback. The local demo uses a snapshot from Bilt Member MCP. Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer checks for `COMPLETED` before changing the RSVP to “Going ✓”. Live staging verification remains open.
+
+#### Run the Bilt demo locally
+
+1. Set the Checkout client ID and secret in `.env` after installing dependencies. Start `npx netlify-cli dev`.
+2. Register Bilt Member MCP in a separate terminal.
+
+   ```bash
+   claude mcp add --transport http --client-id hackathon-connector --callback-port 45454 bilt https://mcp.bilt.com/mcp
+   ```
+
+3. Open `/mcp` in Claude Code and sign in with your own Bilt account.
+4. Request points and tier with `get_loyalty_user`. Search `DINING` in your neighborhood with `omnisearch`.
+5. Keep tokens, member IDs and raw responses out of browser storage. Map only the display fields into [BiltMemberContext](src/lib/bilt.ts) with `connected` set to `true`.
+6. At [localhost:8888](http://localhost:8888), save the JSON in local storage under `flyer.bilt`. Reload and open the profile.
+7. Select a Drop or Crawl Pass to try Checkout.
+
+#### What's Missing from Bilt MCP & Checkout
+
+- Production OAuth redirects or a web SDK beyond `localhost:45454`.
+- A link between MCP identity and Checkout for authenticated payments and pay-with-points.
+- Multi-merchant catalogs for one-tap crawls across venues.
+- A home neighborhood or location shared with consent so members can skip typing their neighborhood.
+
+### Consumer / Vert
+
+Find a flyer, go out and post your own. Friends see an in-app banner and can join you. The profile counts consecutive NYC nights with a “Going” RSVP. Neighborhood stamps count distinct nights once events start. A second night earns a regular stamp.
+
+### String / live web
+
+NYC Open Data supplies permits and NYC Planning GeoSearch finds coordinates. Both the permit source and String implement [EventSource](netlify/functions/lib/sources/types.ts). Set `STRING_API_KEY` to add String search and extraction. String takes priority when URLs match.
+
+### Netlify
+
+Netlify hosts the app and routes `/api/*` to Functions for Checkout and manual ingestion. Scheduled Functions ingest events hourly and check for expired flyers every 15 minutes.
+
+## Run with no keys
+
+Use Node 22.18+ and leave the Supabase settings empty.
+
+```bash
+npm install && npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173) for local demo data.
+
+## Run with Supabase
+
+Use a fresh project. The migration changes the schema and each seed run moves demo events to tonight.
+
+1. Install dependencies with `npm install`.
+2. Copy `.env.example` to `.env`. Set all four Supabase variables for the same project.
+3. Enable anonymous sign-ins in Supabase Auth.
+4. Apply [the initial migration](supabase/migrations/0001_init.sql) in the Supabase SQL editor.
+5. Run `node --env-file=.env scripts/seed.ts`.
+6. Start `npx netlify-cli dev` and open [localhost:8888](http://localhost:8888).
+
+### Environment variables
+
+Keep server credentials out of `VITE_*` variables. Never commit `.env`.
+
+| Variable | Scope | Purpose |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Browser | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Browser | Supabase anonymous key |
+| `VITE_MAP_STYLE_URL` | Browser | Optional map style override |
+| `SUPABASE_URL` | Server | Project URL for jobs and seeding |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server | Admin access for jobs and seeding |
+| `STRING_API_URL` | Server | Optional String API override |
+| `STRING_API_KEY` | Server | Enable String |
+| `INGEST_SECRET` | Server | Protect manual ingestion |
+| `BILT_CHECKOUT_CLIENT_ID` | Server | Staging Checkout client |
+| `BILT_CHECKOUT_CLIENT_SECRET` | Server | Staging Checkout authentication |
+| `BILT_CHECKOUT_API_URL` | Server | Optional staging API override |
+
+## Architecture
+
+```text
+React + MapLibre → Backend → local demo data or Supabase (Auth, Postgres, Realtime, Storage)
+                 → /api/bilt-checkout → Bilt staging
+NYC permits + optional String → Netlify ingestion → Supabase
+```
+
+## Tests
+
+Run `npm test` for the Node test suite.
+
+## Deploy
+
+1. Configure the environment variables in Netlify project settings.
+2. Use [netlify.toml](netlify.toml) to build with `npm run build` and publish `dist/`.
+3. Check the map on a draft deploy before publishing to production.
+4. Verify both scheduled jobs in the Netlify Functions logs.
+
+## Data attribution
+
+[NYC Open Data](https://data.cityofnewyork.us/d/tvpp-9vvx) provides event permit records. [NYC Planning GeoSearch](https://geosearch.planninglabs.nyc/) provides coordinates.
