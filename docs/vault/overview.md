@@ -1,6 +1,6 @@
 # Overview
 
-Status: S1 done (2026-12-11). The live local map runs on seed data with no keys. Next is B1 (Bilt Checkout function). The Bilt track is P0 and leads the demo (see the plan's priority order). Supabase, posting, filters, and web ingestion are planned. Mark each line "(planned)" until its code lands.
+Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example`. Next is B1 steps 2–8 (Bilt Checkout function). The Bilt track is P0 and leads the demo (see the plan's priority order). Supabase, posting, filters, and web ingestion are planned. Mark each line "(planned)" until its code lands.
 
 ## Local setup and build
 1. Run `npm install`.
@@ -13,7 +13,7 @@ Status: S1 done (2026-12-11). The live local map runs on seed data with no keys.
 ## Architecture
 - **Web app:** Vite + React + TypeScript + Tailwind, mobile-first. Full-screen MapLibre map with paper-flyer pins and a flyer card.
 - **Backend interface:** The app reads all data through `Backend` (`src/lib/backend/types.ts`). `getBackend()` always returns the local backend until D9.
-- **Local backend:** Seed data rebuilt from `now` on each load. It persists only my flyers, RSVPs, and name in `localStorage` under `flyer:local:v1`. A friend RSVPs every 20 s to keep the map alive.
+- **Local backend:** Seed data rebuilt from `now` on each load. It persists only my flyers, RSVPs, name, and the save `night` in `localStorage` under `flyer:local:v1`. A friend RSVPs every 20 s to keep the map alive.
 - **Data (planned):** Supabase Postgres. Tables: `users`, `flyers`, `rsvps`, `friendships`, `crawls`, `crawl_stops`.
 - **Auth (planned):** Supabase anonymous sign-in plus a display name. Anonymous sign-ins are on in the project.
 - **Realtime (planned):** Supabase realtime pushes RSVP changes, so "friends going" updates live.

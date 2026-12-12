@@ -18,11 +18,17 @@ Related notes: [[00-index]], [[Flyer]], [[overview]], [[gotchas]], [[decisions]]
 
 ## Write notes at milestones only
 
-A milestone is a sprint end, a deploy, or a merged feature. Do not log each small task.
+A milestone is a wave end, a sprint end, a deploy, or a merged feature. Do not log each small task.
 
-1. At a milestone, write `sessions/YYYY-MM-DD-<topic>.md` from `_templates/session.md`. Keep it to 5–10 lines.
+1. At a milestone, append an entry to `sessions/YYYY-MM-DD.md`. Use the format in `_templates/session.md`. Keep each entry to 5–10 lines.
 2. Add each non-obvious bug fix to [[gotchas]] when you fix it.
 3. Add each architecture choice to [[decisions]] when you make it.
+
+## Phase-exit gate
+
+`AGENTS.md` makes the vault update a hard gate at the end of each wave or sprint. Do not start the next wave before the update is committed.
+
+Older topic logs (`sessions/2026-12-11-<topic>.md`) stay as detail. New entries go in the day file.
 
 ## Eval cases (deferred)
 

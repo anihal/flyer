@@ -2,6 +2,16 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | Vault update is a phase-exit gate**
+  - **Reason:** Agents skipped session logs between waves, so the next session lost context.
+  - **Tradeoff:** Each wave ends with a small docs commit. Session logs are one file per day (`sessions/YYYY-MM-DD.md`), not one file per topic.
+  - **Source:** `AGENTS.md` (Phase-exit gate); plan Global Constraints.
+
+- **2026-12-11 | Saved local RSVPs are scoped to a night**
+  - **Reason:** Seed flyer ids stay fixed, but their times move to each new night. Old RSVPs on seed flyers inflated the streak.
+  - **Tradeoff:** `flyer:local:v1` adds a `night` field (`nightKey`). A save from another night keeps only RSVPs on my own flyers.
+  - **Source:** `src/lib/backend/local.ts` (`initialRsvps`)
+
 - **2026-12-11 | Source links allow only http and https**
   - **Reason:** `source_url` comes from scraped pages. A `javascript:` URL in `href` would run script.
   - **Tradeoff:** Other schemes, such as `mailto:`, do not render. N3 must also check the scheme at ingest.
