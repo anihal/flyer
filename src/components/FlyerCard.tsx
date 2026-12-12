@@ -35,14 +35,11 @@ interface FlyerCardProps {
   origin: LngLat
   rsvpSlot?: ReactNode
   inviteSlot?: ReactNode
-  nightSlot?: ReactNode
-  presenceSlot?: ReactNode
-  soldOut?: boolean
   onClaimDrop?(): Promise<void>
   onClose(): void
 }
 
-export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, inviteSlot, nightSlot, presenceSlot, soldOut, onClaimDrop, onClose }: FlyerCardProps) {
+export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, inviteSlot, onClaimDrop, onClose }: FlyerCardProps) {
   const desktop = useDesktop()
   const [toast, setToast] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
@@ -164,14 +161,12 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
           <button
             type="button"
             onClick={onClaim}
-            disabled={claiming || soldOut}
+            disabled={claiming}
             className="mt-4 min-h-11 w-full rounded-lg bg-hot px-4 font-display text-ink disabled:opacity-60"
           >
-            {soldOut ? 'Sold out' : claiming ? 'Opening Bilt Checkout…' : 'Claim with Bilt Checkout'}
+            {claiming ? 'Opening Bilt Checkout…' : 'Claim with Bilt Checkout'}
           </button>
         )}
-
-        {presenceSlot}
 
         <div className="mt-4 flex gap-3">
           <button
@@ -210,8 +205,6 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
             </ul>
           </div>
         )}
-
-        {nightSlot}
       </section>
       {toast && (
         <div

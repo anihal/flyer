@@ -1,6 +1,6 @@
 import type { Config } from '@netlify/functions'
 import { expiryCutoffs } from './lib/jobs.ts'
-import { adminRpc, getAdminClient } from './lib/supabaseAdmin.ts'
+import { getAdminClient } from './lib/supabaseAdmin.ts'
 
 export const config: Config = { schedule: '*/15 * * * *' }
 
@@ -17,10 +17,7 @@ export default async function expireFlyers(_req: Request): Promise<Response> {
   try {
     const deletedWeb = await expire('web', cutoffs.web)
     const deletedUser = await expire('user', cutoffs.user)
-    // S6 seat holds. Before migration 0003 this is skipped and reported as null.
-    const reap = await adminRpc()?.('reap_drop_holds', {})
-    const releasedHolds = reap && !reap.error && typeof reap.data === 'number' ? reap.data : null
-    const result = { deletedWeb, deletedUser, releasedHolds }
+    const result = { deletedWeb, deletedUser }
     console.log(JSON.stringify(result))
     return Response.json(result)
   } catch {

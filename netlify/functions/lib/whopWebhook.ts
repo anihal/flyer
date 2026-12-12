@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { safeEqual } from './neighborhoodOs.ts'
+import { safeEqual } from './safeEqual.ts'
 import { ACCOUNT, PRODUCT, VARIANT } from './whop.ts'
 
 const MAX_BODY = 131_072
