@@ -105,9 +105,26 @@ describe('local backend', () => {
     }
   })
 
-  test('listMyGoingNights has the 3 past nights', async () => {
-    const nights = await createLocalBackend(NOW).listMyGoingNights()
-    assert.ok(new Set(nights).size >= 3)
+  test('listMyGoingNights has exactly the 3 past seed nights', async () => {
+    const nights = await createLocalBackend(new Date('2026-12-11T21:07:00-05:00')).listMyGoingNights()
+    assert.deepEqual([...new Set(nights)].sort(), ['2026-12-08', '2026-12-09', '2026-12-10'])
+  })
+
+  test('a save from an earlier night drops seed-flyer RSVPs but keeps the streak at 3', async () => {
+    shimStorage()
+    const friday = new Date('2026-12-11T21:07:00-05:00')
+    const first = createLocalBackend(friday)
+    const seedFlyer = (await first.listActiveFlyers(friday))[0].id
+    await first.setRsvp(seedFlyer, 'going')
+    const own = await first.createFlyer({ ...input, starts_at: '2026-12-12T21:00:00-05:00', ends_at: '2026-12-12T23:00:00-05:00' })
+    await first.setRsvp(own.id, 'going')
+
+    const saturday = createLocalBackend(new Date('2026-12-12T21:07:00-05:00'))
+    const mine = (await saturday.listRsvps()).filter((r) => r.user_id === DEMO_ME_ID && r.status === 'going')
+    assert.ok(!mine.some((r) => r.flyer_id === seedFlyer))
+    assert.ok(mine.some((r) => r.flyer_id === own.id))
+    const pastNights = (await saturday.listMyGoingNights()).filter((n) => n < '2026-12-12')
+    assert.deepEqual([...new Set(pastNights)].sort(), ['2026-12-09', '2026-12-10', '2026-12-11'])
   })
 
   test('simulated activity: friend goes to a nearby flyer, unsubscribe clears timer', async () => {

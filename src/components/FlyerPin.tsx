@@ -1,6 +1,6 @@
 import type { Flyer } from '../lib/types.ts'
 import { pinDelayMs, pinRotationDeg } from '../lib/pinStyle.ts'
-import { isHappeningNow, isStartingSoon } from '../lib/time.ts'
+import { isHappeningNow, isStartingSoon, minutesUntilStart } from '../lib/time.ts'
 
 export interface FlyerPinProps {
   flyer: Flyer
@@ -11,12 +11,10 @@ export interface FlyerPinProps {
   onSelect(id: string): void
 }
 
-const MS_PER_MIN = 60_000
-
 export default function FlyerPin({ flyer, now, index, selected, goingCount, onSelect }: FlyerPinProps) {
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
-  const minutes = Math.round((Date.parse(flyer.starts_at) - now.getTime()) / MS_PER_MIN)
+  const minutes = minutesUntilStart(flyer, now)
 
   // Rotation and scale live on the button because MapLibre owns the transform of the outer marker element.
   let scale = flyer.boosted ? 1.25 : 1

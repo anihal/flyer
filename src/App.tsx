@@ -64,14 +64,17 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <FlyerMap
-        flyers={data.flyers}
-        now={data.now}
-        origin={origin}
-        selectedId={selectedId}
-        goingCounts={goingCounts}
-        onSelect={setSelectedId}
-      />
+      {/* isolate keeps pin z-indexes inside the map, so overlays and sheets always draw above pins. */}
+      <div className="absolute inset-0 isolate">
+        <FlyerMap
+          flyers={data.flyers}
+          now={data.now}
+          origin={origin}
+          selectedId={selectedId}
+          goingCounts={goingCounts}
+          onSelect={setSelectedId}
+        />
+      </div>
       <h1
         className="pointer-events-none absolute left-4 font-display text-3xl tracking-tight text-volt drop-shadow"
         style={{ top: 'max(16px, env(safe-area-inset-top))' }}
