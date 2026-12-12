@@ -62,7 +62,7 @@ export function PostFlyerSheet({ origin, picked, onStartPick, onSubmit, onClose 
           if (event.key === 'Escape' && !posting) onClose()
         }}
         className="max-h-[95dvh] w-full max-w-lg animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-3 text-ink shadow-2xl"
-        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+        style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
       >
         <fieldset disabled={posting} className="min-w-0 space-y-3">
           <div className="flex items-center justify-between">

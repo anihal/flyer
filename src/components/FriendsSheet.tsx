@@ -45,7 +45,7 @@ export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: Fr
     <section
       aria-label="Friends"
       className="fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl"
-      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+      style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <div className="sticky top-0 flex items-center justify-between bg-paper">
         <h2 className="font-display text-xl">Friends</h2>

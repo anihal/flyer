@@ -13,6 +13,11 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--color-ink); color: var(--color-paper); -webkit-font-smoothing: antialiased; }
 
+/* Netlify injects a fixed badge on the public site. Keep sheet actions above its hit area. */
+html:has(#nl-badge-frame) #root {
+  --sheet-bottom: 76px;
+}
+
 @keyframes wordmark-pulse {
   50% { opacity: 0.4; }
 }

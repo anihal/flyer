@@ -109,3 +109,7 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
   - **Problem:** A Friday "I'm going" on a seed flyer still showed on Saturday, and the streak read 4.
   - **Cause:** Seed flyer ids are fixed, but their times move to each new night. Saved RSVPs were keyed only by flyer id.
   - **Fix:** `flyer:local:v1` stores `night`. A save from another night keeps only RSVPs on my own flyers.
+
+- **2026-12-12 | Production badge intercepted mobile taps**
+  - Netlify injects a fixed iframe on the public site. At 390×844 its hit area covered the sponsor search submit button and part of the invitation action.
+  - Reserve bottom padding for sheets when the badge exists. Verify on the published URL with real clicks, including Show 8 flyers.
