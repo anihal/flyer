@@ -474,6 +474,7 @@ export default function App() {
           streak={data.streak}
           nightsOut={data.nightsOut}
           upcoming={upcoming}
+          goingFlyers={data.visits.filter(visit => Date.parse(visit.starts_at) <= data.now.getTime())}
           bilt={bilt}
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}

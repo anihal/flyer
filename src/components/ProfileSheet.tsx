@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FocusEvent } from 'react'
 import type { BiltMemberContext } from '../lib/bilt.ts'
+import { neighborhoodBadges } from '../lib/rewards.ts'
 import type { Flyer, User } from '../lib/types.ts'
 import { formatWindow } from '../lib/time.ts'
 import { Avatar } from './Avatar.tsx'
@@ -9,13 +10,15 @@ interface ProfileSheetProps {
   me: User
   streak: number
   nightsOut: number
+  goingFlyers: Pick<Flyer, 'starts_at' | 'lat' | 'lng'>[]
   upcoming: Flyer[]
   bilt: BiltMemberContext
   onRename(name: string): Promise<void>
   onClose(): void
 }
 
-export function ProfileSheet({ me, streak, nightsOut, upcoming, bilt, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, bilt, onRename, onClose }: ProfileSheetProps) {
+  const badges = neighborhoodBadges(goingFlyers)
   // One clock read per open is enough for start-time labels.
   const [now] = useState(() => new Date())
 
@@ -82,6 +85,20 @@ export function ProfileSheet({ me, streak, nightsOut, upcoming, bilt, onRename, 
         <p className="mt-1 font-hand text-lg">night streak</p>
         <p className="mt-2 text-sm text-ink/70">{nightsOut} nights out</p>
       </div>
+
+      {badges.length > 0 && (
+        <ul aria-label="Neighborhood stamps" className="mt-4 flex flex-wrap justify-center gap-2">
+          {badges.map(({ neighborhood, nights }) => (
+            <li
+              key={neighborhood}
+              className="rounded-md border-2 border-dashed border-ink/60 px-2 py-1 font-hand text-lg odd:-rotate-2 even:rotate-2"
+            >
+              {neighborhood === 'Lower East Side' ? 'LES' : neighborhood}
+              {nights === 1 ? ' · 1 night' : ` regular · ${nights} nights`}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h3 className="mt-5 font-display text-lg">Going</h3>
       {upcoming.length === 0 ? (

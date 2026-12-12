@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getBackend } from '../lib/backend/index.ts'
 import type { Backend, BackendEvent } from '../lib/backend/index.ts'
+import type { GoingVisit } from '../lib/backend/types.ts'
 import { computeStreak } from '../lib/streak.ts'
-import { isActive } from '../lib/time.ts'
+import { isActive, nightKey } from '../lib/time.ts'
 import type { Crawl, CrawlStop, Flyer, NewFlyer, Rsvp, RsvpStatus, User } from '../lib/types.ts'
 
 export type LastEvent =
@@ -20,6 +21,7 @@ export interface FlyerData {
   stops: CrawlStop[]
   streak: number
   nightsOut: number
+  visits: GoingVisit[]
   now: Date
   error: string | null
   refresh(): Promise<void>
@@ -66,7 +68,7 @@ export function useFlyerData(): FlyerData {
   const [rsvps, setRsvps] = useState<Rsvp[]>([])
   const [crawls, setCrawls] = useState<Crawl[]>([])
   const [stops, setStops] = useState<CrawlStop[]>([])
-  const [goingNights, setGoingNights] = useState<string[]>([])
+  const [visits, setVisits] = useState<GoingVisit[]>([])
   const [now, setNow] = useState(() => new Date())
   const [lastEvent, setLastEvent] = useState<LastEvent | null>(null)
 
@@ -96,10 +98,10 @@ export function useFlyerData(): FlyerData {
   }, [])
 
   const fetchRsvps = useCallback(async () => {
-    const [r, nights] = await Promise.all([backend.listRsvps(), backend.listMyGoingNights()])
+    const [r, history] = await Promise.all([backend.listRsvps(), backend.listMyGoingVisits()])
     if (!aliveRef.current) return
     applyRsvps(r, loadedRef.current)
-    setGoingNights(nights)
+    setVisits(history)
   }, [backend, applyRsvps])
 
   const fetchFlyers = useCallback(async () => {
@@ -115,13 +117,13 @@ export function useFlyerData(): FlyerData {
   }, [backend])
 
   const loadAll = useCallback(async (isCancelled: () => boolean) => {
-    const [m, u, fr, f, r, nights, c] = await Promise.all([
+    const [m, u, fr, f, r, history, c] = await Promise.all([
       backend.me(),
       backend.listUsers(),
       backend.listFriendIds(),
       backend.listActiveFlyers(new Date()),
       backend.listRsvps(),
-      backend.listMyGoingNights(),
+      backend.listMyGoingVisits(),
       backend.listCrawls(),
     ])
     if (isCancelled()) return
@@ -133,7 +135,7 @@ export function useFlyerData(): FlyerData {
     setFriendIds(fr)
     setAllFlyers(f)
     setRsvps(r)
-    setGoingNights(nights)
+    setVisits(history)
     setCrawls(c.crawls)
     setStops(c.stops)
   }, [backend])
@@ -206,8 +208,8 @@ export function useFlyerData(): FlyerData {
         throw e
       }
       try {
-        const nights = await backend.listMyGoingNights()
-        if (aliveRef.current) setGoingNights(nights)
+        const history = await backend.listMyGoingVisits()
+        if (aliveRef.current) setVisits(history)
       } catch (e) {
         // The RSVP is saved. A failed streak refresh must not undo it; the next event refetches.
         console.error('Streak refresh failed', e)
@@ -245,11 +247,12 @@ export function useFlyerData(): FlyerData {
   )
 
   const flyers = useMemo(() => allFlyers.filter((f) => isActive(f, now)), [allFlyers, now])
+  const goingNights = useMemo(() => visits.map(visit => nightKey(new Date(visit.starts_at))), [visits])
   const streak = useMemo(() => computeStreak(goingNights, now), [goingNights, now])
   const nightsOut = useMemo(() => new Set(goingNights).size, [goingNights])
 
   return {
-    loaded, me, users, friendIds, flyers, rsvps, crawls, stops, streak, nightsOut,
+    loaded, me, users, friendIds, flyers, rsvps, crawls, stops, streak, nightsOut, visits,
     now, error, refresh, setRsvp, createFlyer, joinCrawl, setDisplayName, lastEvent,
   }
 }
