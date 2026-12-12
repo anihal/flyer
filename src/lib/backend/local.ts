@@ -159,14 +159,18 @@ export function createLocalBackend(now: Date = new Date()): Backend {
       const activeIds = new Set(flyers.filter((f) => isActive(f, at)).map((f) => f.id))
       return rsvps.filter((r) => r.user_id === DEMO_ME_ID || activeIds.has(r.flyer_id))
     },
-    async listMyGoingNights() {
+    async listMyGoingVisits() {
       const byId = new Map(flyers.map((f) => [f.id, f]))
       return rsvps
         .filter((r) => r.user_id === DEMO_ME_ID && r.status === 'going')
         .flatMap((r) => {
           const f = byId.get(r.flyer_id)
-          return f ? [nightKey(new Date(f.starts_at))] : []
+          if (!f || !Number.isFinite(Date.parse(f.starts_at))) return []
+          return [{ starts_at: f.starts_at, lat: f.lat, lng: f.lng }]
         })
+    },
+    async listMyGoingNights() {
+      return (await this.listMyGoingVisits()).map(visit => nightKey(new Date(visit.starts_at)))
     },
     async setRsvp(flyerId, status) {
       upsertMine(flyerId, status)

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@supabase/supabase-js'
 import { nightKey } from '../time.ts'
 import type { Flyer, Rsvp, User } from '../types.ts'
-import type { Backend } from './types.ts'
+import type { Backend, GoingVisit } from './types.ts'
 
 type Result = { data: unknown; error: { message: string } | null }
 
@@ -91,12 +91,15 @@ function rsvps(client: SupabaseClient, me: Backend['me']) {
         ({ user_id, flyer_id, status, created_at }))
       return [...active, ...unwrap('rsvps', mine)]
     },
-    async listMyGoingNights() {
+    async listMyGoingVisits() {
       const { id } = await me()
-      const result = await client.from('rsvps').select('flyers!inner(starts_at)')
+      const result = await client.from('rsvps').select('flyers!inner(starts_at,lat,lng)')
         .eq('user_id', id).eq('status', 'going')
-        .overrideTypes<{ flyers: { starts_at: string } }[], { merge: false }>()
-      return unwrap('rsvps', result).map(({ flyers }) => nightKey(new Date(flyers.starts_at)))
+        .overrideTypes<{ flyers: GoingVisit }[], { merge: false }>()
+      return unwrap('rsvps', result).map(({ flyers }) => flyers)
+    },
+    async listMyGoingNights() {
+      return (await this.listMyGoingVisits()).map(visit => nightKey(new Date(visit.starts_at)))
     },
     async setRsvp(flyerId, status) {
       const { id } = await me()
@@ -107,7 +110,7 @@ function rsvps(client: SupabaseClient, me: Backend['me']) {
         : await table.upsert(row, { onConflict: 'user_id,flyer_id' })
       unwrap('rsvps', result)
     },
-  } satisfies Pick<Backend, 'listRsvps' | 'listMyGoingNights' | 'setRsvp'>
+  } satisfies Pick<Backend, 'listRsvps' | 'listMyGoingVisits' | 'listMyGoingNights' | 'setRsvp'>
 }
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
