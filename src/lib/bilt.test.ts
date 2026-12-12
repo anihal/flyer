@@ -102,18 +102,20 @@ test('demoCheckoutEnabled works without storage and when storage throws', () => 
 test('addDemoPaid records covered events and loadDemoPaid reads them back', () => {
   const tab = memoryStorage()
   assert.deepEqual(loadDemoPaid(tab), {})
-  const afterDrop = addDemoPaid({}, ['f1'], 'drop', tab)
-  const afterCrawl = addDemoPaid(afterDrop, ['s1', 's2', 's3'], 'crawl', tab)
-  assert.deepEqual(afterCrawl, { f1: 'drop', s1: 'crawl', s2: 'crawl', s3: 'crawl' })
-  assert.deepEqual(loadDemoPaid(tab), afterCrawl)
+  const drop = { itemType: 'drop' as const, itemId: 'f1', title: 'Drop' }
+  const crawl = { itemType: 'crawl' as const, itemId: 'c1', title: 'Crawl' }
+  const after = addDemoPaid(addDemoPaid({}, ['f1'], drop, tab), ['s1', 's2', 's3'], crawl, tab)
+  assert.deepEqual(after, { f1: drop, s1: crawl, s2: crawl, s3: crawl })
+  assert.deepEqual(loadDemoPaid(tab), after)
 })
 
-test('loadDemoPaid ignores bad values and survives bad JSON or no storage', () => {
+test('loadDemoPaid ignores bad passes and survives bad JSON or no storage', () => {
   const tab = memoryStorage()
-  tab.setItem('flyer.demoPaid', JSON.stringify({ a: 'drop', b: 'vip', c: 1 }))
-  assert.deepEqual(loadDemoPaid(tab), { a: 'drop' })
+  const good = { itemType: 'drop', itemId: 'f1', title: 'T' }
+  tab.setItem('flyer.demoPaid', JSON.stringify({ a: good, b: { ...good, itemType: 'vip' }, c: { ...good, title: '' }, d: 'drop' }))
+  assert.deepEqual(loadDemoPaid(tab), { a: good })
   tab.setItem('flyer.demoPaid', '{oops')
   assert.deepEqual(loadDemoPaid(tab), {})
   assert.deepEqual(loadDemoPaid(undefined), {})
-  assert.deepEqual(addDemoPaid({}, ['x'], 'drop', undefined), { x: 'drop' })
+  assert.deepEqual(addDemoPaid({}, ['x'], { itemType: 'drop', itemId: 'x', title: 'T' }, undefined), { x: { itemType: 'drop', itemId: 'x', title: 'T' } })
 })
