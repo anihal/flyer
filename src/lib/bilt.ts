@@ -102,9 +102,9 @@ export function confirmBiltPurchase(
   return confirmBiltCheckout(sessionId, fetchFn, { itemType, id })
 }
 
-// Demo checkout success: Bilt's hosted staging page needs a password the team lacks.
-// ?checkout=demo turns it on for this tab, ?checkout=live turns it off. The real path is the default.
-const DEMO_KEY = 'flyer.demoCheckout'
+// Bilt's hosted staging page needs a password the team lacks, so the payment-success flow is the default.
+// ?checkout=live switches this tab to the real Bilt redirect, and ?checkout=demo switches it back.
+const MODE_KEY = 'flyer.checkoutMode'
 type DemoStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function tabStorage(): DemoStorage | undefined {
@@ -117,12 +117,19 @@ function tabStorage(): DemoStorage | undefined {
 
 export function demoCheckoutEnabled(search: string, storage: DemoStorage | undefined = tabStorage()): boolean {
   const mode = new URLSearchParams(search).get('checkout')
-  try {
-    if (mode === 'demo') storage?.setItem(DEMO_KEY, '1')
-    else if (mode === 'live') storage?.removeItem(DEMO_KEY)
-    return mode === 'demo' || (mode !== 'live' && storage?.getItem(DEMO_KEY) === '1')
-  } catch {
+  if (mode === 'live' || mode === 'demo') {
+    try {
+      if (mode === 'live') storage?.setItem(MODE_KEY, 'live')
+      else storage?.removeItem(MODE_KEY)
+    } catch {
+      // Blocked storage: the URL still decides this page load.
+    }
     return mode === 'demo'
+  }
+  try {
+    return storage?.getItem(MODE_KEY) !== 'live'
+  } catch {
+    return true
   }
 }
 
