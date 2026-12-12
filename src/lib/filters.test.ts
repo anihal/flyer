@@ -86,3 +86,14 @@ test('neighbors with no friend going is empty', () => {
 test('neighbors never brings back an ended flyer', () => {
   assert.deepEqual(neighborIds(['neighbors'], ['C']), [])
 })
+
+test('bilt keeps Drops (boosted) and crawl stops', () => {
+  assert.deepEqual(applyFilters(ALL, new Set<FilterId>(['bilt']), NOW, ORIGIN, new Set(), new Set(['B'])).map((f) => f.id), ['D', 'B'])
+})
+
+test('paid keeps only events covered by a bought pass, and combines with AND', () => {
+  const paid = (active: FilterId[]) => applyFilters(ALL, new Set(active), NOW, ORIGIN, new Set(), new Set(['B']), new Set(['A', 'B'])).map((f) => f.id)
+  assert.deepEqual(paid(['paid']), ['A', 'B'])
+  assert.deepEqual(paid(['paid', 'bilt']), ['B'])
+  assert.deepEqual(paid(['paid', 'walk']), ['A'])
+})

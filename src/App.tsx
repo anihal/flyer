@@ -227,9 +227,15 @@ export default function App() {
     () => new Set(data.rsvps.filter((r) => r.status === 'going' && data.friendIds.includes(r.user_id)).map((r) => r.flyer_id)),
     [data.rsvps, data.friendIds],
   )
+  const biltIds = useMemo(() => new Set(data.stops.map((s) => s.flyer_id)), [data.stops])
+  // A pass shows on its events only while I am going, so the filter follows the same rule.
+  const paidIds = useMemo(
+    () => new Set(Object.keys(demoPaid).filter((id) => isGoing(data.rsvps, data.me?.id ?? null, id))),
+    [demoPaid, data.rsvps, data.me],
+  )
   const visible = useMemo(
-    () => narrowFlyers(applyFilters(data.flyers, filters, data.now, origin, neighborGoingIds), discovery),
-    [data.flyers, filters, data.now, origin, neighborGoingIds, discovery],
+    () => narrowFlyers(applyFilters(data.flyers, filters, data.now, origin, neighborGoingIds, biltIds, paidIds), discovery),
+    [data.flyers, filters, data.now, origin, neighborGoingIds, biltIds, paidIds, discovery],
   )
 
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
@@ -771,7 +777,7 @@ export default function App() {
             onClose={() => setPostMode('closed')}
             onSubmit={async (input, photo) => {
               const created = await data.createFlyer(input, photo)
-              if (!narrowFlyers(applyFilters([created], filters, new Date(), origin, neighborGoingIds), discovery).length) {
+              if (!narrowFlyers(applyFilters([created], filters, new Date(), origin, neighborGoingIds, biltIds, paidIds), discovery).length) {
                 clearAll()
               }
               setPostMode('closed')
