@@ -108,12 +108,12 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Interfaces** · `narrowFlyers(flyers: Flyer[], query: DiscoveryQuery): Flyer[]`. Controls receive the query, available areas, change callback and reset callback.
 
-- [ ] Test `node --test src/lib/{discovery,filters,rewards}.test.ts`. Cover whitespace, mixed case, missing addresses, outside-area points, combined filters, no results and original order.
-- [ ] Search title, address and vibe locally. Add explicit multi-select vibe filters. Combine text and neighborhood with AND after `applyFilters`. Derive area options from active flyers using B3.
-- [ ] Provide a compact expandable search control and All neighborhoods option. Keep time, walking and Neighbors filters accessible with the keyboard open.
-- [ ] Lead uses the narrowed list for the map, count and recommendations. Reset both control sets on Clear. Handle a new post hidden by search. Keep valid direct links usable.
-- [ ] Verify empty results, reset, posting, late expiry, denied location and a filtered-out deep link. Confirm clearing restores baseline ordering.
-- [ ] Commit `Filter active flyers by search text and neighborhood`.
+- [x] Test `node --test src/lib/{discovery,filters,rewards}.test.ts`. Cover whitespace, mixed case, missing addresses, outside-area points, combined filters, no results and original order.
+- [x] Search title, address and vibe locally. Add explicit multi-select vibe filters. Combine text and neighborhood with AND after `applyFilters`. Derive area options from active flyers using B3.
+- [x] Provide a compact expandable search control and All neighborhoods option. Keep time, walking and Neighbors filters accessible with the keyboard open.
+- [x] Lead uses the narrowed list for the map, count and recommendations. Reset both control sets on Clear. Handle a new post hidden by search. Keep valid direct links usable.
+- [x] Verify empty results, reset, posting, late expiry, denied location and a filtered-out deep link. Confirm clearing restores baseline ordering.
+- [x] Commit `Filter active flyers by search text and neighborhood`.
 
 ### Task F14 — For You recommendations (S5 O, P1)
 
@@ -123,14 +123,14 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Interfaces** · `recommendFlyers` takes visible flyers, selected vibes, flyer IDs with friends Going and origin. Return up to three distinct flyer IDs with a `PickReason`.
 
-- [ ] Test `node --test src/lib/{recommendations,filters}.test.ts`. Cover ties, distance, missing preferences, friend overlap, empty input and unchanged input order.
-- [ ] Rank by friend presence, selected vibe, distance and start time. Break ties by input order. Explain the first matching reason. Label the fallback origin as Midtown.
-- [ ] Add an opt-in For You view with temporary vibe choices. Show reasons and a way to reset. Keep the default map visible on launch.
-- [ ] Lead passes the final visible list and `neighborGoingIds` (flyer IDs, not user IDs). Close the view before selecting a card. Avoid additional queries and member data.
-- [ ] Verify cold start, preference changes, friend updates, expiry and empty search. Ensure picks respect filters and preserve the boosted map order.
-- [ ] Commit `Recommend visible flyers using friend plans, vibes and distance`.
+- [x] Test `node --test src/lib/{recommendations,filters}.test.ts`. Cover ties, distance, missing preferences, friend overlap, empty input and unchanged input order.
+- [x] Rank by friend presence, selected vibe, distance and start time. Break ties by input order. Explain the first matching reason. Label the fallback origin as Midtown.
+- [x] Add an opt-in For You view with temporary vibe choices. Show reasons and a way to reset. Keep the default map visible on launch.
+- [x] Lead passes the final visible list and `neighborGoingIds` (flyer IDs, not user IDs). Close the view before selecting a card. Avoid additional queries and member data.
+- [x] Verify cold start, preference changes, friend updates, expiry and empty search. Ensure picks respect filters and preserve the boosted map order.
+- [x] Commit `Recommend visible flyers using friend plans, vibes and distance`.
 
-- [ ] **Phase-exit vault update** for O.
+- [x] **Phase-exit vault update** for O.
 
 ## Wave P — Friends and private saves
 
