@@ -32,4 +32,5 @@ dist-ssr
 .env.*
 !.env.example
 .netlify
+supabase/.temp/
 .playwright-mcp/
