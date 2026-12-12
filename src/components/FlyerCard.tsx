@@ -1,4 +1,6 @@
 import { VibeIcon } from './FlyerPin.tsx'
+import { VinylClub } from './VinylClub.tsx'
+import { hasVinylClub } from '../lib/vinylClub.ts'
 import { useDesktop } from '../state/useDesktop.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -156,6 +158,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
         </p>
 
         {rsvpSlot && <div className="mt-3">{rsvpSlot}</div>}
+        {hasVinylClub(flyer, now) && <VinylClub />}
 
         {flyer.boosted && onClaimDrop && (
           <button

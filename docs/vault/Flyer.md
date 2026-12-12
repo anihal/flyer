@@ -43,8 +43,10 @@ Supporting hooks: a "tonight near you" notification and a nights-out streak.
 3. **Netlify Track:** Best use of Netlify. $500 for 1st and 2nd. Angle: deploy on Netlify. Use Netlify Functions and Scheduled Functions for scraping and flyer expiry.
 4. **Grand Prize (EEG/Bilt):** Best overall. Bilt interviews for top performers. Angle: neighborhood and venue rewards for showing up. This fits Bilt's neighborhood and dining brand.
 
+## Creator memberships
+- [Whop creator monetization](plan/s7.md) offers Vinyl Club NYC memberships through Rooftop Vinyl Night. Bilt keeps neighborhood discovery and partner rewards.
+
 ## Out of scope
-- Whop track.
 - Peri Forward Deployed track.
 
 ## Demo priority

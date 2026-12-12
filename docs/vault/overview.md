@@ -18,6 +18,8 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **Auth** — Supabase anonymous sign-in plus a display name. Anonymous sign-ins are on in the project.
 - **Realtime** — The publication includes `rsvps`, `flyers` and `crawl_stops`. One channel listens to all three tables.
 - **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
+- **Vinyl Club NYC** — `GET /api/whop-club` verifies access. POST starts or reopens a live $5 subscription. `POST /api/whop-webhook` associates signed payments with private orders.
+  - Netlify production uses `WHOP_API_KEY` and `WHOP_WEBHOOK_SECRET`. Never expose these in Vite. Migrations 0004 and 0005 are live. 0003 remains pending.
 - **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes. `renew-demo` runs daily at 05:00 UTC.
 - **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. Set `STRING_API_KEY` to enable String. `STRING_API_URL` defaults to `https://request.usestring.ai`. String wins duplicate URLs.
 - **Bilt Checkout** — Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app checks the item and confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.

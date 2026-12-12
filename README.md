@@ -42,6 +42,17 @@ Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer verifies the se
 - Multi-merchant catalogs for one-tap crawls across venues.
 - A home neighborhood or location shared with consent so members can skip typing their neighborhood.
 
+### Whop creator memberships
+
+Open [Rooftop Vinyl Night](https://flyer-nyc.netlify.app/?flyer=00000000-0000-4000-8000-020000000001) and scroll below the free RSVP.
+**Live checkout charges $5 USD now and every 30 days until canceled.** Stop before paying during demos.
+
+Vinyl Club NYC offers private set lists for a fictional event. Membership excludes admission.
+Flyer creates a Whop checkout for the visitor, verifies signed payments and checks current membership before returning the set list.
+Access follows the anonymous session in the original browser. The profile also shows the set list after the flyer expires.
+
+We verified checkout and Whop test event delivery. A paid round trip remains unverified.
+
 ### Consumer / Vert
 
 Find a flyer, go out and post your own. Friends see an in-app banner and can join you. The profile counts consecutive NYC nights with a “Going” RSVP. Neighborhood stamps count distinct nights once events start. A second night earns a regular stamp.
@@ -98,6 +109,8 @@ Keep server credentials out of `VITE_*` variables. Never commit `.env`.
 | `STRING_API_URL` | Server | Optional String API override |
 | `STRING_API_KEY` | Server | Enable String |
 | `INGEST_SECRET` | Server | Protect manual ingestion |
+| `WHOP_API_KEY` | Server | Create Vinyl Club checkout and verify membership |
+| `WHOP_WEBHOOK_SECRET` | Server | Verify payment events on `/api/whop-webhook` |
 | `BILT_CHECKOUT_CLIENT_ID` | Server | Staging Checkout client |
 | `BILT_CHECKOUT_CLIENT_SECRET` | Server | Staging Checkout authentication |
 | `BILT_CHECKOUT_API_URL` | Server | Optional staging API override |

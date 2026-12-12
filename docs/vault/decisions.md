@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Vinyl Club NYC uses per-user Whop checkout**
+  - The user approved real recurring checkout. Bind one pending order to each anonymous Supabase account. Reuse it across tabs.
+  - Only a signed payment can associate a membership. Check current Whop access before serving the set list. Keep RSVP independent.
+  - Access follows the browser session. Recoverable accounts and additional sellers remain deferred. See [[plan/s7]].
+
 - **2026-12-12 | Desktop discovery shares the map's filtered flyers**
   - At 64rem and wider, reserve a sidebar for the list and reuse the mobile sheets inside it.
   - Keep the map mounted across layout changes. Resize its canvas before framing selections, search results and crawl routes.

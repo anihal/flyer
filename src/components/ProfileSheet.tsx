@@ -1,3 +1,4 @@
+import { VinylClub } from './VinylClub.tsx'
 import { useEffect, useRef } from 'react'
 import type { ComponentProps, FocusEvent, ReactNode } from 'react'
 import type { BiltMemberContext } from '../lib/bilt.ts'
@@ -110,6 +111,7 @@ export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyer
 
       {habitSlot}
 
+      <VinylClub membersOnly />
       <RewardsWallet rows={referrals} now={now} {...walletExtras} />
 
       <SavedFlyers flyers={savedFlyers} memoryOnly={memoryOnly} now={now} onSelect={onSelectSaved} />

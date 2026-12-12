@@ -1,6 +1,7 @@
 # Playbook: Migrations
 
-Flyer production has `0001_init.sql` and `0002_referrals.sql`. The live D7 checks passed on 2026-12-11.
+Flyer production has 0001, 0002, 0004 and 0005. Migration 0003 remains pending.
+Use `--include-all` for a separately approved 0003 dry run. Confirm the exact list before applying. The live D7 checks passed on 2026-12-11.
 
 Warning: ask your user before you write or run a migration.
 
