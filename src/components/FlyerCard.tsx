@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { Flyer } from '../lib/types.ts'
+import type { LngLat } from '../lib/geo.ts'
+import { distanceMeters, walkMinutes } from '../lib/geo.ts'
+import { formatWindow, isHappeningNow } from '../lib/time.ts'
+import { shareFlyer } from '../lib/share.ts'
+
+const TOAST_MS = 2000
+
+interface FlyerCardProps {
+  flyer: Flyer
+  now: Date
+  origin: LngLat
+  rsvpSlot?: ReactNode
+  onClose(): void
+}
+
+export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardProps) {
+  const [toast, setToast] = useState<string | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // A pending timer would set state after the card unmounts.
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  function showToast(text: string) {
+    window.clearTimeout(timer.current)
+    setToast(text)
+    timer.current = window.setTimeout(() => setToast(null), TOAST_MS)
+  }
+
+  async function onShare() {
+    try {
+      const result = await shareFlyer(flyer)
+      if (result === 'copied') showToast('Link copied')
+    } catch {
+      // shareFlyer throws only when the browser has neither share nor clipboard.
+      showToast("Couldn't share")
+    }
+  }
+
+  const meters = distanceMeters(origin, { lng: flyer.lng, lat: flyer.lat })
+  const km = (meters / 1000).toFixed(1)
+  const live = isHappeningNow(flyer, now)
+
+  return (
+    <section
+      aria-label={flyer.title}
+      className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
+      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-xl leading-none"
+      >
+        ×
+      </button>
+
+      {flyer.image_url && (
+        <img src={flyer.image_url} alt="" className="mb-3 h-40 w-full rounded-lg object-cover" />
+      )}
+
+      <h2 className="pr-12 font-display text-2xl leading-tight">{flyer.title}</h2>
+
+      <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+        {live && (
+          <span className="flex items-center gap-1 text-hot">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-hot" />
+            LIVE
+          </span>
+        )}
+        <span>{formatWindow(flyer, now)}</span>
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="rounded-full bg-ink px-3 py-1 font-hand text-paper">{flyer.vibe}</span>
+        {flyer.address && <span>{flyer.address}</span>}
+      </div>
+      <p className="mt-1 text-sm text-ink/70">
+        {walkMinutes(meters)} min walk · {km} km
+      </p>
+
+      {rsvpSlot && <div className="mt-3">{rsvpSlot}</div>}
+
+      <div className="mt-4 flex gap-3">
+        <button
+          type="button"
+          onClick={onShare}
+          className="min-h-11 flex-1 rounded-lg bg-ink px-4 font-display text-paper"
+        >
+          Share
+        </button>
+        {flyer.source_url && (
+          <a
+            href={flyer.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-lg border-2 border-ink px-4 font-display"
+          >
+            Source ↗
+          </a>
+        )}
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed inset-x-0 bottom-24 z-30 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-paper shadow-lg"
+        >
+          {toast}
+        </div>
+      )}
+    </section>
+  )
+}
