@@ -40,7 +40,7 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Files** · Record the result in this task. Use only ignored `.playwright-mcp/` for local verification scripts.
 
-**Interfaces** · Inspect `confirmBiltCheckout` and the return handler. The current server response contains only status. The redirect supplies the item.
+**Interfaces** · Inspect `confirmBiltCheckout` and the return handler. Before B4 the server returned only status and the redirect supplied the item.
 
 - [x] Run `node --test src/lib/bilt.test.ts netlify/functions/lib/biltCheckout.test.ts`. Verify with a key-free browser and mocked Checkout only.
 - [x] Use a fictional completed session for one item and simulate a return for another. Expect unchanged RSVPs. Compare with a matching return for each item.
@@ -49,7 +49,12 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 - [x] Keep independent planning and local feature work separate from the blocked release. Repeat the mismatch check after remediation and in Q.
 - [x] Commit `Record Checkout session matching preflight` with the result and any needed escalation.
 
-**Baseline result** · 19 tests passed. Mocked Drop and Crawl returns saved one and three RSVPs. A mismatched Drop received an RSVP. B4 subsequently rejected this mismatch in the mocked browser test. Live staging remains blocked.
+**Baseline result** · 19 tests passed. Mocked Drop and Crawl returns saved one and three RSVPs. The mismatch blocked release.
+
+- The 390×844 preflight in `aa3a0c2` used `.playwright-mcp/t1a-session-matching.cjs` with a fictional completed session for Drop A.
+- The matching Drop A succeeded. The same session also granted Drop B and a Crawl Pass because the handler trusted redirect parameters.
+- The user approved purchase matching. B4 checks the original partner order `flyer_<itemType>_<id>_<epochMs>` against the requested item without adding storage.
+- Mocked mismatch checks passed after B4. Ordinary RSVPs remain free. Hosted payment and live session matching still need staging access.
 
 ### Task B4 — Verify the purchase (S5 N, P0)
 

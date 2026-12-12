@@ -152,7 +152,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
 | **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Done |
 | **[S5](./s4-s5.md)** initial release | M | P0 | N10 steps 1–4 | Deployed with String. Paused for N–Q. |
-| **[S5 extension](./s5-features.md)** Sat | Preflight | P0 | T1a mocked Checkout session matching | Mismatch confirmed |
+| **[S5 extension](./s5-features.md)** Sat | Preflight | P0 | T1a mocked Checkout session matching | Mismatch reproduced and fixed locally in B4. Live verification pending |
 | | N | P0 | B4 purchase check ∥ B3 offers ∥ F12 stacks and icons | Done locally with D10. Hosted payment pending |
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
