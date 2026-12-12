@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Flyer } from '../lib/types.ts'
 import { pinDelayMs, pinRotationDeg } from '../lib/pinStyle.ts'
 import { isHappeningNow, isStartingSoon, minutesUntilStart } from '../lib/time.ts'
@@ -15,6 +16,14 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, onSe
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
   const minutes = minutesUntilStart(flyer, now)
+
+  // Bumping the key remounts the badge, which replays the pop animation. Adjusted during render, not in an effect.
+  const [prevCount, setPrevCount] = useState(goingCount)
+  const [popKey, setPopKey] = useState(0)
+  if (goingCount !== prevCount) {
+    setPrevCount(goingCount)
+    if (goingCount > prevCount) setPopKey((k) => k + 1)
+  }
 
   // Rotation and scale live on the button because MapLibre owns the transform of the outer marker element.
   let scale = flyer.boosted ? 1.25 : 1
@@ -56,7 +65,10 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, onSe
       <span className="line-clamp-2 block font-display text-xs leading-tight">{flyer.title}</span>
       <span className="mt-1 block font-hand text-xs leading-none text-hot">{flyer.vibe}</span>
       {goingCount > 0 && (
-        <span className="absolute -bottom-2 -left-2 whitespace-nowrap rounded-full bg-ink px-2 py-0.5 font-display text-[10px] text-paper shadow">
+        <span
+          key={popKey}
+          className={`absolute -bottom-2 -left-2 whitespace-nowrap rounded-full ${popKey > 0 ? 'flyer-badge-pop' : ''} bg-ink px-2 py-0.5 font-display text-[10px] text-paper shadow`}
+        >
           {goingCount} going
         </span>
       )}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as maplibregl from 'maplibre-gl'
 import type { Flyer } from '../lib/types.ts'
-import { MAP_STYLE_URL, type LngLat } from '../lib/geo.ts'
+import { MAP_STYLE_URL, distanceMeters, type LngLat } from '../lib/geo.ts'
 import FlyerPin from './FlyerPin.tsx'
 
 export interface FlyerMapProps {
@@ -28,6 +28,44 @@ const MARKER_CLASS = 'flyer-marker'
 const INITIAL_ZOOM = 14
 const SELECT_OFFSET_Y = -180 // Keeps the pin above the bottom card.
 const EASE_MS = 500
+const WALK_SOURCE = 'walk-circle'
+const YOU_SOURCE = 'you-dot'
+const CIRCLE_POINTS = 64
+const VOLT = '#d4ff3a'
+const METERS_PER_DEG_LAT = 111_320
+// GPS jitter below this does not re-center the map.
+const RECENTER_MIN_M = 100
+
+// Derived from MapLibre's types so we do not import the transitive @types/geojson directly.
+type GeoData = Parameters<maplibregl.GeoJSONSource['setData']>[0]
+
+const EMPTY_FC: GeoData = { type: 'FeatureCollection', features: [] }
+
+/** Closed polygon ring approximating a circle of radiusM meters around c. */
+function circlePolygon(c: LngLat, radiusM: number): GeoData {
+  const mPerDegLng = METERS_PER_DEG_LAT * Math.cos((c.lat * Math.PI) / 180)
+  const ring: [number, number][] = []
+  for (let i = 0; i <= CIRCLE_POINTS; i++) {
+    const a = (i / CIRCLE_POINTS) * 2 * Math.PI
+    ring.push([c.lng + (radiusM * Math.cos(a)) / mPerDegLng, c.lat + (radiusM * Math.sin(a)) / METERS_PER_DEG_LAT])
+  }
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }
+}
+
+/** Adds the walk-circle and "you" dot sources and layers once per style. */
+function ensureWalkLayers(map: maplibregl.Map): void {
+  if (map.getSource(WALK_SOURCE)) return
+  map.addSource(WALK_SOURCE, { type: 'geojson', data: EMPTY_FC })
+  map.addSource(YOU_SOURCE, { type: 'geojson', data: EMPTY_FC })
+  map.addLayer({ id: 'walk-fill', type: 'fill', source: WALK_SOURCE, paint: { 'fill-color': VOLT, 'fill-opacity': 0.12 } })
+  map.addLayer({ id: 'walk-line', type: 'line', source: WALK_SOURCE, paint: { 'line-color': VOLT, 'line-width': 2 } })
+  map.addLayer({
+    id: 'you-dot',
+    type: 'circle',
+    source: YOU_SOURCE,
+    paint: { 'circle-radius': 7, 'circle-color': '#2f7bff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
+  })
+}
 
 function zIndexFor(f: Flyer, selectedId: string | null): string {
   if (f.id === selectedId) return '30'
@@ -35,13 +73,12 @@ function zIndexFor(f: Flyer, selectedId: string | null): string {
 }
 
 export default function FlyerMap(props: FlyerMapProps) {
-  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick } = props
+  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
   const [pinEls, setPinEls] = useState<ReadonlyMap<string, HTMLElement>>(new Map())
-  // Later tasks add overlay layers once the style is ready.
-  const [, setStyleLoaded] = useState(false)
+  const [styleLoaded, setStyleLoaded] = useState(false)
 
   // Click handler reads the latest props through this ref, so the map is created only once.
   const clickRef = useRef({ onSelect, onPick, pickMode })
@@ -113,6 +150,34 @@ export default function FlyerMap(props: FlyerMapProps) {
     if (!changed) return
     setPinEls(new Map([...markers].map(([id, entry]) => [id, entry.el])))
   }, [flyers, selectedId])
+
+  // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !styleLoaded) return
+    ensureWalkLayers(map)
+    const walk = map.getSource<maplibregl.GeoJSONSource>(WALK_SOURCE)
+    const you = map.getSource<maplibregl.GeoJSONSource>(YOU_SOURCE)
+    if (walkRadiusM === undefined) {
+      walk?.setData(EMPTY_FC)
+      you?.setData(EMPTY_FC)
+      return
+    }
+    const c = { lng: origin.lng, lat: origin.lat }
+    walk?.setData(circlePolygon(c, walkRadiusM))
+    you?.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } })
+  }, [styleLoaded, walkRadiusM, origin.lng, origin.lat])
+
+  // Re-center when origin moves after creation (first GPS fix), ignoring small jitter.
+  const easedOriginRef = useRef(origin)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const next = { lng: origin.lng, lat: origin.lat }
+    if (distanceMeters(easedOriginRef.current, next) < RECENTER_MIN_M) return
+    easedOriginRef.current = next
+    map.easeTo({ center: [next.lng, next.lat], duration: EASE_MS })
+  }, [origin.lng, origin.lat])
 
   useEffect(() => {
     const map = mapRef.current
