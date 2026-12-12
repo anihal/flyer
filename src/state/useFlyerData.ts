@@ -220,6 +220,8 @@ export function useFlyerData(): FlyerData {
     async (input: NewFlyer, photo?: File) => {
       const created = await backend.createFlyer(input, photo)
       await fetchFlyers()
+      // A “Now” post starts after the last minute tick. Show it in the live filter immediately.
+      setNow(new Date())
       return created
     },
     [backend, fetchFlyers],

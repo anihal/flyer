@@ -6,6 +6,7 @@ import { FriendsGoing } from './components/FriendsGoing.tsx'
 import { CrawlPanel } from './components/CrawlPanel.tsx'
 import { TonightBanner } from './components/TonightBanner.tsx'
 import { ProfileSheet } from './components/ProfileSheet.tsx'
+import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
 import { isActive } from './lib/time.ts'
 import { confirmBiltCheckout, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
@@ -104,6 +105,8 @@ export default function App() {
   const [deepLinkHandled, setDeepLinkHandled] = useState(false)
   const [crawlOpen, setCrawlOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [postMode, setPostMode] = useState<'closed' | 'form' | 'pick'>('closed')
+  const [picked, setPicked] = useState<LngLat | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [seenEvent, setSeenEvent] = useState<LastEvent | null>(null)
   const tonightShownRef = useRef(false)
@@ -151,6 +154,15 @@ export default function App() {
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)),
     [data.flyers, data.rsvps, data.now, meId],
   )
+
+  useEffect(() => {
+    if (postMode !== 'pick') return
+    function cancelPick(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPostMode('form')
+    }
+    window.addEventListener('keydown', cancelPick)
+    return () => window.removeEventListener('keydown', cancelPick)
+  }, [postMode])
 
   function toggleFilter(id: FilterId): void {
     setFilters((prev) => {
@@ -295,7 +307,7 @@ export default function App() {
   return (
     <div className="relative h-full w-full overflow-hidden">
       {/* isolate keeps pin z-indexes inside the map, so overlays and sheets always draw above pins. */}
-      <div className="absolute inset-0 isolate">
+      <div className="absolute inset-0 isolate" inert={postMode === 'form'}>
         <FlyerMap
           flyers={visible}
           now={data.now}
@@ -303,6 +315,11 @@ export default function App() {
           selectedId={selectedId}
           goingCounts={goingCounts}
           onSelect={setSelectedId}
+          pickMode={postMode === 'pick'}
+          onPick={(point) => {
+            setPicked(point)
+            setPostMode('form')
+          }}
           walkRadiusM={filters.has('walk') ? WALK_RADIUS_M : undefined}
           route={crawlOpen ? routePoints : undefined}
           stopNumbers={crawlOpen ? stopNumbers : undefined}
@@ -317,19 +334,21 @@ export default function App() {
       {data.error && (
         <p className="absolute inset-x-4 top-40 rounded bg-hot px-3 py-2 text-sm text-ink">{data.error}</p>
       )}
-      <FilterBar
-        active={filters}
-        onToggle={toggleFilter}
-        count={visible.length}
-        source={source}
-        hasCrawls={crawl !== undefined}
-        onOpenCrawls={() => {
-          setSelectedId(null)
-          setProfileOpen(false)
-          setCrawlOpen(true)
-        }}
-      />
-      {data.me && (
+      {postMode === 'closed' && (
+        <FilterBar
+          active={filters}
+          onToggle={toggleFilter}
+          count={visible.length}
+          source={source}
+          hasCrawls={crawl !== undefined}
+          onOpenCrawls={() => {
+            setSelectedId(null)
+            setProfileOpen(false)
+            setCrawlOpen(true)
+          }}
+        />
+      )}
+      {postMode === 'closed' && data.me && (
         <button
           type="button"
           aria-label="Profile"
@@ -344,7 +363,7 @@ export default function App() {
           <Avatar user={data.me} size={32} />
         </button>
       )}
-      {banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
+      {postMode === 'closed' && banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
       {selected && (
         <FlyerCard
           flyer={selected}
@@ -368,7 +387,43 @@ export default function App() {
           }
         />
       )}
-      {/* PostFlyerSheet */}
+      {postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && (
+        <button
+          type="button"
+          aria-label="Post a flyer"
+          className="absolute bottom-12 right-5 grid size-14 place-items-center rounded-full bg-hot font-display text-4xl text-ink shadow-lg"
+          onClick={() => {
+            setPicked(null)
+            setPostMode('form')
+          }}
+        >
+          +
+        </button>
+      )}
+      {postMode !== 'closed' && (
+        <div hidden={postMode === 'pick'}>
+          <PostFlyerSheet
+            origin={origin}
+            picked={picked}
+            onStartPick={() => setPostMode('pick')}
+            onClose={() => setPostMode('closed')}
+            onSubmit={async (input, photo) => {
+              const created = await data.createFlyer(input, photo)
+              if (!applyFilters([created], filters, new Date(), origin, neighborGoingIds).length) {
+                setFilters(new Set())
+              }
+              setPostMode('closed')
+              setSelectedId(created.id)
+            }}
+          />
+        </div>
+      )}
+      {postMode === 'pick' && (
+        <div className="absolute inset-x-0 bottom-12 mx-auto flex w-fit items-center gap-3 rounded-full bg-ink px-4 py-3 text-sm shadow-lg">
+          Tap where it's happening
+          <button type="button" className="font-bold text-volt" onClick={() => setPostMode('form')}>Cancel</button>
+        </div>
+      )}
       {crawlOpen && crawl && (
         <CrawlPanel
           crawl={crawl}

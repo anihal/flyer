@@ -28,6 +28,7 @@ interface MarkerEntry {
 const MARKER_CLASS = 'flyer-marker'
 const INITIAL_ZOOM = 14
 const SELECT_OFFSET_Y = -180 // Keeps the pin above the bottom card.
+const MIN_PIN_Y = 285 // Leave room for the filter chips, banner and pin on short screens.
 const EASE_MS = 500
 const WALK_SOURCE = 'walk-circle'
 const YOU_SOURCE = 'you-dot'
@@ -171,6 +172,13 @@ export default function FlyerMap(props: FlyerMapProps) {
     setPinEls(new Map([...markers].map(([id, entry]) => [id, entry.el])))
   }, [flyers, selectedId])
 
+  useEffect(() => {
+    for (const el of pinEls.values()) {
+      el.toggleAttribute('inert', Boolean(pickMode))
+      el.classList.toggle('pointer-events-none', Boolean(pickMode))
+    }
+  }, [pickMode, pinEls])
+
   // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
   useEffect(() => {
     const map = mapRef.current
@@ -225,7 +233,8 @@ export default function FlyerMap(props: FlyerMapProps) {
     if (!map || !selectedId) return
     const f = flyers.find((x) => x.id === selectedId)
     if (!f) return
-    map.easeTo({ center: [f.lng, f.lat], offset: [0, SELECT_OFFSET_Y], duration: EASE_MS })
+    const offsetY = Math.max(SELECT_OFFSET_Y, MIN_PIN_Y - map.getContainer().clientHeight / 2)
+    map.easeTo({ center: [f.lng, f.lat], offset: [0, offsetY], duration: EASE_MS })
     // Re-centering on every flyers refresh would fight the user's panning.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
