@@ -132,13 +132,13 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | H | P1 | D7 ∥ F7 → F8. F7 and F8 both edit `FlyerMap.tsx`. | Done. D7 verified on Flyer production. |
 | **[S3](./s3.md)** Sat 2–9pm | I | P1 | D9 (needs keys) ∥ N2 | Done (live verification passed in J) |
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Done (production seeded and verified) |
-| | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Next |
-| **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Pending |
+| | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
+| **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Next |
 | **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Pending |
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-12. S3 wave J is complete. Wave K covers String, ingestion, expiry and Netlify functions. B1 step 7 still needs live staging verification.
+Status as of 2026-12-12. S3 is complete. Wave L is next. Wave K awaits deployment. B1 step 7 still needs live staging verification.
 
 ---
 

@@ -1,6 +1,6 @@
 # Overview
 
-Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. B1 code (Bilt Checkout function and member context) and S2 wave F (filters, RSVP, crawl mode, tonight banner, profile) are done. B1 step 7 (live staging check) is open. B2 (Bilt UI layer) is done: drops with countdown and claim, Neighbors filter, Crawl Pass, member context in the banner and profile. Wave H added posting and pin expiration. The initial migration passed live D7 verification on Flyer production. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Wave I added the Supabase backend, admin client and event source types. Wave J verified Supabase and added NYC permits and event normalization. Scheduled ingestion remains planned. Mark each line "(planned)" until its code lands.
+Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. B1 code (Bilt Checkout function and member context) and S2 wave F (filters, RSVP, crawl mode, tonight banner, profile) are done. B1 step 7 (live staging check) is open. B2 (Bilt UI layer) is done: drops with countdown and claim, Neighbors filter, Crawl Pass, member context in the banner and profile. Wave H added posting and pin expiration. The initial migration passed live D7 verification on Flyer production. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Wave I added the Supabase backend, admin client and event source types. Wave J verified Supabase and added NYC permits and event normalization. Wave K added String, ingestion and expiry. Production schedules await deployment. Mark each line "(planned)" until its code lands.
 
 ## Local setup and build
 1. Run `npm install`.
@@ -17,9 +17,9 @@ Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data w
 - **Data** — Flyer production has the initial Supabase schema. Wave J seeded production and verified the local app against it. Tables: `users`, `flyers`, `rsvps`, `friendships`, `crawls`, `crawl_stops`.
 - **Auth** — Supabase anonymous sign-in plus a display name. Anonymous sign-ins are on in the project.
 - **Realtime** — The publication includes `rsvps`, `flyers` and `crawl_stops`. One channel listens to all three tables.
-- **API:** Netlify Functions v2 with `config.path`. Only `/api/bilt-checkout` exists so far.
-- **Jobs (planned):** Netlify Scheduled Functions pull live web events and expire ended flyers.
-- **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. String and database ingestion remain planned.
+- **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
+- **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes after publication.
+- **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. Set `STRING_API_KEY` to enable String. `STRING_API_URL` defaults to `https://request.usestring.ai`. String wins duplicate URLs.
 - **Bilt Checkout (B1 + B2 done; live staging check open):** `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
 - **Bilt Member MCP (UI done in B2):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
@@ -39,6 +39,9 @@ Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data w
 - `src/lib/backend/` — `Backend` interface, local backend and Supabase backend with photo uploads to `flyer-images`.
 - `netlify/functions/lib/supabaseAdmin.ts` — Server-only client using `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - `netlify/functions/lib/sources/types.ts` — Shared `RawEvent` and `EventSource` interfaces.
+- `netlify/functions/{ingest-events,expire-flyers,ingest-now}.mts` — Scheduled jobs and protected manual ingestion.
+- `netlify/functions/lib/jobs.ts` — Concurrent source reads, deduplication by URL and seven-day expiry cutoffs.
+- `netlify/functions/lib/sources/{index,string}.ts` — Source registry and optional String search and extraction.
 - `netlify/functions/lib/sources/nycPermits.ts` — NYC Open Data client, New York time conversion and GeoSearch lookups.
 - `netlify/functions/lib/normalize.ts` — Converts eligible events to web flyers.
 - `scripts/seed.ts` — Get approval before running `node --env-file=.env scripts/seed.ts`. Reruns move demo events to the current night.
@@ -52,12 +55,12 @@ Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data w
 1. `useFlyerData` loads users, friends, active flyers, RSVPs, crawls, and my going nights from the backend.
 2. The app hides flyers with `ends_at <= now` and re-checks every 60 s.
 3. A backend event refetches only its slice. A new friend RSVP or flyer sets `lastEvent`.
-4. (Planned) A scheduled function fetches web events, normalizes them, and upserts them as flyers with `source = 'web'`.
+4. A scheduled function fetches web events, normalizes them, and upserts them as flyers with `source = 'web'`.
 5. Users post flyers with `source = 'user'`. Local photos last until reload.
-6. (Planned) A scheduled function deletes flyers that ended more than 7 days ago.
+6. A scheduled function deletes flyers that ended more than 7 days ago.
 
 ## Environments
 | Environment | Branch | Database | URL |
 |---|---|---|---|
 | Local | `main` | Local seed data or Supabase with both settings | http://localhost:5173 |
-| Production | `main` | Supabase seeded. Waves I and J await deployment. | https://flyer-nyc.netlify.app |
+| Production | `main` | Supabase seeded. Waves I and J merged. Deployment unverified. Wave K remains local. | https://flyer-nyc.netlify.app |

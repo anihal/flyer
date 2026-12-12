@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Use structured JSON and stable destination URLs for String**
+  - [String extraction](https://docs.usestring.ai/fetch/structured-extraction) requires JSON format with `jsonSchema`. Markdown produces HTTP 400.
+  - Use the final page URL for deduplication. The source registry puts String first when configured.
+  - Both sources run concurrently. One failed source leaves the other source’s valid rows available for ingestion.
+
 - **2026-12-12 | Verify seed identities before upserting profiles**
   - A duplicate email can belong to another account. Check the existing Auth ID and email before writing related rows.
   - Use each table’s primary key for repeatable upserts in `scripts/seed.ts`.
