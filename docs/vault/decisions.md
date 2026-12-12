@@ -2,6 +2,12 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Derive demo rewards from qualifying RSVPs**
+  - The RSVP key serializes competing invitations. A trigger records the first Going transition, including ordinary RSVPs. Cancellation keeps a record until the account or flyer disappears.
+  - The original event start identifies a connected occurrence. Local seed times shift on reload, so the device uses the NYC night. Keep up to 200 demo records per device user.
+  - The approved rate is 25 each or 50 for eligible sponsor IDs. Host credit caps at five guests, plus 50 at three and another 100 at five.
+  - See `supabase/migrations/0002_referrals.sql`, `src/lib/referralRewards.ts` and `src/lib/localInvites.ts`.
+
 - **2026-12-12 | Plan Flyer referral attribution separately from Bilt loyalty**
   - **Reason:** A copied link cannot establish an RSVP or attendance. Qualify an explicit invited Going action atomically and count each guest once per event occurrence.
   - **Tradeoff:** The user approved writing, testing and applying a referral migration. It remains unapplied. Two private tables isolate codes and cancellation history from public RSVP rows.

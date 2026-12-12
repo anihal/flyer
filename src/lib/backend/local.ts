@@ -3,6 +3,7 @@ import { buildDemoData } from '../../data/demoCatalog.ts'
 import { DEMO_ME_ID } from '../../data/seed.ts'
 import { WALK_RADIUS_M } from '../filters.ts'
 import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
+import { localInvites } from '../localInvites.ts'
 import { isActive, nightKey } from '../time.ts'
 import type { Flyer, NewFlyer, Rsvp, RsvpStatus, User } from '../types.ts'
 import type { Backend, BackendEvent } from './types.ts'
@@ -138,6 +139,7 @@ export function createLocalBackend(now: Date = new Date()): Backend {
 
   return {
     mode: 'local',
+    ...localInvites(me.id, flyers),
     me: async () => me,
     async setDisplayName(name) {
       me = { ...me, name }

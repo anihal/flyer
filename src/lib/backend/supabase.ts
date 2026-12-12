@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@supabase/supabase-js'
+import { connectedReferrals } from './referrals.ts'
 import { nightKey } from '../time.ts'
 import type { Flyer, Rsvp, User } from '../types.ts'
 import type { Backend, GoingVisit } from './types.ts'
@@ -121,6 +122,10 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     ...users,
     ...flyers(client, users.me),
     ...rsvps(client, users.me),
+    ...connectedReferrals(async (name, params) => {
+      await users.me()
+      return client.rpc(name, params).abortSignal(AbortSignal.timeout(8000))
+    }),
     async listCrawls() {
       const [crawls, stops] = await Promise.all([
         client.from('crawls').select(),

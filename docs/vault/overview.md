@@ -24,6 +24,8 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **Bilt Member MCP (verified locally):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
+- Wave R adds `src/lib/{inviteLinks,referralRewards,localInvites}.ts` and `src/lib/backend/referrals.ts`. The backend methods are lazy. Card integration starts in S.
+- `supabase/migrations/0002_referrals.sql` defines private invitation records and authenticated RPCs. Tested on disposable PostgreSQL only. Apply during RF8 after review and dry run.
 - `src/components/FriendsSheet.tsx` lists friends’ active posts and Going plans. `src/state/useBookmarks.ts` stores device bookmarks for FlyerCard and ProfileSheet independently of RSVPs.
 - `src/components/DiscoveryControls.tsx` filters visible flyers by text, neighborhood and vibe. `ForYou.tsx` ranks three filtered picks using `src/lib/recommendations.ts`.
 - `src/main.tsx` — React entry.
