@@ -2,6 +2,12 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Tonight’s plan routes events by start time**
+  - Combine manually saved events with the user's active Going RSVPs. Keep each event once and prefer its saved dining pairing.
+  - Canceling an RSVP leaves manual saves intact. Join friends with Going RSVPs for each event.
+  - Dining suggestions have no coordinates. Only events get numbered pins and direct lines. Walking links open Google Maps for each leg.
+  - See `src/lib/nightPlan.ts` and `src/components/NightPlanPanel.tsx`.
+
 - **2026-12-12 | Vinyl Club NYC uses per-user Whop checkout**
   - The user approved real recurring checkout. Bind one pending order to each anonymous Supabase account. Reuse it across tabs.
   - Only a signed payment can associate a membership. Check current Whop access before serving the set list. Keep RSVP independent.

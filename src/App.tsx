@@ -21,6 +21,12 @@ import { TonightBanner } from './components/TonightBanner.tsx'
 import { ProfileSheet } from './components/ProfileSheet.tsx'
 import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
+import { stitchNightOut } from './lib/nightStitcher.ts'
+import { demoPartnersFor } from './data/demoPartners.ts'
+import { NightStitcherCard } from './components/NightStitcherCard.tsx'
+import { NightPlanPanel } from './components/NightPlanPanel.tsx'
+import { nightStops } from './lib/nightPlan.ts'
+import { useNightPlan } from './state/useNightPlan.ts'
 import { offersForFlyer } from './lib/partnerOffers.ts'
 import { isActive } from './lib/time.ts'
 import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
@@ -177,7 +183,7 @@ export default function App() {
   const onIntroReady = useCallback(() => setIntroReady(true), [])
   const loading = !data.error && (!data.loaded || !introReady)
   const { origin, source } = useLocation()
-  const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | null>(null)
+  const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | 'night' | null>(null)
   const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
   const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
   const hasSponsors = data.flyers.some(f => isSponsored(f.id) && isActive(f, data.now))
@@ -221,6 +227,16 @@ export default function App() {
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
 
+  const nightPlan = useNightPlan(getBackend().mode, meId, data.now)
+  const inPlan = panel === 'night'
+  const stops = useMemo(
+    () => nightStops(nightPlan.plan, data.flyers, data.rsvps, data.users, data.friendIds, meId, data.now),
+    [nightPlan.plan, data.flyers, data.rsvps, data.users, data.friendIds, meId, data.now],
+  )
+  const planFlyers = useMemo(() => stops.map(stop => stop.flyer), [stops])
+  const selectedOffers = selected ? offersForFlyer(selected, bilt) : []
+  const stitched = selected && stitchNightOut(selected, selectedOffers.length ? selectedOffers : demoPartnersFor(selected), data.now, origin)
+
   if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
   const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
   const { rows, pending: rewardsPending, reload } = useReferrals(profileOpen ? 'profile' : selectedId, data.rsvps)
@@ -231,7 +247,7 @@ export default function App() {
   )
 
   const [searchResults, setSearchResults] = useState<LngLat[]>([])
-  if (searchResults.length && (selectedId || crawlOpen || postMode !== 'closed' || panel === 'search')) {
+  if (searchResults.length && (selectedId || crawlOpen || postMode !== 'closed' || panel === 'search' || inPlan)) {
     setSearchResults([])
   }
   const desktop = useDesktop()
@@ -246,14 +262,18 @@ export default function App() {
   const [crawlId, setCrawlId] = useState<string | null>(null)
   const crawl = data.crawls.find((c) => c.id === crawlId) ?? data.crawls[0]
   const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers, data.now), [crawl, data.stops, data.flyers, data.now])
-  // Key the map route on stop ids, so the 60 s tick does not re-fit the map while the user pans.
-  const routeKey = route.active.map((f) => f.id).join(',')
+  // Only refit when the itinerary changes, so RSVP updates and the minute tick preserve panning.
+  const routeFlyers = inPlan ? planFlyers : route.active
+  const routeKey = routeFlyers.map(f => `${f.id}:${f.lng}:${f.lat}`).join(',')
   const routePoints = useMemo<LngLat[]>(
-    () => route.active.map((f) => ({ lng: f.lng, lat: f.lat })),
+    () => routeFlyers.map((f) => ({ lng: f.lng, lat: f.lat })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [routeKey],
   )
-  const stopNumbers = useMemo(() => new Map(route.stops.map((s, i) => [s.flyer_id, i + 1])), [route.stops])
+  const stopNumbers = useMemo(() => {
+    const ids = inPlan ? planFlyers.map(f => f.id) : route.stops.map(s => s.flyer_id)
+    return new Map(ids.map((id, i) => [id, i + 1]))
+  }, [inPlan, planFlyers, route.stops])
   const crawlJoined = route.active.length > 0 && route.active.every((f) => isGoing(data.rsvps, meId, f.id))
   const selectedStop = selected && data.stops.find((s) => s.flyer_id === selected.id)
   const selectedCrawlTitle = selectedStop && data.crawls.find((c) => c.id === selectedStop.crawl_id)?.title
@@ -273,6 +293,12 @@ export default function App() {
     window.addEventListener('keydown', cancelPick)
     return () => window.removeEventListener('keydown', cancelPick)
   }, [postMode])
+
+  function openPlan() {
+    setSelectedId(null)
+    setProfileOpen(false)
+    setPanel('night')
+  }
 
   function showFlyer(id: string) {
     const flyer = data.flyers.find((f) => f.id === id)
@@ -454,7 +480,7 @@ export default function App() {
       <div className="absolute inset-0 isolate lg:left-(--rail)" inert={postMode === 'form'}>
         <FlyerMap
           onIntroReady={onIntroReady}
-          flyers={visible}
+          flyers={inPlan ? planFlyers : visible}
           now={data.now}
           origin={origin}
           selectedId={selectedId}
@@ -462,7 +488,7 @@ export default function App() {
           sheetKey={`${postMode}-${profileOpen}-${crawlOpen}-${panel}`}
           searchResults={searchResults}
           onSelect={(id) => {
-            if (id) {
+            if (id && !inPlan) {
               setPanel(null)
               setCrawlOpen(false)
               setProfileOpen(false)
@@ -474,9 +500,10 @@ export default function App() {
             setPicked(point)
             setPostMode('form')
           }}
-          walkRadiusM={filters.has('walk') ? WALK_RADIUS_M : undefined}
-          route={crawlOpen ? routePoints : undefined}
-          stopNumbers={crawlOpen ? stopNumbers : undefined}
+          walkRadiusM={!inPlan && filters.has('walk') ? WALK_RADIUS_M : undefined}
+          nightPlan={inPlan}
+          route={crawlOpen || (inPlan && !selected) ? routePoints : undefined}
+          stopNumbers={crawlOpen || inPlan ? stopNumbers : undefined}
         />
       </div>
       <header className="contents lg:absolute lg:left-0 lg:top-0 lg:flex lg:h-[72px] lg:w-(--rail) lg:items-center lg:gap-5 lg:pl-4 lg:pr-6">
@@ -549,7 +576,16 @@ export default function App() {
             </button>
           </nav>
         )}
-        {postMode === 'closed' && data.loaded && !data.error && (
+        {mapOpen && stops.length > 0 && (
+          <button
+            type="button"
+            onClick={openPlan}
+            className="absolute top-4 right-16 flex min-h-10 items-center justify-between gap-2 rounded-full bg-volt px-3 font-display text-xs text-ink lg:static lg:mx-4 lg:mb-3 lg:shrink-0 lg:rounded-lg lg:text-sm"
+          >
+            Tonight's plan <span>{stops.length} →</span>
+          </button>
+        )}
+        {postMode === 'closed' && !inPlan && data.loaded && !data.error && (
           <FilterBar
             active={filters}
             onToggle={toggleFilter}
@@ -598,7 +634,11 @@ export default function App() {
         <FlyerCard
           key={selected.id}
           flyer={selected}
-          offers={offersForFlyer(selected, bilt)}
+          offers={selectedOffers}
+          nightSlot={stitched && (
+            <NightStitcherCard night={stitched} planned={nightPlan.isPlanned(selected.id)} going={selectedGoing}
+              onAction={selectedGoing ? openPlan : () => nightPlan.togglePlan(stitched, selected.ends_at)} />
+          )}
           saved={savedFlyers.some((f) => f.id === selected.id)}
           onToggleSaved={() => toggleSaved(selected)}
           memoryOnly={memoryOnly}
@@ -622,6 +662,19 @@ export default function App() {
             />
             </>
           }
+        />
+      )}
+      {inPlan && !selected && (
+        <NightPlanPanel
+          stops={stops.map(stop => {
+            if (stop.night) return stop
+            const offers = offersForFlyer(stop.flyer, bilt)
+            const night = stitchNightOut(stop.flyer, offers.length ? offers : demoPartnersFor(stop.flyer), data.now, origin)
+            return { ...stop, night }
+          })}
+          now={data.now}
+          onSelect={setSelectedId}
+          onClose={() => setPanel(null)}
         />
       )}
       {panel === 'friends' && (
@@ -707,6 +760,8 @@ export default function App() {
           me={data.me}
           streak={data.streak}
           nightsOut={data.nightsOut}
+          planCount={stops.length}
+          onOpenPlan={openPlan}
           upcoming={upcoming}
           savedFlyers={savedFlyers}
           memoryOnly={memoryOnly}
