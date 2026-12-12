@@ -45,10 +45,10 @@ export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, sourc
   return (
     <section
       aria-label="For You"
-      className="fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl"
+      className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl lg:pt-4"
       style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between lg:sticky lg:top-0 lg:bg-paper">
         <h2 className="font-display text-xl">For You</h2>
         <button ref={close} type="button" className="min-h-11 px-2 font-bold" onClick={onClose}>Close</button>
       </div>
@@ -87,7 +87,7 @@ export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, sourc
             <li key={id}>
               <button
                 type="button"
-                className="flex w-full items-center gap-3 py-3 text-left"
+                className="flex w-full items-center gap-3 py-3 text-left lg:hover:bg-ink/5"
                 onClick={() => {
                   onClose()
                   onSelect(id)

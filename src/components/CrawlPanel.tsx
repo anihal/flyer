@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Crawl, CrawlStop, Flyer } from '../lib/types.ts'
 import { formatClock, isActive } from '../lib/time.ts'
 
@@ -21,6 +21,14 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
   const [reserving, setReserving] = useState(false)
   const byId = new Map(flyers.map((f) => [f.id, f]))
   const sorted = [...stops].sort((a, b) => a.position - b.position)
+
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [onClose])
 
   async function join() {
     setPending(true)
@@ -49,7 +57,7 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
   return (
     <section
       aria-label={crawl.title}
-      className="fixed inset-x-0 bottom-0 z-20 flex h-[45vh] animate-[sheet-up_220ms_ease-out] flex-col rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
+      className="desktop-panel fixed inset-x-0 bottom-0 z-20 flex h-[45vh] animate-[sheet-up_220ms_ease-out] flex-col rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl lg:overflow-y-auto"
       style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <button
@@ -71,7 +79,7 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
         {crawls.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
 
-      <ol className="mt-3 min-h-0 flex-1 overflow-y-auto">
+      <ol className="mt-3 min-h-0 flex-1 overflow-y-auto lg:flex-[1_0_auto] lg:overflow-visible">
         {sorted.map((s, i) => {
           const f = byId.get(s.flyer_id)
           const ended = !f || !isActive(f, now)
@@ -82,12 +90,12 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
                 type="button"
                 onClick={() => onSelectStop(s.flyer_id)}
                 disabled={ended}
-                className="flex min-h-11 w-full items-center gap-3 py-2 text-left"
+                className="flex min-h-11 w-full items-center gap-3 py-2 text-left lg:enabled:hover:bg-ink/5"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-hot font-display text-sm text-paper">
                   {i + 1}
                 </span>
-                <span className={`flex-1 font-display leading-tight ${ended ? 'text-ink/50 line-through' : ''}`}>
+                <span className={`flex-1 font-display leading-tight lg:wrap-anywhere ${ended ? 'text-ink/50 line-through' : ''}`}>
                   {f?.title ?? 'Ended stop'}
                 </span>
                 {etaIso && <span className="text-sm text-ink/70">ETA {formatClock(new Date(etaIso))}</span>}
