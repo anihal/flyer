@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Disposable database only. Usage: PSQL="psql -h host -U user -d db" supabase/tests/concurrent_seats.sh
+# Ten sessions reserve a capacity-2 drop at once. Exactly two must get a hold.
+set -euo pipefail
+P="${PSQL:?set PSQL} -qtAX -v ON_ERROR_STOP=1"
+$P <<'SQL'
+insert into auth.users(id) select md5('race-' || i)::uuid from generate_series(1, 10) i on conflict do nothing;
+insert into public.users(id, name) select md5('race-' || i)::uuid, 'Race ' || i from generate_series(1, 10) i on conflict do nothing;
+delete from public.flyers where id = md5('race-drop')::uuid;
+insert into public.flyers(id, title, vibe, lat, lng, starts_at, ends_at, source, boosted)
+values (md5('race-drop')::uuid, 'Race', 'food', 40, -74, now(), now() + interval '1 hour', 'user', true);
+insert into public.drop_inventory(flyer_id, capacity, perk_label, merchant_name) values (md5('race-drop')::uuid, 2, 'Perk', 'Kitchen');
+SQL
+out=$(mktemp -d)
+for i in $(seq 1 10); do
+  $P -c "set role service_role; select coalesce(public.reserve_drop_seat(md5('race-drop')::uuid, md5('race-$i')::uuid)::text, 'none')" >"$out/$i" &
+done
+wait
+held=$(grep -L none "$out"/* | wc -l)
+state=$($P -c "select claimed_count + reserved_count || '/' || capacity from public.drop_inventory where flyer_id = md5('race-drop')::uuid")
+$P -c "delete from public.flyers where id = md5('race-drop')::uuid; delete from auth.users where id in (select md5('race-' || i)::uuid from generate_series(1, 10) i); delete from public.users where id in (select md5('race-' || i)::uuid from generate_series(1, 10) i)"
+echo "holds=$held seats=$state"
+[ "$held" -eq 2 ] && [ "$state" = "2/2" ]
