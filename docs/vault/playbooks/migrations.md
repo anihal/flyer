@@ -1,6 +1,6 @@
 # Playbook: Migrations
 
-Flyer production has `0001_init.sql`. The live D7 checks passed on 2026-12-11.
+Flyer production has `0001_init.sql` and `0002_referrals.sql`. The live D7 checks passed on 2026-12-11.
 
 Warning: ask your user before you write or run a migration.
 

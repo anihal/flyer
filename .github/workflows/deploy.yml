@@ -1,0 +1,52 @@
+name: Deploy Flyer to Netlify
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flyer-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Check that this commit is still on top of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+
+      - name: Build and publish with Netlify production settings
+        env:
+          NETLIFY_SITE_ID: fe5bdfb5-a8c9-49b9-ae4b-58a12054dd39
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        shell: bash
+        run: |
+          : "${NETLIFY_AUTH_TOKEN:?Set the NETLIFY_AUTH_TOKEN Actions secret}"
+          # Missing Supabase settings would silently enable local data.
+          for key in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            npx --yes netlify-cli@27.29.0 env:get "$key" --context production --scope builds --json |
+              jq -e --arg key "$key" '.[$key] | strings | test("\\S")' >/dev/null || {
+                echo "::error::Cannot read $key from Netlify production build settings"
+                exit 1
+              }
+          done
+          # netlify.toml runs npm run build before uploading dist and functions.
+          npx --yes netlify-cli@27.29.0 deploy --build --context production --prod

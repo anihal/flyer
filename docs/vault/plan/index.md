@@ -91,7 +91,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - R2 keeps private bookmarks on the device. Saved and Going are independent. F15 opens a dedicated Friends sheet.
 - Keep extension types in their owning modules. Keep one sheet open. Every selection resolves the current flyer ID and checks expiry.
 
-### Referral contract (planned)
+### Referral contract
 
 - Flyer demo points have no monetary value. Keep them visually and technically separate from Bilt balances, payment status and MCP. No new keys, packages or Bilt calls.
 - Use `?flyer=<id>&invite=<opaque UUID>`. A code belongs to one inviter, flyer and occurrence. Regular Share keeps its original URL.
@@ -100,7 +100,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - A null code or summary list signals unavailability. An empty list means no qualifying credits. Local-only `simulateGuest(flyerId, action)` accepts `add` or `undo`.
 - Outcomes are `accepted`, `ineligible` and `unavailable`. Only accepted creates a new Going RSVP. Preserve ordinary RSVP, Share and Checkout paths.
 - Supabase RPCs are `create_referral`, `accept_referral` and `my_referrals`. Use the authenticated UID. Never take a user ID, price or points amount from the browser.
-- Unapplied migration 0002 adds private invite and attribution tables. Scope by flyer ID and start time. Keep cancellation history until flyer deletion. No changes to Bilt or public RSVP read policies.
+- Applied migration 0002 adds private invite and attribution tables. Scope by flyer ID and start time. Keep cancellation history until flyer deletion. No changes to Bilt or public RSVP read policies.
 - Local mode simulates distinct guests only on explicit request. Namespace saved demo activity by user, flyer and NYC night for moving seeds. Do not claim cross-device settlement.
 - Approved rules and file ownership live in [S5 referrals](./s5-referrals.md). The lead alone edits App.tsx. Keep the baseline releasable if referral services fail.
 
@@ -118,9 +118,10 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 | UI | `src/components/{FlyerMap,FlyerPin,FlyerCard,Avatar,FilterBar,FriendsGoing,PostFlyerSheet,CrawlPanel,TonightBanner,ProfileSheet}.tsx`, `src/App.tsx`, `src/index.css` |
 | Schema | `supabase/migrations/0001_init.sql` |
 | Functions | `netlify/functions/lib/{supabaseAdmin,normalize,jobs,biltCheckout}.ts`, `netlify/functions/lib/sources/{types,nycPermits,string,index}.ts`, `netlify/functions/{ingest-events,expire-flyers,ingest-now,bilt-checkout}.mts` |
-| Referral storage (unapplied) | `supabase/migrations/0002_referrals.sql`, `supabase/tests/referrals.sql`, `src/lib/backend/{types,local,supabase,referrals}.ts` |
-| Referral logic | `src/lib/{types,inviteLinks,referralRewards,localInvites,share}.ts`, adjacent Node tests, planned `src/state/useReferrals.ts` |
-| Referral UI (planned) | `src/components/{InvitePanel,RewardsWallet,FlyerCard,FlyerPin,ProfileSheet,DiscoveryControls}.tsx`, `src/lib/discovery.ts` |
+| Production automation | `.github/workflows/deploy.yml` uses the Actions secret `NETLIFY_AUTH_TOKEN`. `scripts/demoWindow.ts` and `netlify/functions/renew-demo.mts` maintain the approved catalog separately. |
+| Referral storage | `supabase/migrations/0002_referrals.sql`, `supabase/tests/referrals.sql`, `src/lib/backend/{types,local,supabase,referrals}.ts` |
+| Referral logic | `src/lib/{types,inviteLinks,referralRewards,localInvites,share}.ts`, adjacent Node tests, `src/state/useReferrals.ts` |
+| Referral UI (wallet pending) | `src/components/{InvitePanel,RewardsWallet,FlyerCard,FlyerPin,ProfileSheet,DiscoveryControls}.tsx`, `src/lib/discovery.ts` |
 | Docs | `.env.example`, `README.md` |
 | S5 logic and matching tests | `src/lib/{partnerOffers,pinGroups,discovery,recommendations,friendActivity,saved}.ts` and adjacent `.test.ts` files |
 | S5 UI | `src/components/{PinChooser,DiscoveryControls,ForYou,FriendsSheet,SavedFlyers}.tsx` plus existing UI listed above |
@@ -174,9 +175,9 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
 | | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
-| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Done locally. Production application reserved for T |
-| | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Next, target Sat 6pm |
-| | T | P1 | RF7 demo wallet → RF8 release checks and database rollout | Target Sat 9pm |
+| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Done. Migration applied in S |
+| | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Done. Includes production automation and demo renewal |
+| | T | P1 | RF7 demo wallet → RF8 release checks | Next, target Sat 9pm |
 | | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Reserve Sat 10pm–Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |

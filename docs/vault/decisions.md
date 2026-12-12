@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Publish main independently of the demo catalog**
+  - GitHub Actions serializes production releases to the existing Netlify site. Only the deploy step receives the Netlify token. Keep application settings on Netlify.
+  - The approved seed extends 100 demo listings for at least 48 hours through Sunday evening ET. Daily renewal touches expired catalog rows and associated stop times only. Stable IDs preserve RSVPs. A new start creates a new referral occurrence. Three historical events stay in the past.
+  - Incoming invitations remain in memory for the matching card. Strip the URL code before processing Checkout, require explicit acceptance and keep simulation local.
+
 - **2026-12-12 | Derive demo rewards from qualifying RSVPs**
   - The RSVP key serializes competing invitations. A trigger records the first Going transition, including ordinary RSVPs. Cancellation keeps a record until the account or flyer disappears.
   - The original event start identifies a connected occurrence. Local seed times shift on reload, so the device uses the NYC night. Keep up to 200 demo records per device user.
