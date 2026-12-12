@@ -44,7 +44,7 @@ export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: Fr
   return (
     <section
       aria-label="Friends"
-      className="fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl"
+      className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl lg:pt-4"
       style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <div className="sticky top-0 flex items-center justify-between bg-paper">
@@ -61,7 +61,7 @@ export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: Fr
               <li key={id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 py-3 text-left"
+                  className="flex w-full items-center gap-3 py-3 text-left lg:hover:bg-ink/5"
                   onClick={() => {
                     onClose()
                     onSelect(id)

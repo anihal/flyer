@@ -10,6 +10,8 @@ import { FlyerCard } from './components/FlyerCard.tsx'
 import { DiscoveryControls } from './components/DiscoveryControls.tsx'
 import { ForYou } from './components/ForYou.tsx'
 import { EMPTY_DISCOVERY, narrowFlyers, neighborhoodsFor } from './lib/discovery.ts'
+import { DesktopFlyers } from './components/DesktopFlyers.tsx'
+import { useDesktop } from './state/useDesktop.ts'
 import { FilterBar } from './components/FilterBar.tsx'
 import { FriendsSheet } from './components/FriendsSheet.tsx'
 import { friendActivity } from './lib/friendActivity.ts'
@@ -261,7 +263,18 @@ export default function App() {
   )
 
   const [searchResults, setSearchResults] = useState<LngLat[]>([])
+  if (searchResults.length && (selectedId || crawlOpen || postMode !== 'closed' || panel === 'search')) {
+    setSearchResults([])
+  }
+  const desktop = useDesktop()
   const mapOpen = postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && !panel
+  const listTrigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!mapOpen || !listTrigger.current) return
+    listTrigger.current.focus({ preventScroll: true })
+    listTrigger.current = null
+  }, [mapOpen])
+
   const [crawlId, setCrawlId] = useState<string | null>(null)
   const crawl = data.crawls.find((c) => c.id === crawlId) ?? data.crawls[0]
   const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers, data.now), [crawl, data.stops, data.flyers, data.now])
@@ -307,11 +320,13 @@ export default function App() {
   }
 
   function clearAll() {
+    setSearchResults([])
     setDiscovery(EMPTY_DISCOVERY)
     setFilters(new Set())
   }
 
   function toggleFilter(id: FilterId): void {
+    setSearchResults([])
     setFilters((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -484,7 +499,7 @@ export default function App() {
   return (
     <div className="relative h-full w-full overflow-hidden">
       {/* isolate keeps pin z-indexes inside the map, so overlays and sheets always draw above pins. */}
-      <div className="absolute inset-0 isolate" inert={postMode === 'form'}>
+      <div className="absolute inset-0 isolate lg:left-(--rail)" inert={postMode === 'form'}>
         <FlyerMap
           onIntroReady={onIntroReady}
           flyers={visible}
@@ -514,13 +529,44 @@ export default function App() {
           stopNumbers={crawlOpen ? stopNumbers : undefined}
         />
       </div>
-      <h1
-        aria-label={loading ? 'Loading Flyer' : undefined}
-        className={`pointer-events-none absolute left-4 font-display text-3xl tracking-tight text-volt drop-shadow ${loading ? 'flyer-loading' : ''}`}
-        style={{ top: 'max(16px, env(safe-area-inset-top))' }}
-      >
-        FLYER
-      </h1>
+      <header className="contents lg:absolute lg:left-0 lg:top-0 lg:flex lg:h-[72px] lg:w-(--rail) lg:items-center lg:gap-5 lg:pl-4 lg:pr-6">
+        <h1
+          aria-label={loading ? 'Loading Flyer' : undefined}
+          className={`pointer-events-none absolute left-4 lg:static lg:mr-auto font-display text-3xl tracking-tight text-volt drop-shadow ${loading ? 'flyer-loading' : ''}`}
+          style={{ top: 'max(16px, env(safe-area-inset-top))' }}
+        >
+          FLYER
+        </h1>
+        {mapOpen && (
+          <button
+            type="button"
+            aria-label="Post a flyer"
+            className="absolute bottom-12 right-5 grid size-14 place-items-center rounded-full bg-hot font-display text-4xl text-ink shadow-lg lg:static lg:flex lg:h-10 lg:w-32 lg:justify-center lg:gap-1 lg:text-sm"
+            onClick={() => {
+              setPicked(null)
+              setPostMode('form')
+            }}
+          >
+            <span className="lg:text-xl">+</span><span className="hidden lg:inline">Post a flyer</span>
+          </button>
+        )}
+        {postMode === 'closed' && data.me && (
+          <button
+            type="button"
+            aria-label="Profile"
+            onClick={() => {
+              setSelectedId(null)
+              setCrawlOpen(false)
+              setPanel(null)
+              setProfileOpen(true)
+            }}
+            className="absolute right-4 lg:static rounded-full ring-2 ring-volt"
+            style={{ top: 'max(16px, env(safe-area-inset-top))' }}
+          >
+            <Avatar user={data.me} size={32} />
+          </button>
+        )}
+      </header>
       {data.error && (
         <div role="alert" className="absolute inset-x-4 top-1/2 flex justify-center">
           <button
@@ -532,55 +578,75 @@ export default function App() {
           </button>
         </div>
       )}
-      {postMode === 'closed' && data.loaded && !data.error && (
-        <FilterBar
-          active={filters}
-          onToggle={toggleFilter}
-          count={visible.length}
-          source={source}
-          hasCrawls={crawl !== undefined}
-          onOpenCrawls={() => {
-            setSelectedId(null)
-            setProfileOpen(false)
-            setPanel(null)
-            setCrawlOpen(true)
-          }}
-        />
-      )}
-      {mapOpen && visible.length === 0 && (
-        <div
-          role="status"
-          className="absolute inset-x-4 top-1/2 mx-auto flex w-fit max-w-[calc(100%-32px)] -translate-y-1/2 flex-col items-center rounded-2xl bg-ink/95 px-4 py-3 text-center shadow-lg"
-        >
-          <p className="font-display text-sm">
-            {!filters.size && !searching ? 'No flyers nearby yet' : 'No flyers match your filters'}
-          </p>
-          {(filters.size > 0 || searching) && (
-            <button type="button" className="mt-2 min-h-11 rounded-full bg-volt px-4 text-sm font-bold text-ink" onClick={clearAll}>
-              Clear filters
+      <div className={`contents lg:absolute lg:top-[72px] lg:bottom-0 lg:left-0 ${mapOpen ? 'lg:flex' : 'lg:hidden'} lg:w-(--rail) lg:flex-col lg:overflow-y-auto lg:border-r lg:border-paper/15`}>
+        {mapOpen && (
+          <nav aria-label="Discover" className="absolute bottom-12 left-3 flex max-w-[calc(100%-100px)] gap-0.5 rounded-full border border-paper/30 bg-ink p-1 text-xs font-bold shadow-xl lg:static lg:mx-4 lg:mb-3 lg:max-w-none lg:shrink-0 lg:justify-between lg:text-sm lg:[&>button]:flex-1 lg:[&>button]:justify-center lg:[&>button:not(.bg-volt)]:hover:bg-paper/10">
+            <button type="button" onClick={() => setPanel('search')}
+              className={`flex min-h-11 items-center gap-1 rounded-full px-2.5 ${searching ? 'bg-volt text-ink' : 'text-paper'}`}>
+              <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" fill="none">
+                <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+              </svg>
+              Search
             </button>
-          )}
-        </div>
-      )}
-      {postMode === 'closed' && data.me && (
-        <button
-          type="button"
-          aria-label="Profile"
-          onClick={() => {
-            setSelectedId(null)
-            setCrawlOpen(false)
-            setPanel(null)
-            setProfileOpen(true)
-          }}
-          className="absolute right-4 rounded-full ring-2 ring-volt"
-          style={{ top: 'max(16px, env(safe-area-inset-top))' }}
-        >
-          <Avatar user={data.me} size={32} />
-        </button>
-      )}
+            <button type="button" onClick={() => setPanel('picks')} className="min-h-11 whitespace-nowrap rounded-full px-2.5 text-volt">
+              <span aria-hidden="true">✦ </span>For You
+            </button>
+            <button type="button" onClick={() => setPanel('friends')} className="flex min-h-11 items-center gap-1 rounded-full px-2.5">
+              <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
+                <circle cx="9" cy="8" r="4" /><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6" />
+              </svg>
+              Friends
+            </button>
+          </nav>
+        )}
+        {postMode === 'closed' && data.loaded && !data.error && (
+          <FilterBar
+            active={filters}
+            onToggle={toggleFilter}
+            count={visible.length}
+            source={source}
+            hasCrawls={crawl !== undefined}
+            onOpenCrawls={() => {
+              setSelectedId(null)
+              setProfileOpen(false)
+              setPanel(null)
+              setCrawlOpen(true)
+            }}
+          />
+        )}
+        {desktop && visible.length > 0 && (
+          <div className="flex min-h-36 flex-1 flex-col">
+            <DesktopFlyers
+              flyers={visible}
+              now={data.now}
+              origin={origin}
+              onSelect={(id, button) => {
+                listTrigger.current = button
+                showFlyer(id)
+              }}
+            />
+          </div>
+        )}
+        {mapOpen && visible.length === 0 && (
+          <div
+            role="status"
+            className="absolute inset-x-4 top-1/2 lg:static lg:translate-y-0 lg:my-auto mx-auto flex w-fit max-w-[calc(100%-32px)] -translate-y-1/2 flex-col items-center rounded-2xl bg-ink/95 px-4 py-3 text-center shadow-lg"
+          >
+            <p className="font-display text-sm">
+              {!filters.size && !searching ? 'No flyers nearby yet' : 'No flyers match your filters'}
+            </p>
+            {(filters.size > 0 || searching) && (
+              <button type="button" className="mt-2 min-h-11 rounded-full bg-volt px-4 text-sm font-bold text-ink" onClick={clearAll}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {mapOpen && banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
       {selected && (
         <FlyerCard
+          key={selected.id}
           flyer={selected}
           offers={selectedOffers}
           nightSlot={stitched && (
@@ -668,39 +734,6 @@ export default function App() {
           onSelect={showFlyer}
         />
       )}
-      {mapOpen && (
-        <nav aria-label="Discover" className="absolute bottom-12 left-3 flex max-w-[calc(100%-100px)] gap-0.5 rounded-full border border-paper/30 bg-ink p-1 text-xs font-bold shadow-xl">
-          <button type="button" onClick={() => setPanel('search')}
-            className={`flex min-h-11 items-center gap-1 rounded-full px-2.5 ${searching ? 'bg-volt text-ink' : 'text-paper'}`}>
-            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" fill="none">
-              <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
-            </svg>
-            Search
-          </button>
-          <button type="button" onClick={() => setPanel('picks')} className="min-h-11 whitespace-nowrap rounded-full px-2.5 text-volt">
-            <span aria-hidden="true">✦ </span>For You
-          </button>
-          <button type="button" onClick={() => setPanel('friends')} className="flex min-h-11 items-center gap-1 rounded-full px-2.5">
-            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
-              <circle cx="9" cy="8" r="4" /><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6" />
-            </svg>
-            Friends
-          </button>
-        </nav>
-      )}
-      {mapOpen && (
-        <button
-          type="button"
-          aria-label="Post a flyer"
-          className="absolute bottom-12 right-5 grid size-14 place-items-center rounded-full bg-hot font-display text-4xl text-ink shadow-lg"
-          onClick={() => {
-            setPicked(null)
-            setPostMode('form')
-          }}
-        >
-          +
-        </button>
-      )}
       {postMode !== 'closed' && (
         <div hidden={postMode === 'pick'}>
           <PostFlyerSheet
@@ -720,8 +753,8 @@ export default function App() {
         </div>
       )}
       {postMode === 'pick' && (
-        <div className="absolute inset-x-0 bottom-12 mx-auto flex w-fit items-center gap-3 rounded-full bg-ink px-4 py-3 text-sm shadow-lg">
-          Tap where it's happening
+        <div className="absolute inset-x-0 bottom-12 lg:bottom-auto lg:top-24 lg:right-auto lg:w-(--rail) lg:justify-center mx-auto flex w-fit items-center gap-3 rounded-full bg-ink px-4 py-3 text-sm shadow-lg">
+          {desktop ? 'Click' : 'Tap'} where it's happening
           <button type="button" className="font-bold text-volt" onClick={() => setPostMode('form')}>Cancel</button>
         </div>
       )}

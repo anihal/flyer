@@ -63,7 +63,7 @@ export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyer
   return (
     <section
       aria-label="Profile"
-      className="fixed inset-x-0 bottom-0 z-20 max-h-[70vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
+      className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[70vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
       style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <button
@@ -121,7 +121,7 @@ export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyer
         <ul className="mt-1 divide-y divide-ink/10">
           {upcoming.map((f) => (
             <li key={f.id} className="py-2">
-              <p className="font-semibold">{f.title}</p>
+              <p className="font-semibold lg:wrap-anywhere">{f.title}</p>
               <p className="text-sm text-ink/70">{formatWindow(f, now)}</p>
             </li>
           ))}
