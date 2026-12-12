@@ -16,8 +16,8 @@
 2. Give a subagent only the Contract section it needs and its single task block.
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
-**Current** · Wave Q verified the published wallet candidate `a0c06a6` locally. U stays deferred.
-Keep [Q verification](./s5-features.md#wave-q--integration-and-release) open for connected failed-write rollback, hosted Bilt payment and returns. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
+**Current** · [Wave M](./s4-s5.md#s5--ship) preparation started against published build `a0c06a6`. The user plans more changes. U stays deferred.
+Keep [Q verification](./s5-features.md#wave-q--integration-and-release) open for connected failed-write rollback, hosted Bilt payment and returns. Repeat release checks after the final changes. Submit only on explicit user instruction.
 
 
 ## Global Constraints
@@ -180,7 +180,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | T | P1 | RF7 demo wallet → RF8 release checks | Published in a0c06a6. Live rollback passed |
 | | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Local checks, live session matching and cross-client checks passed. Connected failed-write rollback and hosted Checkout pending |
-| **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
+| **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Preparation underway. Final build and submission on hold |
 
 D10 expands local data after F12. Wave S seeded the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) in production with separate approval.
 
@@ -196,4 +196,4 @@ Status as of 2026-12-12. Production enables String alongside NYC permits. Member
 2. **Seed-graph trigger:** approved, with seed-user and missing-row guards. Seed Supabase in S3 (D8) right after D9.
 3. **String:** usestring.ai web search + fetch API. Free signup credit, no card. The source is built against its docs and verified once a key exists.
 4. **`CLAUDE.md`:** not added for now (`AGENTS.md` is the single root file).
-5. **Repository:** `https://github.com/anihal/flyer.git` (public), branch `main`.
+5. **Repository:** `https://github.com/anihal/flyer.git` (private as of Dec 12), branch `main`.
