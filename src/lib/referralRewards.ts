@@ -1,0 +1,41 @@
+// Invite & Earn demo points (approved 2026-12-12). They have no cash value and never touch Bilt balances.
+
+// The eight invented sponsor events in src/data/demoCatalog.ts. Never infer sponsorship from titles or boosted.
+export const SPONSORED_FLYER_IDS: ReadonlySet<string> = new Set(
+  [37, 45, 54, 63, 72, 81, 89, 98].map((n) => `00000000-0000-4000-8000-0200000000${n}`),
+)
+
+const BASE_POINTS = 25
+const SPONSORED_POINTS = 50
+const MAX_CREDITED_GUESTS = 5
+// Host bonuses per event, keyed by the accepted-guest threshold.
+const BONUSES: ReadonlyArray<readonly [number, number]> = [[3, 50], [5, 100]]
+
+export interface ReferralPoints { host: number; guest: number; total: number }
+
+export function isSponsoredFlyer(flyerId: string): boolean {
+  return SPONSORED_FLYER_IDS.has(flyerId)
+}
+
+function perPerson(sponsored: boolean): number {
+  return sponsored ? SPONSORED_POINTS : BASE_POINTS
+}
+
+// `guests` counts distinct accepted, uncancelled guests. Base credit stops at five guests.
+export function hostPoints(guests: number, sponsored: boolean): number {
+  if (!Number.isInteger(guests) || guests < 0) return 0
+  const credited = Math.min(guests, MAX_CREDITED_GUESTS)
+  const bonus = BONUSES.reduce((sum, [at, pts]) => (credited >= at ? sum + pts : sum), 0)
+  return credited * perPerson(sponsored) + bonus
+}
+
+export function guestPoints(joinedByInvite: boolean, sponsored: boolean): number {
+  return joinedByInvite ? perPerson(sponsored) : 0
+}
+
+export function eventPoints(summary: { flyerId: string; guests: number; joinedByInvite: boolean }): ReferralPoints {
+  const sponsored = isSponsoredFlyer(summary.flyerId)
+  const host = hostPoints(summary.guests, sponsored)
+  const guest = guestPoints(summary.joinedByInvite, sponsored)
+  return { host, guest, total: host + guest }
+}

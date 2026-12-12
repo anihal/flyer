@@ -80,3 +80,12 @@ test('throws when neither share nor clipboard exists', async () => {
   stub('navigator', {})
   await assert.rejects(shareFlyer(flyer), /not supported/)
 })
+
+test('an explicit invite URL is shared as is, and the plain link stays code-free', async () => {
+  const copied: string[] = []
+  stub('location', { origin: 'https://flyer.app' })
+  stub('navigator', { clipboard: { writeText: async (t: string) => void copied.push(t) } })
+  await shareFlyer(flyer, 'https://flyer.app/?flyer=abc&invite=x')
+  await shareFlyer(flyer)
+  assert.deepEqual(copied, ['https://flyer.app/?flyer=abc&invite=x', 'https://flyer.app/?flyer=abc'])
+})
