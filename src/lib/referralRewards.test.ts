@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SPONSORED_FLYER_IDS, eventPoints, guestPoints, hostPoints, isSponsoredFlyer } from './referralRewards.ts'
-import { referralRewards, isSponsored } from './referralRewards.ts'
+import { referralRewards, isSponsored, recentRewards } from './referralRewards.ts'
 
 const ordinary = '00000000-0000-4000-8000-020000000001'
 const sponsored = '00000000-0000-4000-8000-020000000037'
@@ -82,4 +82,16 @@ test('invalid counts earn nothing', () => {
 
 test('sharing or opening a link without accepted guests earns nothing', () => {
   assert.deepEqual(eventPoints({ flyerId: SPONSORED, guests: 0, joinedByInvite: false }), { host: 0, guest: 0, total: 0 })
+})
+
+test('recent rewards combine both roles and exclude revoked or week-old activity', () => {
+  const now = new Date('2026-12-12T21:00:00Z')
+  const row = { flyerId: ordinary, title: 'Dance', startsAt: '2026-12-05T20:00:00Z',
+    endsAt: '2026-12-05T21:00:00.001Z', guests: 3, joinedByInvite: true }
+  const result = recentRewards([row, { ...row, flyerId: sponsored, guests: 0 }], now)
+  assert.equal(result.total, 200)
+  assert.equal(result.events.length, 2)
+  assert.deepEqual(recentRewards([], now), { events: [], total: 0 })
+  assert.deepEqual(recentRewards([{ ...row, guests: 0, joinedByInvite: false }], now), { events: [], total: 0 })
+  assert.deepEqual(recentRewards([row], new Date(now.getTime() + 1)), { events: [], total: 0 })
 })

@@ -149,10 +149,10 @@ S applied migration 0002 ahead of publication. RF8 retains live regression check
 
 **Interfaces** · Consume caller summaries and RF2 scores. Keep the wallet inside Profile, separate from real points and saved events.
 
-- [ ] Run `node --test src/lib/{referralRewards,saved,rewards}.test.ts`. Check empty, pending, unavailable, revoked, mixed guest and host activity, and the retention boundary.
-- [ ] Show recent total, event-level breakdown, active guest count and next bonus. Explain that demo points cannot be redeemed and expire with retained activity.
-- [ ] Verify and run Mobile with disconnected and fictional connected snapshots. Check Profile stamps, saved items and offers remain reachable.
-- [ ] Commit `Show recent simulated rewards separately from Bilt loyalty`.
+- [x] Run `node --test src/lib/{referralRewards,saved,rewards}.test.ts`. Check empty, pending, unavailable, revoked, mixed guest and host activity, and the retention boundary.
+- [x] Show recent total, event-level breakdown, active guest count and next bonus. Explain that demo points cannot be redeemed and expire with retained activity.
+- [x] Verify and run Mobile with disconnected and fictional connected snapshots. Check Profile stamps, saved items and offers remain reachable.
+- [x] Commit `Show recent simulated rewards separately from Bilt loyalty`.
 
 ### RF8 · Validate and apply the approved migration (S5 T, P1)
 
