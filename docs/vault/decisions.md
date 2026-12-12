@@ -31,3 +31,13 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - **Reason:** Legacy anon and service_role keys retire in early 2027. supabase-js v2 accepts `sb_publishable_` and `sb_secret_` keys.
   - **Tradeoff:** None. The env var names stay `VITE_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
   - **Source:** `.env.example`
+
+- **2026-12-11 | Bilt Checkout uses the hosted page and a confirmed redirect**
+  - **Reason:** The Checkout SDK is a server API plus a hosted page, with no front-end SDK. A redirect is not proof of payment, so the app reads the session status before it changes an RSVP.
+  - **Tradeoff:** The browser leaves the map during checkout. We skip webhooks because they need Bilt-side registration.
+  - **Source:** developers.bilt.com Checkout SDK quick start; plan Task B1. A staging token mint and session create returned `200 OPEN` on 2026-12-11.
+
+- **2026-12-11 | Bilt member context comes from 2 MCP tools**
+  - **Reason:** `get_loyalty_user` gives points and tier. `omnisearch` (DINING, neighborhood) gives Bilt partner venues with earn offers and merchant links. Nothing else is needed for the banner and profile.
+  - **Tradeoff:** The MCP has no member home-neighborhood field, so the demo passes the neighborhood by name. Only mapped fields go to `localStorage['flyer.bilt']`, never `loyaltyId` or raw responses.
+  - **Source:** Plan Task B1 Step 6; live MCP calls on 2026-12-11.
