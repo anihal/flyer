@@ -2,6 +2,16 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | Source links allow only http and https**
+  - **Reason:** `source_url` comes from scraped pages. A `javascript:` URL in `href` would run script.
+  - **Tradeoff:** Other schemes, such as `mailto:`, do not render. N3 must also check the scheme at ingest.
+  - **Source:** `src/components/FlyerCard.tsx` (`safeHttpUrl`)
+
+- **2026-12-11 | App adds UI state only when a task uses it**
+  - **Reason:** Unused `filters`, `sheet`, and `pickMode` state fails `noUnusedLocals`. F5, F7, and F9 add them.
+  - **Tradeoff:** The App skeleton differs from the F3 step 4 text.
+  - **Source:** `src/App.tsx`
+
 - **2026-12-11 | Store seed friendships in both directions**
   - **Reason:** `listFriendIds` reads only rows where `user_id` is me, and each side can see the row under RLS.
   - **Tradeoff:** Two rows per friendship. The D7 trigger and D9 queries must not assume one direction.
