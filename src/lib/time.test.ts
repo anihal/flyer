@@ -85,3 +85,11 @@ test('formatWindow labels each state', () => {
 test('formatWindow handles noon and midnight', () => {
   assert.equal(formatWindow(fl('12:00', '00:00'), at('11:30')), 'in 30 min · 12pm–12am')
 })
+
+test('a flyer that crosses midnight stays active and keeps its night', () => {
+  const f = fl('21:00', '01:00')
+  const now = new Date('2026-12-12T00:30:00-05:00')
+  assert.equal(isActive(f, now), true)
+  assert.equal(isHappeningNow(f, now), true)
+  assert.equal(nightKey(now), '2026-12-11')
+})
