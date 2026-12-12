@@ -28,8 +28,6 @@ export interface FlyerMapProps {
   onPick?(p: LngLat): void
   walkRadiusM?: number
   stopNumbers?: ReadonlyMap<string, number>
-  seatBadges?: ReadonlyMap<string, string>
-  hereCounts?: ReadonlyMap<string, number>
 }
 
 interface MarkerEntry {
@@ -486,8 +484,6 @@ export default function FlyerMap(props: FlyerMapProps) {
             goingCount={goingCounts.get(f.id) ?? 0}
             stopNumber={stopNumbers?.get(f.id)}
             groupCount={ids?.length}
-            seatBadge={props.seatBadges?.get(f.id)}
-            hereCount={props.hereCounts?.get(f.id)}
             onSelect={(id) => {
               const trigger = el.querySelector('button')
               if (!ids || ids.length < 2 || !trigger) return select(id)

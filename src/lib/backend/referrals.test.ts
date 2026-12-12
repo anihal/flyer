@@ -27,17 +27,7 @@ test('connected referrals are lazy, provide no simulation and send no account or
     ['create_referral', { p_flyer_id: id }],
     ['accept_referral', { p_flyer_id: id, p_code: code }],
     ['my_referrals', undefined],
-    ['my_referral_presence', undefined],
   ])
-})
-
-test('S6 verified guest counts attach to the matching occurrence', async () => {
-  const db = connectedReferrals(async (name) => ({
-    data: name === 'my_referrals' ? [row]
-      : [{ flyer_id: id, starts_at: '2026-12-12T18:00:00+00:00', verified_guests: 2 }, { flyer_id: id, starts_at: '2026-12-11T18:00Z', verified_guests: 9 }],
-    error: null,
-  }))
-  assert.equal((await db.listMyReferrals())?.[0].verifiedGuests, 2)
 })
 
 test('a missing RPC, offline connection or invalid response never becomes an award', async () => {

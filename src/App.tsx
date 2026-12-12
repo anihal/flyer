@@ -22,21 +22,8 @@ import { ProfileSheet } from './components/ProfileSheet.tsx'
 import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
 import { offersForFlyer } from './lib/partnerOffers.ts'
-import { stitchNightOut } from './lib/nightStitcher.ts'
-import { demoPartnersFor } from './data/demoPartners.ts'
-import { NightStitcherCard } from './components/NightStitcherCard.tsx'
-import { HabitStrip } from './components/HabitStrip.tsx'
-import { computeHabitProgress } from './lib/habitProgress.ts'
-import { useNightPlan } from './state/useNightPlan.ts'
-import { isActive, nightKey } from './lib/time.ts'
-import { BiltSoldOutError, confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
-import { useYield } from './state/useYield.ts'
-import { formatUrgencyBadge, isSoldOut } from './lib/dropInventory.ts'
-import { isVerified, presenceState, verifiedUserIds } from './lib/presence.ts'
-import { activeBounceBacks } from './lib/bounceBack.ts'
-import { withinPresenceWindow } from './lib/localYield.ts'
-import { PresencePanel } from './components/PresencePanel.tsx'
-import { MerchantDropSheet } from './components/MerchantDropSheet.tsx'
+import { isActive } from './lib/time.ts'
+import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
@@ -233,25 +220,6 @@ export default function App() {
   const meId = data.me?.id ?? null
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
-  const backend = getBackend()
-  const nightPlan = useNightPlan(backend.mode, meId, data.now)
-  const yieldData = useYield(data.friendIds)
-  const { inventoryById, presence } = yieldData
-  const seatBadges = useMemo(() => new Map([...inventoryById].flatMap(([id, inv]) => {
-    const badge = formatUrgencyBadge(inv)
-    return badge ? [[id, badge] as const] : []
-  })), [inventoryById])
-  const hereCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const p of presence) if (!p.revoked_at) counts.set(p.flyer_id, (counts.get(p.flyer_id) ?? 0) + 1)
-    return counts
-  }, [presence])
-  const myVerifiedFlyerIds = useMemo(() => new Set(presence.filter((p) => p.user_id === meId && !p.revoked_at).map((p) => p.flyer_id)), [presence, meId])
-  const verifiedToday = presence.some((p) => p.user_id === meId && !p.revoked_at && nightKey(new Date(p.verified_at)) === nightKey(data.now))
-  const selectedInventory = selected ? inventoryById.get(selected.id) : undefined
-  const selectedVerifiedIds = useMemo(() => selected ? verifiedUserIds(presence, selected.id) : new Set<string>(), [presence, selected])
-  const selectedOffers = selected ? offersForFlyer(selected, bilt) : []
-  const stitched = selected && stitchNightOut(selected, selectedOffers.length ? selectedOffers : demoPartnersFor(selected), data.now, origin)
 
   if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
   const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
@@ -357,11 +325,11 @@ export default function App() {
     if (checkoutPending.current) throw new Error('Checkout already opening')
     checkoutPending.current = true
     try {
-      const session = await startBiltCheckout({ itemType, id, title }, fetch, await getBackend().accessToken?.().catch(() => null))
+      const session = await startBiltCheckout({ itemType, id, title })
       window.location.assign(session.checkoutUrl)
     } catch (e) {
       checkoutPending.current = false
-      setToast(e instanceof BiltSoldOutError ? 'Sold out. Every seat is taken or held.' : 'Bilt Checkout is unavailable right now')
+      setToast('Bilt Checkout is unavailable right now')
       throw e
     }
   }
@@ -436,22 +404,6 @@ export default function App() {
     if (next) setBanner(next)
   }
 
-  // S6 Here Now squad nudge, adjusted during render like the friend banner above.
-  // It waits until the friend and flyer are loaded, then clears the event so it runs once.
-  const { friendVerified, clearFriendVerified } = yieldData
-  const nudgeFriend = friendVerified && data.users.find((u) => u.id === friendVerified.user_id)
-  const nudgeFlyer = friendVerified && data.flyers.find((f) => f.id === friendVerified.flyer_id)
-  if (friendVerified && nudgeFriend && nudgeFlyer) {
-    clearFriendVerified()
-    const key = `here:${friendVerified.user_id}:${friendVerified.flyer_id}`
-    if (!wasDismissed(key)) {
-      const here = [...verifiedUserIds(presence, nudgeFlyer.id)].filter((id) => data.friendIds.includes(id)).length
-      const need = Math.max(0, 3 - here)
-      const tail = need === 0 ? 'the squad bonus is unlocked' : `${need} more verified ${need === 1 ? 'friend unlocks' : 'friends unlock'} the squad bonus`
-      setBanner({ key, message: `${nudgeFriend.name} is at ${nudgeFlyer.title} right now · ${tail}`, flyerId: nudgeFlyer.id })
-    }
-  }
-
   // Latest values for the one-shot tonight timer, so it does not restart on every data change.
   const tonightRef = useRef({ flyers: data.flyers, now: data.now, origin })
   useEffect(() => {
@@ -507,8 +459,6 @@ export default function App() {
           origin={origin}
           selectedId={selectedId}
           goingCounts={goingCounts}
-          seatBadges={seatBadges}
-          hereCounts={hereCounts}
           sheetKey={`${postMode}-${profileOpen}-${crawlOpen}-${panel}`}
           searchResults={searchResults}
           onSelect={(id) => {
@@ -648,37 +598,14 @@ export default function App() {
         <FlyerCard
           key={selected.id}
           flyer={selected}
-          offers={selectedOffers}
-          nightSlot={stitched && (
-            <NightStitcherCard night={stitched} planned={nightPlan.isPlanned(selected.id)} highlighted={selectedGoing}
-              onToggle={() => nightPlan.togglePlan(stitched, selected.ends_at)} />
-          )}
+          offers={offersForFlyer(selected, bilt)}
           saved={savedFlyers.some((f) => f.id === selected.id)}
           onToggleSaved={() => toggleSaved(selected)}
           memoryOnly={memoryOnly}
           now={data.now}
           origin={origin}
           onClose={() => setSelectedId(null)}
-          soldOut={isSoldOut(selectedInventory)}
-          onClaimDrop={selectedGoing ? undefined : async () => {
-            // Local mode simulates the paid claim for capped drops. Supabase mode uses Bilt Checkout with a seat hold.
-            if (selectedInventory && backend.claimDropLocally) {
-              const outcome = await backend.claimDropLocally(selected.id)
-              setToast(outcome === 'completed' ? 'Seat claimed (local demo checkout)' : outcome === 'sold_out' ? 'Sold out' : 'Could not claim this drop')
-              return
-            }
-            await openBiltCheckout('drop', selected.id, selected.title)
-          }}
-          presenceSlot={(selectedInventory || selectedGoing || myVerifiedFlyerIds.has(selected.id)) && (
-            <PresencePanel
-              key={selected.id}
-              inventory={selectedInventory}
-              state={presenceState(selectedGoing ? { status: 'going' } : undefined, presence.find((p) => p.user_id === meId && p.flyer_id === selected.id))}
-              canCheckIn={withinPresenceWindow(selected, data.now) && Boolean(backend.checkIn)}
-              onCheckIn={backend.checkIn && ((code) => backend.checkIn!(selected.id, code))}
-              onSimulateSwipe={backend.simulateCardSwipe && (() => backend.simulateCardSwipe!(selected.id))}
-            />
-          )}
+          onClaimDrop={selectedGoing ? undefined : () => openBiltCheckout('drop', selected.id, selected.title)}
           inviteSlot={incoming ? undefined : invitePanel}
           rsvpSlot={
             <>
@@ -691,7 +618,6 @@ export default function App() {
               users={data.users}
               friendIds={data.friendIds}
               meId={meId}
-              verifiedIds={selectedVerifiedIds}
               onToggle={() => toggleGoing(selected.id, selectedGoing)}
             />
             </>
@@ -776,23 +702,7 @@ export default function App() {
       )}
       {profileOpen && data.me && (
         <ProfileSheet
-          referrals={rewardsPending ? undefined : backend.mode === 'local' && rows
-            // Local simulated guests arrive with the host, so they verify when the host does.
-            ? rows.map((r) => ({ ...r, verifiedGuests: isVerified(presence, meId, r.flyerId) ? r.guests : 0 }))
-            : rows}
-          walletExtras={{ verifiedFlyerIds: myVerifiedFlyerIds, perks: activeBounceBacks(presence, inventoryById, meId, data.now) }}
-          partnerSlot={backend.publishMerchantDrop && backend.venueCode && (
-            <details className="mt-5">
-              <summary className="min-h-11 cursor-pointer py-3 font-display text-lg">Partner Console</summary>
-              <MerchantDropSheet
-                mode={backend.mode}
-                origin={origin}
-                onPublish={(input, key) => backend.publishMerchantDrop!(input, key)}
-                venueCode={(id, key) => backend.venueCode!(id, key)}
-                onShow={showFlyer}
-              />
-            </details>
-          )}
+          referrals={rewardsPending ? undefined : rows}
           now={data.now}
           me={data.me}
           streak={data.streak}
@@ -803,14 +713,6 @@ export default function App() {
           onSelectSaved={showFlyer}
           goingFlyers={data.visits.filter(visit => Date.parse(visit.starts_at) <= data.now.getTime())}
           bilt={bilt}
-          habitSlot={
-            <HabitStrip
-              progress={computeHabitProgress(data.visits.map((v) => v.starts_at), nightPlan.plan.length, verifiedToday, data.now)}
-              plan={nightPlan.plan}
-              biltConnected={bilt.connected}
-              onSelect={showFlyer}
-            />
-          }
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}
         />

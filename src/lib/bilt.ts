@@ -72,18 +72,12 @@ export function loadBiltMemberContext(): BiltMemberContext {
   }
 }
 
-// accessToken lets the server hold a seat on capacity-capped drops (S6 W2). It is never logged.
-export class BiltSoldOutError extends Error {
-  constructor() { super('Sold out') }
-}
-
-export async function startBiltCheckout(req: BiltCheckoutRequest, fetchFn: typeof fetch = fetch, accessToken?: string | null): Promise<BiltCheckoutSession> {
+export async function startBiltCheckout(req: BiltCheckoutRequest, fetchFn: typeof fetch = fetch): Promise<BiltCheckoutSession> {
   const res = await fetchFn(API_PATH, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify(req),
   })
-  if (res.status === 409) throw new BiltSoldOutError()
   if (!res.ok) throw new Error(`Bilt Checkout failed (${res.status})`)
   const body = (await res.json()) as Partial<BiltCheckoutSession>
   if (typeof body.sessionId !== 'string' || typeof body.checkoutUrl !== 'string') {
