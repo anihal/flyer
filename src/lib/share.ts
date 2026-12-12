@@ -14,10 +14,11 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError'
 }
 
-export async function shareFlyer(f: Flyer): Promise<'shared' | 'copied'> {
+// `inviteUrl` comes from inviteLinks.ts. Without it, Share sends the plain flyer link.
+export async function shareFlyer(f: Flyer, inviteUrl?: string): Promise<'shared' | 'copied'> {
   const nav = (globalThis as { navigator?: ShareNav }).navigator
   const origin = (globalThis as { location?: { origin: string } }).location?.origin ?? ''
-  const url = flyerShareUrl(f.id, origin)
+  const url = inviteUrl ?? flyerShareUrl(f.id, origin)
 
   if (nav?.share) {
     try {
