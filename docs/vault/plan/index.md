@@ -124,23 +124,23 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | Sprint (ET) | Wave | Priority | Tasks | Status |
 |---|---|---|---|---|
 | **[S0](./s0.md)** Fri 7–8pm | — | P0 | N1 (user steps) ∥ T0 | Done |
-| **[S1](./s1.md)** Fri 8pm–1am | A | P0 | D1, D4, F1, F3a ∥ B1 (Bilt Checkout function + MCP tool discovery; runs through wave B) | In Progress (D1, D4, F1, F3a done; B1 code done, step 7 live check open) |
-| *(local map + card tonight; Bilt keys and MCP schemas validated early)* | B | P0/P1 | D2, D3 ∥ B1 (continued) | In Progress (D2, D3 done; B1 code done, step 7 live check open) |
+| **[S1](./s1.md)** Fri 8pm–1am | A | P0 | D1, D4, F1, F3a ∥ B1 (Bilt Checkout function + MCP tool discovery; runs through wave B) | Done (B1 staging session checks passed) |
+| *(local map + card tonight; Bilt keys and MCP schemas validated early)* | B | P0/P1 | D2, D3 ∥ B1 (continued) | Done (B1 staging session checks passed) |
 | | C | P0 | D5 | Done |
 | | D | P0 | D6 | Done |
 | | E (serial) | P0 | F2 → F3 → F4 | Done |
 | **[S2](./s2.md)** Sat 9am–2pm | F | P0/P1 | F5 ∥ F6 → F9 ∥ F10. F9 waits for F6 (RSVPs) and F5 (both edit `FlyerMap.tsx`). Lead wires `App.tsx` serially. | Done |
-| *(full Bilt slice end to end first)* | G | P0 | **B2** (Drops + Checkout, Crawl Pass + Checkout, MCP personalization, Neighbors filter), verified in local and Netlify dev | Done (live staging checkout not verified) |
+| *(full Bilt slice end to end first)* | G | P0 | **B2** (Drops + Checkout, Crawl Pass + Checkout, MCP personalization, Neighbors filter), verified in local and Netlify dev | Done (live sessions opened, payment and return unverified) |
 | | H | P1 | D7 ∥ F7 → F8. F7 and F8 both edit `FlyerMap.tsx`. | Done. D7 verified on Flyer production. |
 | **[S3](./s3.md)** Sat 2–9pm | I | P1 | D9 (needs keys) ∥ N2 | Done (live verification passed in J) |
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Done (production seeded and verified) |
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
 | **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Done |
-| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | In progress |
+| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Production deployed. Video and submission pending. |
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-12. Waves K and L merged into main. Wave M is in progress. Deployment, Bilt staging and member OAuth verification remain open.
+Status as of 2026-12-12. Production runs the merged waves K and L with the MapLibre worker fix. Both guest checkout sessions opened in staging. Payment, live returns and member OAuth remain unverified. The user owns the video. Devpost submission remains open.
 
 ---
 
