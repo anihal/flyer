@@ -125,3 +125,33 @@ export function demoCheckoutEnabled(search: string, storage: DemoStorage | undef
     return mode === 'demo'
   }
 }
+
+// Events a demo purchase covered in this tab: one Drop event, or every stop of a Crawl Pass.
+const PAID_KEY = 'flyer.demoPaid'
+const MAX_PAID = 200
+export type DemoPaid = Readonly<Record<string, BiltItemType>>
+
+export function loadDemoPaid(storage: DemoStorage | undefined = tabStorage()): DemoPaid {
+  try {
+    const raw: unknown = JSON.parse(storage?.getItem(PAID_KEY) ?? '{}')
+    if (typeof raw !== 'object' || raw === null) return {}
+    const entries = Object.entries(raw).filter(([, v]) => v === 'drop' || v === 'crawl').slice(0, MAX_PAID)
+    return Object.fromEntries(entries) as DemoPaid
+  } catch {
+    // Bad JSON or blocked storage: show no badges rather than break the card.
+    return {}
+  }
+}
+
+export function addDemoPaid(
+  paid: DemoPaid, flyerIds: string[], itemType: BiltItemType, storage: DemoStorage | undefined = tabStorage(),
+): DemoPaid {
+  const added = Object.fromEntries(flyerIds.map((id) => [id, itemType]))
+  const next = Object.fromEntries(Object.entries({ ...paid, ...added }).slice(-MAX_PAID)) as DemoPaid
+  try {
+    storage?.setItem(PAID_KEY, JSON.stringify(next))
+  } catch {
+    // Blocked storage: keep the badges for this visit only.
+  }
+  return next
+}
