@@ -2,6 +2,11 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | Small NYC permit queries returned no usable events**
+  - Long installations filled the first 30 rows before Flyer applied its 12-hour duration limit.
+  - Restrict starts to the past 12 hours or later in the Socrata query. Keep the duration check before GeoSearch.
+  - See `netlify/functions/lib/sources/nycPermits.ts`.
+
 - **2026-12-11 | A “Now” post appeared a minute away**
   - The form used the submission time. The map still used the previous minute tick, so “Happening now” hid the new pin.
   - Refresh `now` after creating a flyer in `src/state/useFlyerData.ts`.
