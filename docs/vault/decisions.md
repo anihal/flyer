@@ -2,6 +2,26 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | One bottom sheet at a time**
+  - **Reason:** The flyer card, crawl panel, and profile are all `z-20` bottom sheets, so two at once overlap.
+  - **Tradeoff:** Opening one closes the others in `App.tsx`. Tapping a crawl stop closes the panel and opens the card, so the route line hides while the card is open.
+  - **Source:** `src/App.tsx` (`onOpenCrawls`, `onSelectStop`, Profile button).
+
+- **2026-12-11 | "Part of {crawl}" renders through `rsvpSlot`**
+  - **Reason:** F9 did not list `FlyerCard.tsx`, and the slot already sits in the right spot.
+  - **Tradeoff:** `App.tsx` passes a fragment with the crawl line and `FriendsGoing`. B2 edits `FlyerCard.tsx` anyway and may move the line there.
+  - **Source:** `src/App.tsx` (`selectedCrawlTitle`).
+
+- **2026-12-11 | The map re-centers on GPS moves over 100 m**
+  - **Reason:** `watchPosition` jitter would re-ease the map on every fix. The first fix from the Midtown fallback still eases.
+  - **Tradeoff:** Small real moves do not follow the user. The crawl route re-fits only when its active stop ids change, not on the 60 s tick.
+  - **Source:** `src/components/FlyerMap.tsx` (`RECENTER_MIN_M`); `src/App.tsx` (`routeKey`).
+
+- **2026-12-11 | Banners: one at a time, dismissals in sessionStorage**
+  - **Reason:** F10 asks for one banner and a stored dismissal.
+  - **Tradeoff:** A friend event replaces any banner. The tonight banner never replaces a friend banner. The 6 s auto-hide also stores a dismissal under `flyer:banner:<key>`.
+  - **Source:** `src/App.tsx` (`friendBanner`, `dismissBanner`).
+
 - **2026-12-11 | The plan lives in the vault, one file per sprint**
   - **Reason:** The 1,019-line plan filled agent context. Agents need the Contract and one sprint only.
   - **Tradeoff:** `docs/vault/plan/index.md` holds the shared parts and a Status column. Task text moved verbatim to `s0.md`, `s1.md`, `s2.md`, `s3.md`, and `s4-s5.md`.
