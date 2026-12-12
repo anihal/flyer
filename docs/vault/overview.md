@@ -1,6 +1,6 @@
 # Overview
 
-Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. B1 code (Bilt Checkout function and member context) and S2 wave F (filters, RSVP, crawl mode, tonight banner, profile) are done. B1 step 7 (live staging check) is open. Next is B2. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Supabase, posting, and web ingestion are planned. Mark each line "(planned)" until its code lands.
+Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. B1 code (Bilt Checkout function and member context) and S2 wave F (filters, RSVP, crawl mode, tonight banner, profile) are done. B1 step 7 (live staging check) is open. B2 (Bilt UI layer) is done: drops with countdown and claim, Neighbors filter, Crawl Pass, member context in the banner and profile. Next is wave H. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Supabase, posting, and web ingestion are planned. Mark each line "(planned)" until its code lands.
 
 ## Local setup and build
 1. Run `npm install`.
@@ -20,8 +20,8 @@ Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data w
 - **API:** Netlify Functions v2 with `config.path`. Only `/api/bilt-checkout` exists so far.
 - **Jobs (planned):** Netlify Scheduled Functions pull live web events and expire ended flyers.
 - **Ingestion (planned):** An event-source interface normalizes web events into flyers. String's API goes first when its key is set.
-- **Bilt Checkout (B1 code done, UI in B2):** `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
-- **Bilt Member MCP (parser done in `src/lib/bilt.ts`, UI in B2):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
+- **Bilt Checkout (B1 + B2 done; live staging check open):** `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
+- **Bilt Member MCP (UI done in B2):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
 - `src/main.tsx` — React entry.

@@ -1,14 +1,21 @@
 import { useEffect, useRef } from 'react'
+import type { BiltMemberContext } from '../lib/bilt.ts'
 
 const AUTO_HIDE_MS = 6000
 
+function biltLine(bilt: BiltMemberContext): string {
+  const points = bilt.pointsBalance === null ? '' : `${bilt.pointsBalance.toLocaleString('en-US')} pts · `
+  return `${points}${bilt.partners.length} Bilt partner${bilt.partners.length === 1 ? '' : 's'} in ${bilt.neighborhood ?? 'your area'} tonight`
+}
+
 interface TonightBannerProps {
   message: string
+  bilt: BiltMemberContext
   onTap(): void
   onDismiss(): void
 }
 
-export function TonightBanner({ message, onTap, onDismiss }: TonightBannerProps) {
+export function TonightBanner({ message, bilt, onTap, onDismiss }: TonightBannerProps) {
   // A ref keeps the timer from restarting when the parent passes a new onDismiss each render.
   const onDismissRef = useRef(onDismiss)
 
@@ -29,7 +36,14 @@ export function TonightBanner({ message, onTap, onDismiss }: TonightBannerProps)
     >
       <button type="button" onClick={onTap} className="flex min-h-11 items-center gap-2 py-2 pl-4 pr-1 text-left text-sm">
         <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-hot" />
-        <span className="font-display">{message}</span>
+        {bilt.connected ? (
+          <span className="flex flex-col">
+            <span className="font-display">{message}</span>
+            <span className="text-xs text-volt">{biltLine(bilt)}</span>
+          </span>
+        ) : (
+          <span className="font-display">{message}</span>
+        )}
       </button>
       <button
         type="button"
