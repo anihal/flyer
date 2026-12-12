@@ -102,6 +102,14 @@ Keep server credentials out of `VITE_*` variables. Never commit `.env`.
 | `BILT_CHECKOUT_CLIENT_SECRET` | Server | Staging Checkout authentication |
 | `BILT_CHECKOUT_API_URL` | Server | Optional staging API override |
 
+## S6 night out, Flash Drops and Here Now (feature branch)
+
+- **Night-Out Stitcher:** each flyer pairs with a Bilt dining partner (Member MCP) or an invented demo spot, as a pre-show or late-bite leg. "Add to my night" saves the plan on the device. Profile shows a Bilt Habit strip.
+- **Flash Drops:** boosted drops can have seat capacity. Supabase mode holds a seat for 3 minutes around Bilt Checkout and commits it on the confirmed redirect or the webhook. Local mode simulates the claim. Partner Console (in Profile) publishes a capped drop and shows a rotating venue code.
+- **Proof of presence:** venue code check-in, simulated card swipes (local) and signed demo POS or ride events verify attendance. Verified friends show "Here Now ✓", trigger a squad nudge, settle demo points and unlock a 14-day demo bounce-back perk.
+- Webhooks, yield events, POS and ride signals are simulated demo adapters, not Bilt APIs. Supabase features need migration `0003`, which is not applied. Without it the app behaves exactly as before.
+- SQL checks: run `supabase/tests/yield_and_presence.sql` and `PSQL=... supabase/tests/concurrent_seats.sh` against a disposable database after 0001–0003.
+
 ## Architecture
 
 ```text

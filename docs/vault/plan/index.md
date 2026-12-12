@@ -16,7 +16,7 @@
 2. Give a subagent only the Contract section it needs and its single task block.
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
-**Current** · [Wave M](./s4-s5.md#s5--ship) preparation started against published build `66dffea`. The user plans more changes. U stays deferred.
+**Current** · [Wave M](./s4-s5.md#s5--ship) preparation started on `66dffea`. Recheck after S6 merge `fa958ea`. The user plans more changes. U stays deferred.
 Keep [Q verification](./s5-features.md#wave-q--integration-and-release) open for connected failed-write rollback, hosted Bilt payment and returns. Repeat release checks after the final changes. Submit only on explicit user instruction.
 
 
@@ -179,6 +179,10 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Done. Includes production automation and demo renewal |
 | | T | P1 | RF7 demo wallet → RF8 release checks | Published in 66dffea. Live rollback passed |
 | | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
+| **[S6](./s6.md)** Sat 3–10pm | V | P1 | V1 stitcher → V2 card ∥ V3 habit strip | Merged in PR #5 |
+| | W | P1 | W1 migration 0003 (local only) → W2 holds and demo webhooks → W3 seat UI and Partner Console | Merged in PR #5. 0003 not applied |
+| | X | P1 | X1 presence and bounce-back ∥ X2 demo presence ingestion → X3 Here Now and wallet split | Merged in PR #5 |
+| | Y | P1 | Y1 concurrency, race and mobile checks | Local checks passed. Live checks need 0003 |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Local checks, live session matching and cross-client checks passed. Connected failed-write rollback and hosted Checkout pending |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Preparation underway. Final build and submission on hold |
 
