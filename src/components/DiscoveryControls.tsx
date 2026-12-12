@@ -7,12 +7,13 @@ interface DiscoveryControlsProps {
   query: DiscoveryQuery
   neighborhoods: readonly string[]
   count: number
+  hasSponsors?: boolean
   onChange(query: DiscoveryQuery): void
   onReset(): void
   onClose(): void
 }
 
-export function DiscoveryControls({ query, neighborhoods, count, onChange, onReset, onClose }: DiscoveryControlsProps) {
+export function DiscoveryControls({ query, neighborhoods, count, hasSponsors, onChange, onReset, onClose }: DiscoveryControlsProps) {
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => {
     search.current?.focus()
@@ -90,6 +91,17 @@ export function DiscoveryControls({ query, neighborhoods, count, onChange, onRes
           </button>
         ))}
       </div>
+      {hasSponsors && (
+        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-300 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={query.sponsoredOnly ?? false}
+            onChange={event => onChange({ ...query, sponsoredOnly: event.target.checked })}
+            className="size-5 accent-ink"
+          />
+          Demo sponsors only · 2× invite points
+        </label>
+      )}
       <button type="submit" className="min-h-11 w-full rounded-lg bg-volt font-display">
         Show {count} {count === 1 ? 'flyer' : 'flyers'}
       </button>
