@@ -11,7 +11,7 @@
 -- [x] RLS on all 6 tables
 --     reads: everyone selects users, flyers, rsvps, crawls, crawl_stops; friendships only by its two users
 --     writes (authenticated only): users insert/update where id = auth.uid();
---       flyers insert with created_by = auth.uid() and source = 'user', update/delete by owner;
+--       flyers insert with created_by = auth.uid() and source = 'user' (and not boosted), update/delete by owner;
 --       rsvps and friendships insert/update/delete where user_id = auth.uid();
 --       crawls and crawl_stops owner only
 -- [x] realtime: alter publication supabase_realtime add table rsvps, flyers, crawl_stops
@@ -61,6 +61,9 @@ create table public.rsvps (
 );
 
 -- Seed friendships are stored in both directions (see decisions.md), so nothing here assumes one direction.
+-- Expiry cascades and "who is going" lookups go by flyer, which the primary key does not lead with.
+create index rsvps_flyer_id_idx on public.rsvps (flyer_id);
+
 create table public.friendships (
   user_id uuid not null references public.users (id) on delete cascade,
   friend_id uuid not null references public.users (id) on delete cascade,
@@ -83,6 +86,8 @@ create table public.crawl_stops (
   primary key (crawl_id, position)
 );
 
+create index crawl_stops_flyer_id_idx on public.crawl_stops (flyer_id);
+
 -- Row level security ---------------------------------------------------------
 
 alter table public.users enable row level security;
@@ -98,10 +103,11 @@ create policy users_update on public.users for update to authenticated using (id
 
 create policy flyers_select on public.flyers for select using (true);
 -- Web flyers come only from the service-role ingest function, which bypasses RLS.
+-- boosted marks a Bilt Drop, so only the service role may set it.
 create policy flyers_insert on public.flyers for insert to authenticated
-  with check (created_by = auth.uid() and source = 'user');
+  with check (created_by = auth.uid() and source = 'user' and not boosted);
 create policy flyers_update on public.flyers for update to authenticated
-  using (created_by = auth.uid()) with check (created_by = auth.uid() and source = 'user');
+  using (created_by = auth.uid()) with check (created_by = auth.uid() and source = 'user' and not boosted);
 create policy flyers_delete on public.flyers for delete to authenticated using (created_by = auth.uid());
 
 create policy rsvps_select on public.rsvps for select using (true);
