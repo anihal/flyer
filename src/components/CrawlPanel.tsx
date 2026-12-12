@@ -9,12 +9,14 @@ interface CrawlPanelProps {
   now: Date
   joined: boolean
   onJoin(): Promise<void>
+  onReservePass?(): Promise<void>
   onSelectStop(id: string): void
   onClose(): void
 }
 
-export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onSelectStop, onClose }: CrawlPanelProps) {
+export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onReservePass, onSelectStop, onClose }: CrawlPanelProps) {
   const [pending, setPending] = useState(false)
+  const [reserving, setReserving] = useState(false)
   const byId = new Map(flyers.map((f) => [f.id, f]))
   const sorted = [...stops].sort((a, b) => a.position - b.position)
 
@@ -27,6 +29,18 @@ export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onSelect
       console.error('joinCrawl failed', e)
     } finally {
       setPending(false)
+    }
+  }
+
+  async function reserve() {
+    if (!onReservePass) return
+    setReserving(true)
+    try {
+      await onReservePass()
+    } catch (e) {
+      // The caller's onReservePass shows the user-facing toast; log here so the error is not lost.
+      console.error('Crawl Pass checkout failed', e)
+      setReserving(false)
     }
   }
 
@@ -77,12 +91,22 @@ export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onSelect
         type="button"
         onClick={join}
         disabled={pending || joined}
-        className={`mt-3 min-h-11 w-full rounded-lg px-4 font-display ${
+        className={`mt-3 min-h-11 w-full shrink-0 rounded-lg px-4 font-display ${
           joined ? 'bg-volt text-ink' : 'bg-hot text-paper'
         } ${pending ? 'opacity-60' : ''}`}
       >
         {joined ? "You're on the crawl ✓" : 'Join crawl'}
       </button>
+      {onReservePass && !joined && (
+        <button
+          type="button"
+          onClick={reserve}
+          disabled={reserving}
+          className={`mt-2 min-h-11 w-full shrink-0 rounded-lg bg-ink px-4 font-display text-volt ${reserving ? 'opacity-60' : ''}`}
+        >
+          {reserving ? 'Opening Bilt Checkout…' : 'Reserve Crawl Pass with Bilt Checkout'}
+        </button>
+      )}
     </section>
   )
 }

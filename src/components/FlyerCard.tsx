@@ -24,11 +24,13 @@ interface FlyerCardProps {
   now: Date
   origin: LngLat
   rsvpSlot?: ReactNode
+  onClaimDrop?(): Promise<void>
   onClose(): void
 }
 
-export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardProps) {
+export function FlyerCard({ flyer, now, origin, rsvpSlot, onClaimDrop, onClose }: FlyerCardProps) {
   const [toast, setToast] = useState<string | null>(null)
+  const [claiming, setClaiming] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
   // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
@@ -63,6 +65,18 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardPr
     } catch {
       // shareFlyer throws only when the browser has neither share nor clipboard.
       showToast("Couldn't share")
+    }
+  }
+
+  // On success the handler usually leaves the page, so claiming may stay true. The handler shows its own error toast.
+  async function onClaim() {
+    if (!onClaimDrop) return
+    setClaiming(true)
+    try {
+      await onClaimDrop()
+    } catch (err) {
+      console.error('Bilt drop claim failed', err)
+      setClaiming(false)
     }
   }
 
@@ -110,6 +124,17 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardPr
         </p>
 
         {rsvpSlot && <div className="mt-3">{rsvpSlot}</div>}
+
+        {flyer.boosted && onClaimDrop && (
+          <button
+            type="button"
+            onClick={onClaim}
+            disabled={claiming}
+            className="mt-4 min-h-11 w-full rounded-lg bg-hot px-4 font-display text-ink disabled:opacity-60"
+          >
+            {claiming ? 'Opening Bilt Checkout…' : 'Claim with Bilt Checkout'}
+          </button>
+        )}
 
         <div className="mt-4 flex gap-3">
           <button

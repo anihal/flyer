@@ -1,7 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Flyer } from '../lib/types.ts'
 import { pinDelayMs, pinRotationDeg } from '../lib/pinStyle.ts'
 import { isHappeningNow, isStartingSoon, minutesUntilStart } from '../lib/time.ts'
+
+const MAX_MMSS_MIN = 99
+
+// mm:ss up to 99 minutes, then a short "1h 05m". Clamped at 00:00 once the drop ends.
+function formatRemaining(endsAt: string): string {
+  const totalSec = Math.max(0, Math.floor((Date.parse(endsAt) - Date.now()) / 1000))
+  if (Number.isNaN(totalSec)) return '00:00'
+  const min = Math.floor(totalSec / 60)
+  if (min > MAX_MMSS_MIN) return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`
+  return `${String(min).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`
+}
+
+// Its own 1-second tick, so only boosted pins re-render every second.
+function DropCountdown({ endsAt }: { endsAt: string }) {
+  const [label, setLabel] = useState(() => formatRemaining(endsAt))
+
+  useEffect(() => {
+    const id = window.setInterval(() => setLabel(formatRemaining(endsAt)), 1000)
+    return () => window.clearInterval(id)
+  }, [endsAt])
+
+  return <span className="tabular-nums">{label}</span>
+}
 
 export interface FlyerPinProps {
   flyer: Flyer
@@ -70,6 +93,12 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
       )}
       <span className="line-clamp-2 block font-display text-xs leading-tight">{flyer.title}</span>
       <span className="mt-1 block font-hand text-xs leading-none text-hot">{flyer.vibe}</span>
+      {flyer.boosted && (
+        <span className="mt-1 flex animate-pulse items-center justify-between gap-1 whitespace-nowrap rounded-sm bg-hot px-1 py-0.5 font-display text-[9px] leading-none text-volt">
+          <span>Bilt Drop</span>
+          <DropCountdown endsAt={flyer.ends_at} />
+        </span>
+      )}
       {goingCount > 0 && (
         <span
           key={popKey}

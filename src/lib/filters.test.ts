@@ -66,3 +66,23 @@ test('input array is not mutated', () => {
   applyFilters(input, new Set<FilterId>(), NOW, ORIGIN)
   assert.deepEqual(input, ALL)
 })
+
+function neighborIds(active: FilterId[], going: string[]): string[] {
+  return applyFilters(ALL, new Set(active), NOW, ORIGIN, new Set(going)).map((f) => f.id)
+}
+
+test('neighbors keeps only flyers a friend is going to', () => {
+  assert.deepEqual(neighborIds(['neighbors'], ['A', 'B']), ['A', 'B'])
+})
+
+test('neighbors and walk combine with AND', () => {
+  assert.deepEqual(neighborIds(['neighbors', 'walk'], ['A', 'B']), ['A'])
+})
+
+test('neighbors with no friend going is empty', () => {
+  assert.deepEqual(neighborIds(['neighbors'], []), [])
+})
+
+test('neighbors never brings back an ended flyer', () => {
+  assert.deepEqual(neighborIds(['neighbors'], ['C']), [])
+})
