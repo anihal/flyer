@@ -113,7 +113,7 @@ const RSVP_ROWS: readonly RsvpRow[] = [
 
 // Crawl title, then indexes into ACTIVE_ROWS. Stops are close together on the LES.
 const CRAWL_ROWS: readonly (readonly [string, readonly number[]])[] = [
-  ['Lower East Side Starter Crawl', [0, 1, 2]],
+  ['First Friday in the LES', [0, 1, 2]],
   ['Late LES Wind-Down', [3, 4, 5]],
 ]
 const CRAWL_STEP_MIN = 45
