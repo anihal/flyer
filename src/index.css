@@ -18,6 +18,15 @@ body { background: var(--color-ink); color: var(--color-paper); -webkit-font-smo
   to { translate: 0 0; opacity: 1; }
 }
 
+@keyframes pin-out {
+  to { scale: 0.4; opacity: 0; }
+}
+
+.flyer-pin-drop.pin-out {
+  animation: pin-out 300ms ease-in forwards;
+  animation-delay: 0ms !important; /* Override the inline entrance stagger. */
+}
+
 @keyframes flyer-pulse {
   from { transform: scale(1); opacity: 0.8; }
   to { transform: scale(1.6); opacity: 0; }

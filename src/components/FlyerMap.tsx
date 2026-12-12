@@ -23,6 +23,8 @@ export interface FlyerMapProps {
 interface MarkerEntry {
   marker: maplibregl.Marker
   el: HTMLElement
+  flyer: Flyer
+  cancelExit?: () => void
 }
 
 const MARKER_CLASS = 'flyer-marker'
@@ -93,12 +95,27 @@ function zIndexFor(f: Flyer, selectedId: string | null): string {
   return f.boosted ? '20' : '10'
 }
 
+function fadePin(el: HTMLElement, remove: () => void) {
+  const button = el.querySelector('button')
+  const onEnd = (event: AnimationEvent) => {
+    if (event.animationName === 'pin-out') remove()
+  }
+  const timer = window.setTimeout(remove, 500)
+  button?.classList.add('pin-out')
+  button?.addEventListener('animationend', onEnd)
+  return () => {
+    window.clearTimeout(timer)
+    button?.removeEventListener('animationend', onEnd)
+    button?.classList.remove('pin-out')
+  }
+}
+
 export default function FlyerMap(props: FlyerMapProps) {
   const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
-  const [pinEls, setPinEls] = useState<ReadonlyMap<string, HTMLElement>>(new Map())
+  const [pinEls, setPinEls] = useState<MarkerEntry[]>([])
   const [styleLoaded, setStyleLoaded] = useState(false)
 
   // Click handler reads the latest props through this ref, so the map is created only once.
@@ -132,9 +149,12 @@ export default function FlyerMap(props: FlyerMapProps) {
       select(null)
     })
     return () => {
-      for (const { marker } of markers.values()) marker.remove()
+      for (const entry of markers.values()) {
+        entry.cancelExit?.()
+        entry.marker.remove()
+      }
       markers.clear()
-      setPinEls(new Map())
+      setPinEls([])
       map.remove()
       mapRef.current = null
       setStyleLoaded(false)
@@ -147,16 +167,22 @@ export default function FlyerMap(props: FlyerMapProps) {
     if (!map) return
     const markers = markersRef.current
     const ids = new Set(flyers.map((f) => f.id))
-    let changed = false
+    // Keep the portal mounted until the inner button finishes fading.
     for (const [id, entry] of markers) {
-      if (ids.has(id)) continue
-      entry.marker.remove()
-      markers.delete(id)
-      changed = true
+      if (ids.has(id) || entry.cancelExit) continue
+      const cancelExit = fadePin(entry.el, () => {
+        cancelExit()
+        entry.marker.remove()
+        markers.delete(id)
+        setPinEls([...markers.values()])
+      })
+      markers.set(id, { ...entry, cancelExit })
     }
     for (const f of flyers) {
       const existing = markers.get(f.id)
       if (existing) {
+        existing.cancelExit?.()
+        markers.set(f.id, { ...existing, flyer: f, cancelExit: undefined })
         existing.marker.setLngLat([f.lng, f.lat])
         existing.el.style.zIndex = zIndexFor(f, selectedId)
         continue
@@ -165,16 +191,14 @@ export default function FlyerMap(props: FlyerMapProps) {
       el.className = MARKER_CLASS
       el.style.zIndex = zIndexFor(f, selectedId)
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([f.lng, f.lat]).addTo(map)
-      markers.set(f.id, { marker, el })
-      changed = true
+      markers.set(f.id, { marker, el, flyer: f })
     }
-    if (!changed) return
-    setPinEls(new Map([...markers].map(([id, entry]) => [id, entry.el])))
+    setPinEls([...markers.values()])
   }, [flyers, selectedId])
 
   useEffect(() => {
-    for (const el of pinEls.values()) {
-      el.toggleAttribute('inert', Boolean(pickMode))
+    for (const { el, cancelExit } of pinEls) {
+      el.toggleAttribute('inert', Boolean(pickMode || cancelExit))
       el.classList.toggle('pointer-events-none', Boolean(pickMode))
     }
   }, [pickMode, pinEls])
@@ -242,9 +266,7 @@ export default function FlyerMap(props: FlyerMapProps) {
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
-      {flyers.map((f, i) => {
-        const el = pinEls.get(f.id)
-        if (!el) return null
+      {pinEls.map(({ flyer: f, el }, i) => {
         return createPortal(
           <FlyerPin
             key={f.id}
