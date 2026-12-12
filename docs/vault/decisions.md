@@ -2,6 +2,16 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | Web flyers use a unique source URL**
+  - PostgREST can upsert on `source_url` with a plain unique constraint. A partial index would require an extra predicate.
+  - A check requires a URL for web flyers and keeps it null for user flyers.
+  - See `supabase/migrations/0001_init.sql`.
+
+- **2026-12-11 | New profiles inherit demo connections and past attendance**
+  - An insert trigger links new profiles to existing seed users. It copies the demo user's going RSVPs for ended flyers.
+  - The trigger skips seed profiles. Visitors who arrive before seeding can sign in but receive no backfill.
+  - Keep the eight IDs in `supabase/migrations/0001_init.sql` aligned with `SEED_USER_IDS` in `src/data/seed.ts`.
+
 - **2026-12-11 | Bilt checkout return is confirmed in an effect, not during render**
   - **Reason:** `confirmBiltCheckout` is async. The F4 deep link must keep adjusting state during render.
   - **Tradeoff:** A ref guards the effect, so it runs once after `loaded`. It strips `bilt_claimed` and `sessionId` (and `crawl`) before the confirm. An ended drop skips the RSVP, because F4 already toasts. The claim button hides once I am going.
