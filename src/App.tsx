@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FlyerMap from './components/FlyerMap.tsx'
 import { FlyerCard } from './components/FlyerCard.tsx'
 import { FilterBar } from './components/FilterBar.tsx'
@@ -98,6 +98,9 @@ function writeDeepLink(id: string | null): void {
 
 export default function App() {
   const data = useFlyerData()
+  const [introReady, setIntroReady] = useState(false)
+  const onIntroReady = useCallback(() => setIntroReady(true), [])
+  const loading = !data.error && (!data.loaded || !introReady)
   const { origin, source } = useLocation()
   const [filters, setFilters] = useState<ReadonlySet<FilterId>>(new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -266,7 +269,7 @@ export default function App() {
     tonightRef.current = { flyers: data.flyers, now: data.now, origin }
   })
   useEffect(() => {
-    if (!data.loaded || tonightShownRef.current) return
+    if (!data.loaded || data.error || tonightShownRef.current) return
     const t = window.setTimeout(() => {
       tonightShownRef.current = true
       if (wasDismissed('tonight')) return
@@ -275,7 +278,7 @@ export default function App() {
       setBanner((cur) => cur ?? { key: 'tonight', message: `Tonight near you: ${k} things within a 15-min walk`, flyerId: null })
     }, TONIGHT_BANNER_DELAY_MS)
     return () => window.clearTimeout(t)
-  }, [data.loaded])
+  }, [data.loaded, data.error])
 
   // Adjust state during render, not in an effect, to avoid an extra render pass.
   // Read ?flyer= only after a successful first load, so a valid link never toasts "ended".
@@ -309,6 +312,7 @@ export default function App() {
       {/* isolate keeps pin z-indexes inside the map, so overlays and sheets always draw above pins. */}
       <div className="absolute inset-0 isolate" inert={postMode === 'form'}>
         <FlyerMap
+          onIntroReady={onIntroReady}
           flyers={visible}
           now={data.now}
           origin={origin}
@@ -326,15 +330,24 @@ export default function App() {
         />
       </div>
       <h1
-        className="pointer-events-none absolute left-4 font-display text-3xl tracking-tight text-volt drop-shadow"
+        aria-label={loading ? 'Loading Flyer' : undefined}
+        className={`pointer-events-none absolute left-4 font-display text-3xl tracking-tight text-volt drop-shadow ${loading ? 'flyer-loading' : ''}`}
         style={{ top: 'max(16px, env(safe-area-inset-top))' }}
       >
         FLYER
       </h1>
       {data.error && (
-        <p className="absolute inset-x-4 top-40 rounded bg-hot px-3 py-2 text-sm text-ink">{data.error}</p>
+        <div role="alert" className="absolute inset-x-4 top-1/2 flex justify-center">
+          <button
+            type="button"
+            className="min-h-12 rounded-full bg-hot px-5 font-display text-sm text-ink shadow-lg"
+            onClick={() => window.location.reload()}
+          >
+            Can't reach Flyer — retry
+          </button>
+        </div>
       )}
-      {postMode === 'closed' && (
+      {postMode === 'closed' && data.loaded && !data.error && (
         <FilterBar
           active={filters}
           onToggle={toggleFilter}
@@ -347,6 +360,21 @@ export default function App() {
             setCrawlOpen(true)
           }}
         />
+      )}
+      {postMode === 'closed' && data.me && visible.length === 0 && !profileOpen && !crawlOpen && !selected && (
+        <div
+          role="status"
+          className="absolute inset-x-4 top-1/2 mx-auto flex w-fit max-w-[calc(100%-32px)] -translate-y-1/2 flex-col items-center rounded-2xl bg-ink/95 px-4 py-3 text-center shadow-lg"
+        >
+          <p className="font-display text-sm">
+            {filters.size === 0 ? 'No flyers nearby yet' : 'Nothing matches — try Starting soon'}
+          </p>
+          {filters.size > 0 && (
+            <button type="button" className="mt-2 min-h-11 rounded-full bg-volt px-4 text-sm font-bold text-ink" onClick={() => setFilters(new Set())}>
+              Clear filters
+            </button>
+          )}
+        </div>
       )}
       {postMode === 'closed' && data.me && (
         <button

@@ -11,6 +11,7 @@ export interface FlyerMapProps {
   origin: LngLat
   selectedId: string | null
   goingCounts: ReadonlyMap<string, number>
+  onIntroReady(): void
   onSelect(id: string | null): void
   route?: LngLat[]
   pickMode?: boolean
@@ -28,7 +29,10 @@ interface MarkerEntry {
 }
 
 const MARKER_CLASS = 'flyer-marker'
-const INITIAL_ZOOM = 14
+const INITIAL_ZOOM = 11.5
+const INTRO_CAMERA = { zoom: 14.2, pitch: 45 }
+const FLIGHT_MS = 2200
+const STYLE_TIMEOUT_MS = 3000
 const SELECT_OFFSET_Y = -180 // Keeps the pin above the bottom card.
 const MIN_PIN_Y = 285 // Leave room for the filter chips, banner and pin on short screens.
 const EASE_MS = 500
@@ -110,13 +114,76 @@ function fadePin(el: HTMLElement, remove: () => void) {
   }
 }
 
+function scheduleIntro(map: maplibregl.Map, initialOrigin: LngLat, showPins: () => void) {
+  let origin = initialOrigin
+  let flightEnd = 0
+  let active = true
+  // Reveal pins even if the style stalls, and ignore a late load after the fallback.
+  let timer = window.setTimeout(() => {
+    finish()
+    map.jumpTo({ center: origin, ...INTRO_CAMERA })
+  }, STYLE_TIMEOUT_MS)
+
+  function dispose() {
+    active = false
+    window.clearTimeout(timer)
+    map.off('style.load', fly)
+    map.off('movestart', onMove)
+  }
+
+  function finish() {
+    if (!active) return
+    dispose()
+    showPins()
+  }
+
+  function onMove(event: maplibregl.MapMovementEvent) {
+    if (event.originalEvent) finish()
+  }
+
+  function fly() {
+    window.clearTimeout(timer)
+    flightEnd = performance.now() + FLIGHT_MS
+    timer = window.setTimeout(() => {
+      showPins()
+      timer = window.setTimeout(dispose, Math.max(0, flightEnd - performance.now()))
+    }, FLIGHT_MS * 0.6)
+    map.flyTo({ center: origin, ...INTRO_CAMERA, duration: FLIGHT_MS })
+  }
+
+  function recenter(next: LngLat) {
+    origin = next
+    if (active && !flightEnd) return
+    const remaining = flightEnd - performance.now()
+    // Retarget a flight in progress without restarting its clock or freezing at a partial zoom.
+    if (active && remaining > 0) {
+      map.easeTo({ center: next, ...INTRO_CAMERA, duration: remaining })
+      return
+    }
+    map.easeTo({ center: next, duration: EASE_MS })
+  }
+
+  map.once('style.load', fly)
+  map.on('movestart', onMove)
+  return { dispose, finish, recenter, inProgress: () => active }
+}
+
 export default function FlyerMap(props: FlyerMapProps) {
-  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers } = props
+  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers, onIntroReady } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
   const [pinEls, setPinEls] = useState<MarkerEntry[]>([])
   const [styleLoaded, setStyleLoaded] = useState(false)
+  const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [showPins, setShowPins] = useState(reduceMotion)
+  const introRef = useRef<ReturnType<typeof scheduleIntro> | null>(null)
+  const notifiedRef = useRef(false)
+  useEffect(() => {
+    if (!showPins || notifiedRef.current) return
+    notifiedRef.current = true
+    onIntroReady()
+  }, [showPins, onIntroReady])
 
   // Click handler reads the latest props through this ref, so the map is created only once.
   const clickRef = useRef({ onSelect, onPick, pickMode })
@@ -132,10 +199,11 @@ export default function FlyerMap(props: FlyerMapProps) {
       container: containerRef.current,
       style: MAP_STYLE_URL,
       center: [originRef.current.lng, originRef.current.lat],
-      zoom: INITIAL_ZOOM,
+      ...(reduceMotion ? INTRO_CAMERA : { zoom: INITIAL_ZOOM }),
       attributionControl: { compact: true },
     })
     mapRef.current = map
+    if (!reduceMotion) introRef.current = scheduleIntro(map, originRef.current, () => setShowPins(true))
     map.once('load', () => setStyleLoaded(true))
     map.on('click', (e) => {
       // Pin clicks bubble through the map container before React sees them, so skip them here.
@@ -149,6 +217,9 @@ export default function FlyerMap(props: FlyerMapProps) {
       select(null)
     })
     return () => {
+      introRef.current?.dispose()
+      introRef.current = null
+      setShowPins(reduceMotion)
       for (const entry of markers.values()) {
         entry.cancelExit?.()
         entry.marker.remove()
@@ -159,12 +230,12 @@ export default function FlyerMap(props: FlyerMapProps) {
       mapRef.current = null
       setStyleLoaded(false)
     }
-  }, [])
+  }, [reduceMotion])
 
   // Diff markers by id so existing pins keep their DOM and do not replay the drop-in.
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
+    if (!map || !showPins) return
     const markers = markersRef.current
     const ids = new Set(flyers.map((f) => f.id))
     // Keep the portal mounted until the inner button finishes fading.
@@ -194,7 +265,7 @@ export default function FlyerMap(props: FlyerMapProps) {
       markers.set(f.id, { marker, el, flyer: f })
     }
     setPinEls([...markers.values()])
-  }, [flyers, selectedId])
+  }, [flyers, selectedId, showPins])
 
   useEffect(() => {
     for (const { el, cancelExit } of pinEls) {
@@ -235,11 +306,19 @@ export default function FlyerMap(props: FlyerMapProps) {
     const bounds = new maplibregl.LngLatBounds(coords[0], coords[0])
     for (const c of coords) bounds.extend(c)
     const panel = map.getContainer().clientHeight * PANEL_SHARE
+    introRef.current?.finish()
     map.fitBounds(bounds, {
       padding: { top: ROUTE_PAD + FILTER_BAR_PX, left: ROUTE_PAD, right: ROUTE_PAD, bottom: ROUTE_PAD + panel },
       duration: EASE_MS,
     })
   }, [styleLoaded, route])
+
+  // Let the user place the pin without the intro moving the map under their finger.
+  useEffect(() => {
+    if (!pickMode || !introRef.current?.inProgress()) return
+    introRef.current.finish()
+    mapRef.current?.stop()
+  }, [pickMode])
 
   // Re-center when origin moves after creation (first GPS fix), ignoring small jitter.
   const easedOriginRef = useRef(origin)
@@ -249,8 +328,10 @@ export default function FlyerMap(props: FlyerMapProps) {
     const next = { lng: origin.lng, lat: origin.lat }
     if (distanceMeters(easedOriginRef.current, next) < RECENTER_MIN_M) return
     easedOriginRef.current = next
-    map.easeTo({ center: [next.lng, next.lat], duration: EASE_MS })
-  }, [origin.lng, origin.lat])
+    if (selectedId || route || pickMode) return
+    if (introRef.current) introRef.current.recenter(next)
+    else map.easeTo({ center: next, duration: EASE_MS })
+  }, [origin.lng, origin.lat, selectedId, route, pickMode])
 
   useEffect(() => {
     const map = mapRef.current
@@ -258,7 +339,9 @@ export default function FlyerMap(props: FlyerMapProps) {
     const f = flyers.find((x) => x.id === selectedId)
     if (!f) return
     const offsetY = Math.max(SELECT_OFFSET_Y, MIN_PIN_Y - map.getContainer().clientHeight / 2)
-    map.easeTo({ center: [f.lng, f.lat], offset: [0, offsetY], duration: EASE_MS })
+    const camera = introRef.current?.inProgress() ? INTRO_CAMERA : {}
+    introRef.current?.finish()
+    map.easeTo({ center: [f.lng, f.lat], ...camera, offset: [0, offsetY], duration: EASE_MS })
     // Re-centering on every flyers refresh would fight the user's panning.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
