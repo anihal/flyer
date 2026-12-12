@@ -14,18 +14,18 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **Web app:** Vite + React + TypeScript + Tailwind, mobile-first. Full-screen MapLibre map with paper-flyer pins and a flyer card.
 - **Backend interface:** The app reads all data through `Backend` (`src/lib/backend/types.ts`). `getBackend()` selects Supabase when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Otherwise it selects local data.
 - **Local backend:** Seed data rebuilt from `now` on each load. It persists only my flyers, RSVPs, name, and the save `night` in `localStorage` under `flyer:local:v1`. A friend RSVPs every 20 s to keep the map alive.
-- **Data** — Flyer production has the initial Supabase schema. Wave J seeded production and verified the local app against it. Tables: `users`, `flyers`, `rsvps`, `friendships`, `crawls`, `crawl_stops`.
+- **Data** — Flyer production has migrations 0001 and 0002. Wave J seeded production and verified the local app against it. Tables: `users`, `flyers`, `rsvps`, `friendships`, `crawls`, `crawl_stops`.
 - **Auth** — Supabase anonymous sign-in plus a display name. Anonymous sign-ins are on in the project.
 - **Realtime** — The publication includes `rsvps`, `flyers` and `crawl_stops`. One channel listens to all three tables.
 - **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
-- **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes after publication.
+- **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes. `renew-demo` runs daily at 05:00 UTC.
 - **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. Set `STRING_API_KEY` to enable String. `STRING_API_URL` defaults to `https://request.usestring.ai`. String wins duplicate URLs.
 - **Bilt Checkout** — Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app checks the item and confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
 - **Bilt Member MCP (verified locally):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
-- Wave R adds `src/lib/{inviteLinks,referralRewards,localInvites}.ts` and `src/lib/backend/referrals.ts`. The backend methods are lazy. Card integration starts in S.
-- `supabase/migrations/0002_referrals.sql` defines private invitation records and authenticated RPCs. Tested on disposable PostgreSQL only. Apply during RF8 after review and dry run.
+- Wave R adds `src/lib/{inviteLinks,referralRewards,localInvites}.ts` and `src/lib/backend/referrals.ts`. The backend methods are lazy. Wave S added InvitePanel, useReferrals and sponsored discovery.
+- `supabase/migrations/0002_referrals.sql` defines private invitation records and authenticated RPCs. Applied in Wave S after dry run. Verified role grants.
 - `src/components/FriendsSheet.tsx` lists friends’ active posts and Going plans. `src/state/useBookmarks.ts` stores device bookmarks for FlyerCard and ProfileSheet independently of RSVPs.
 - `src/components/DiscoveryControls.tsx` filters visible flyers by text, neighborhood and vibe. `ForYou.tsx` ranks three filtered picks using `src/lib/recommendations.ts`.
 - `src/main.tsx` — React entry.
@@ -49,8 +49,8 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - `netlify/functions/lib/sources/{index,string}.ts` — Source registry and optional String search and extraction.
 - `netlify/functions/lib/sources/nycPermits.ts` — NYC Open Data client, New York time conversion and GeoSearch lookups.
 - `netlify/functions/lib/normalize.ts` — Converts eligible events to web flyers.
-- `scripts/seed.ts` — Get approval before running `node --env-file=.env scripts/seed.ts`. Reruns move demo events to the current night.
-- `src/data/seed.ts` — Original fixtures. `src/data/demoCatalog.ts` expands the local demo and future seed runs to 100 active listings and eight crawls. Production still uses the earlier seed. `SEED_USER_IDS` must match the D7 trigger.
+- `scripts/seed.ts` — Get approval before running `node --env-file=.env scripts/seed.ts`. Reruns change occurrence starts and invalidate existing invitations. Never seed on deploy.
+- `src/data/seed.ts` — Original fixtures. `src/data/demoCatalog.ts` expands the local demo and future seed runs to 100 active listings and eight crawls. Production received the expanded catalog in S. `SEED_USER_IDS` must match the D7 trigger.
 - `src/lib/geo.ts` — Map style URL, fallback location, distance math.
 - `src/lib/types.ts` — Shared types. They mirror the Postgres schema.
 - `scripts/ui-check.mjs` — Headless Chrome UI check when Playwright MCP is locked.
@@ -69,4 +69,4 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 |---|---|---|
 | Vite | Local demo or Supabase. Dev builds can read a Bilt member snapshot. | http://localhost:5173 |
 | Netlify Dev | Same backend choices plus Functions and staging Checkout with credentials. Store the snapshot on this origin for Checkout. | http://localhost:8888 |
-| Production | Netlify deploy of `6515918` with Supabase, NYC permits and String. Public builds ignore member snapshots. | https://flyer-nyc.netlify.app |
+| Production | GitHub Actions on main publishes to Netlify with Supabase, NYC permits and String. Public builds ignore member snapshots. | https://flyer-nyc.netlify.app |

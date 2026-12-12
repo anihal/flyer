@@ -4,6 +4,10 @@ Verified 2026-12-12. Site `flyer-nyc` (https://flyer-nyc.netlify.app), project I
 
 Warning: never commit `.env`. Set secrets in Netlify site settings.
 
+Push tested code to main. `.github/workflows/deploy.yml` installs from the lockfile, runs lint, typecheck and tests, checks the branch head and Supabase build settings, then builds and publishes via the Netlify CLI. Verify with `gh run list --workflow deploy.yml` and check the public site. Keep `NETLIFY_AUTH_TOKEN` in GitHub Actions secrets. Rotate it there if the Netlify login is revoked. Database updates and manual seeds require separate approval.
+
+## Manual fallback
+
 1. Run `npx netlify-cli login` once. It opens a browser.
 2. The folder is linked to `flyer-nyc` (`.netlify/state.json`). For a new clone, run `npx netlify-cli link --name flyer-nyc`.
 3. Confirm the linked site and production context. Check configured variable names against the README without displaying values.

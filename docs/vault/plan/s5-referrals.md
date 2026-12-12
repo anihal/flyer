@@ -28,7 +28,7 @@ Cut real point issuance, redemption, cash value, notifications and recurring Ren
 9. In local mode, show **Simulate guest RSVP** and an undo action. Keep simulation visibly separate from actual link sharing. Never simulate a guest in Supabase mode.
 
 **Approved scope** · The user approved the rates, cap, cancellation policy and migration through production application in T.
-No new dependency, environment variable, real Bilt credit, seed run or deployment is included. Expanded sponsor data still needs a separate production seed decision.
+No new application dependencies or real Bilt credit. The user separately approved production automation and persistent seeding in S.
 
 ## Schedule and verification
 
@@ -45,7 +45,7 @@ No new dependency, environment variable, real Bilt credit, seed run or deploymen
 
 **Done locally** · PostgreSQL 16 passed both migrations and the rollback-only SQL suite. Two concurrent sessions produced exactly one accepted claim for the same guest.
 The test harness used fictional auth identities. Wave S must consume the parsed URL before callback cleanup and replace browser history with the sanitized link.
-Production application and live checks remain RF8. The approved application has not run.
+S applied migration 0002 ahead of publication. RF8 retains live regression checks.
 
 ### RF1 · Private referral data (S5 R, P1)
 
@@ -61,7 +61,7 @@ Production application and live checks remain RF8. The approved application has 
 - [x] Atomically accept only a first Going transition. Permit an Interested guest to upgrade once. Serialize competing attempts. Reject invalid inputs without changing RSVPs.
 - [x] Void credit on cancellation or key changes. Retain a tombstone for ordinary prior Going rows too. Test direct deletion, status changes and rejoining through another inviter.
 - [x] Return caller-only aggregates. Exclude mismatched occurrences after reseeding. Cascade with existing account and flyer deletion. Keep ordinary writes functional without invitation context.
-- [x] Verify on disposable PostgreSQL with simulated auth identities. Test concurrent sessions on PostgreSQL separately if the local harness serializes queries. No production apply until RF8.
+- [x] Verify on disposable PostgreSQL with simulated auth identities. Test concurrent sessions on PostgreSQL separately if the local harness serializes queries. Production application moved to S for the approved release.
 - [x] Commit `Add private event invitations and atomic referral attribution`.
 
 ### RF2 · Link parsing and scoring (S5 R, P1)
@@ -104,11 +104,11 @@ Production application and live checks remain RF8. The approved application has 
 
 **Interfaces** · Controlled panel props for event, summary, backend mode, accepted state, pending action, error, invite and acceptance callbacks.
 
-- [ ] Sketch mobile cases for host, recipient, unavailable service, existing Going, partial squad and capped squad. Use an optional slot until RF6 supplies handlers.
-- [ ] Show demo labels, two-sided terms, guest progress and the next threshold. Keep the card scrollable and Checkout reachable. Use one sheet at a time.
-- [ ] Request the link on explicit action. Offer Share and Copy once ready so both run from a user gesture. Handle canceled shares and denied clipboard access.
-- [ ] Provide local-only simulation and undo controls through optional callbacks. Hide both when connected. Disable controls while pending and stop at five simulated guests.
-- [ ] Verify the component and the unchanged card using Mobile. RF6 owns integrated mobile acceptance after both component commits. Commit `Show Invite and Earn terms and squad progress on flyers`.
+- [x] Sketch mobile cases for host, recipient, unavailable service, existing Going, partial squad and capped squad. Use an optional slot until RF6 supplies handlers.
+- [x] Show demo labels, two-sided terms, guest progress and the next threshold. Keep the card scrollable and Checkout reachable. Use one sheet at a time.
+- [x] Request the link on explicit action. Offer Share and Copy once ready so both run from a user gesture. Handle canceled shares and denied clipboard access.
+- [x] Provide local-only simulation and undo controls through optional callbacks. Hide both when connected. Disable controls while pending and stop at five simulated guests.
+- [x] Verify the component and the unchanged card using Mobile. RF6 owns integrated mobile acceptance after both component commits. Commit `Show Invite and Earn terms and squad progress on flyers`.
 
 ### RF5 · Sponsored reward discovery (S5 S, P1)
 
@@ -118,10 +118,10 @@ Production application and live checks remain RF8. The approved application has 
 
 **Interfaces** · Extend DiscoveryQuery with an optional sponsored-only flag. Reuse RF2 eligibility logic in pins and search.
 
-- [ ] Run `node --test src/lib/{discovery,referralRewards,pinGroups}.test.ts`. Verify eight eligible local events and combined text, vibe and area filters.
-- [ ] Add a compact gold demo reward badge with an accessible label. Preserve category icons, countdowns, stop numbers and group counts. Avoid implying a real sponsor endorsement.
-- [ ] Accept an optional sponsor availability prop. RF6 supplies it. Hide the filter when no sponsors exist. Clear it with other filters. The current production seed lacks D10. Do not reseed.
-- [ ] Verify and run Mobile on single and stacked pins. RF6 owns integrated filtering checks. Commit `Highlight fictional sponsored rewards in discovery`.
+- [x] Run `node --test src/lib/{discovery,referralRewards,pinGroups}.test.ts`. Verify eight eligible local events and combined text, vibe and area filters.
+- [x] Add a compact gold demo reward badge with an accessible label. Preserve category icons, countdowns, stop numbers and group counts. Avoid implying a real sponsor endorsement.
+- [x] Accept an optional sponsor availability prop. RF6 supplies it. Hide the filter when no sponsors exist. Clear it with other filters. The separately approved production seed includes D10.
+- [x] Verify and run Mobile on single and stacked pins. RF6 owns integrated filtering checks. Commit `Highlight fictional sponsored rewards in discovery`.
 
 ### RF6 · Connect invitation actions (S5 S, P1)
 
@@ -131,13 +131,13 @@ Production application and live checks remain RF8. The approved application has 
 
 **Interfaces** · Keep a pending invite for the matching card only. Refresh after authenticated acceptance, existing RSVP events and Profile opens. No polling.
 
-- [ ] Run `node --test src/lib/{share,inviteLinks,bilt,discovery}.test.ts`. Cover regular links, expired cards, changing flyers, returning from Checkout and clearing all filters.
-- [ ] Wire simulation and undo only for the local backend. Refresh counts after both actions. Pass sponsor availability from active flyers and include the flag in filter resets.
-- [ ] Accept once on explicit confirmation. Disable repeated taps. Refresh Going and summary only after the server confirms. Preserve regular RSVP and payment flows.
-- [ ] Guard stale responses during rapid card changes. Handle unavailable, invalid and self invites. Do not mix sponsor or demo data into BiltMemberContext.
-- [ ] Verify and run Mobile for RF4 and RF5. Exercise the cap, undo, canceled sharing, combined sponsor search and Checkout reachability. Commit `Wire explicit referral acceptance without changing Checkout`.
+- [x] Run `node --test src/lib/{share,inviteLinks,bilt,discovery}.test.ts`. Cover regular links, expired cards, changing flyers, returning from Checkout and clearing all filters.
+- [x] Wire simulation and undo only for the local backend. Refresh counts after both actions. Pass sponsor availability from active flyers and include the flag in filter resets.
+- [x] Accept once on explicit confirmation. Disable repeated taps. Refresh Going and summary only after the server confirms. Preserve regular RSVP and payment flows.
+- [x] Guard stale responses during rapid card changes. Handle unavailable, invalid and self invites. Do not mix sponsor or demo data into BiltMemberContext.
+- [x] Verify and run Mobile for RF4 and RF5. Exercise the cap, undo, canceled sharing, combined sponsor search and Checkout reachability. Commit `Wire explicit referral acceptance without changing Checkout`.
 
-- [ ] **Phase-exit vault update** for S.
+- [x] **Phase-exit vault update** for S.
 
 ## T — Wallet and rollout
 
@@ -160,10 +160,10 @@ Production application and live checks remain RF8. The approved application has 
 
 **Files** · [Migration playbook](../playbooks/migrations.md), `docs/vault/overview.md`, dated session log and `README.md`.
 
-**Interfaces** · Existing linked Flyer project, migration 0002 only. Keep existing credentials private. No D10 seed or Netlify publish.
+**Interfaces** · Existing linked Flyer project, migration 0002 only. Keep existing credentials private. S handled the D10 seed and production automation separately.
 
 - [ ] Repeat isolated SQL tests and Verify. Compare the linked reference with configured Flyer URLs without printing values. Verify the operator session.
-- [ ] Follow the playbook dry run with `--skip-vault`. Stop on target drift, unexpected pending migrations or failed tests. Apply only the reviewed change.
+- [x] Completed in S. Follow the playbook dry run with `--skip-vault`. Stop on target drift, unexpected pending migrations or failed tests. Apply only the reviewed change.
 - [ ] Verify grants and caller isolation. With isolated test profiles, check one accepted RSVP, two competing hosts, both wallets, refresh, cancellation, replay and unaffected regular RSVPs.
 - [ ] Prefer rollback-only test transactions. Obtain separate permission for persistent production fixtures beyond the approved migration. Keep real accounts and screenshots out of these tests.
 - [ ] Run Mobile and verify existing P0 paths during RPC failure. If the release fails, keep the prior app and disable affected features. Never drop data to roll back.
