@@ -4,6 +4,8 @@ import { DEMO_ME_ID } from '../../data/seed.ts'
 import { WALK_RADIUS_M } from '../filters.ts'
 import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
 import { localInvites } from '../localInvites.ts'
+import { claimDrop, publishDrop, recordPresence, reverseClaim, seedInventory, seedPresence } from '../localYield.ts'
+import type { LocalYieldState } from '../localYield.ts'
 import { isActive, nightKey } from '../time.ts'
 import type { Flyer, NewFlyer, Rsvp, RsvpStatus, User } from '../types.ts'
 import type { Backend, BackendEvent } from './types.ts'
@@ -129,11 +131,27 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     if (status) rsvps.push({ user_id: DEMO_ME_ID, flyer_id: flyerId, status, created_at: new Date().toISOString() })
   }
 
+  const yieldState: LocalYieldState = {
+    inventory: seedInventory(flyers), presence: seedPresence(flyers, rsvps, friendIds(), now), claims: new Set(),
+  }
+  const yieldListeners = new Set<() => void>()
+  const yieldChanged = (): void => yieldListeners.forEach((l) => l())
+  // Venue codes in local mode use a fixed demo secret and the same five-minute windows as the server.
+  const localCode = (flyerId: string, at: Date): string => {
+    let h = Math.floor(at.getTime() / 300_000)
+    for (const c of flyerId) h = (h * 31 + c.charCodeAt(0)) % 1_000_000
+    return String(h).padStart(6, '0')
+  }
+
   function simulateFriend(): boolean {
     const next = pickFriendRsvp(flyers, rsvps, friendIds(), new Date())
     if (!next) return false
     rsvps = [...rsvps.filter((r) => !(r.user_id === next.user_id && r.flyer_id === next.flyer_id)), next]
     emit({ kind: 'rsvps' })
+    // S6 demo: a friend heading to a live event also checks in, so Here Now nudges appear locally.
+    const at = new Date()
+    const flyer = flyers.find((f) => f.id === next.flyer_id)
+    if (flyer && Date.parse(flyer.starts_at) <= at.getTime() && recordPresence(yieldState, next.user_id, flyer, 'pos_spend', at) === 'verified') yieldChanged()
     return true
   }
 
@@ -185,6 +203,51 @@ export function createLocalBackend(now: Date = new Date()): Backend {
       seed.crawlStops.filter((s) => s.crawl_id === crawlId).forEach((s) => upsertMine(s.flyer_id, 'going'))
       persist()
       emit({ kind: 'rsvps' })
+    },
+    listDropInventory: async () => yieldState.inventory,
+    listPresence: async () => yieldState.presence,
+    subscribeYield(onChange) {
+      yieldListeners.add(onChange)
+      return () => { yieldListeners.delete(onChange) }
+    },
+    async publishMerchantDrop(input) {
+      const flyer = publishDrop(yieldState, input, new Date())
+      flyers.push(flyer)
+      emit({ kind: 'flyers' })
+      yieldChanged()
+      return flyer.id
+    },
+    venueCode: async (flyerId) => localCode(flyerId, new Date()),
+    async checkIn(flyerId, code) {
+      const flyer = flyers.find((f) => f.id === flyerId)
+      if (!flyer) return 'unavailable'
+      const at = new Date()
+      if (code !== localCode(flyerId, at) && code !== localCode(flyerId, new Date(at.getTime() - 300_000))) return 'invalid_code'
+      const outcome = recordPresence(yieldState, DEMO_ME_ID, flyer, 'venue_code', at)
+      yieldChanged()
+      return outcome
+    },
+    async claimDropLocally(flyerId) {
+      const outcome = claimDrop(yieldState, DEMO_ME_ID, flyers.find((f) => f.id === flyerId), new Date())
+      if (outcome === 'completed') {
+        upsertMine(flyerId, 'going')
+        persist()
+        emit({ kind: 'rsvps' })
+      }
+      yieldChanged()
+      return outcome
+    },
+    async reverseDropLocally(flyerId) {
+      const done = reverseClaim(yieldState, DEMO_ME_ID, flyerId, new Date())
+      yieldChanged()
+      return done
+    },
+    async simulateCardSwipe(flyerId) {
+      const flyer = flyers.find((f) => f.id === flyerId)
+      if (!flyer) return 'out_of_window'
+      const outcome = recordPresence(yieldState, DEMO_ME_ID, flyer, 'pos_spend', new Date())
+      yieldChanged()
+      return outcome
     },
     subscribe(onEvent) {
       listeners.add(onEvent)
