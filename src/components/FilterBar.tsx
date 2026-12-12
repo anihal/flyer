@@ -20,7 +20,7 @@ const COUNT_UP_MS = 600
 // Long enough that a quickly answered permission prompt never shows the note.
 const FALLBACK_NOTE_DELAY_MS = 9000
 
-const CHIP_BASE = 'min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold shadow'
+const CHIP_BASE = 'min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold shadow lg:min-h-9 lg:px-3 lg:text-xs lg:hover:border-volt'
 const CHIP_ON = 'bg-volt text-ink'
 const CHIP_OFF = 'border border-paper/30 bg-ink/85 text-paper'
 
@@ -63,10 +63,10 @@ export function FilterBar({ active, onToggle, count, source, hasCrawls, onOpenCr
 
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 flex flex-col gap-2"
+      className="pointer-events-none absolute inset-x-0 flex flex-col gap-2 lg:static lg:shrink-0 lg:border-b lg:border-paper/20 lg:pb-3"
       style={{ top: 'calc(max(16px, env(safe-area-inset-top)) + 48px)' }}
     >
-      <div className="pointer-events-auto flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      <div className="pointer-events-auto flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
         {CHIPS.map(({ id, label }) => {
           const on = active.has(id)
           return (
@@ -92,7 +92,7 @@ export function FilterBar({ active, onToggle, count, source, hasCrawls, onOpenCr
           {countText}
         </p>
         {source === 'fallback' && noteDelayPassed && (
-          <p className="rounded-full bg-ink/85 px-3 py-1 text-xs text-paper/80 shadow">Using Midtown — location off</p>
+          <p className="rounded-full bg-ink/85 px-3 py-1 text-xs text-paper/80 shadow lg:px-0">Using Midtown — location off</p>
         )}
       </div>
     </div>

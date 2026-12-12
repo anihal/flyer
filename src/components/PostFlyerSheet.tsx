@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FALLBACK_LOCATION, type LngLat } from '../lib/geo.ts'
 import { windowFromPresets } from '../lib/postWindow.ts'
@@ -32,6 +32,16 @@ export function PostFlyerSheet({ origin, picked, onStartPick, onSubmit, onClose 
   const tooLarge = photo && photo.size > 5 * 1024 * 1024
   const disabled = posting || !title.trim() || tooLarge
 
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    // The form stays mounted but hidden while the map handles Escape.
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !posting && form.current?.getClientRects().length) onClose()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [onClose, posting])
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (disabled) return
@@ -54,14 +64,12 @@ export function PostFlyerSheet({ origin, picked, onStartPick, onSubmit, onClose 
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/50">
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/50 lg:items-center">
       <form
+        ref={form}
         aria-label="Post a flyer"
         onSubmit={submit}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && !posting) onClose()
-        }}
-        className="max-h-[95dvh] w-full max-w-lg animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-3 text-ink shadow-2xl"
+        className="max-h-[95dvh] w-full max-w-lg animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-3 text-ink shadow-2xl lg:animate-none lg:rounded-2xl lg:px-6 lg:pt-5"
         style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
       >
         <fieldset disabled={posting} className="min-w-0 space-y-3">

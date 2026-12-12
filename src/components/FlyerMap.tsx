@@ -5,6 +5,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { Flyer } from '../lib/types.ts'
 import { MAP_STYLE_URL, distanceMeters, type LngLat } from '../lib/geo.ts'
 import { groupPins, pinTransform, type PinGroup } from '../lib/pinGroups.ts'
+import { useDesktop } from '../state/useDesktop.ts'
 import PinChooser from './PinChooser.tsx'
 import FlyerPin from './FlyerPin.tsx'
 
@@ -53,6 +54,7 @@ const VOLT = '#d4ff3a'
 const HOT = '#ff3d7f'
 const ROUTE_SOURCE = 'crawl-route'
 const ROUTE_PAD = 60
+const DESKTOP_PADDING = { top: 155, bottom: 72, left: 80, right: 96 }
 // Extra top room for the filter bar; the crawl panel covers this share of the bottom.
 const FILTER_BAR_PX = 140
 const PANEL_SHARE = 0.45
@@ -199,6 +201,7 @@ function scheduleIntro(map: maplibregl.Map, initialOrigin: LngLat, showPins: () 
 
 export default function FlyerMap(props: FlyerMapProps) {
   const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers, onIntroReady } = props
+  const desktop = useDesktop()
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
@@ -340,8 +343,12 @@ export default function FlyerMap(props: FlyerMapProps) {
     }
   }, [pinEls, selectedId, stopNumbers])
 
-  // Fit once on search submission so subsequent panning and data refreshes stay under user control.
-  const { searchResults } = props
+  // Update the canvas before fitting the camera when the desktop rail appears or disappears.
+  useLayoutEffect(() => {
+    mapRef.current?.resize()
+  }, [desktop])
+
+  const searchResults = selectedId || route || pickMode ? undefined : props.searchResults
   useEffect(() => {
     const map = mapRef.current
     if (!map || !searchResults?.length) return
@@ -349,11 +356,11 @@ export default function FlyerMap(props: FlyerMapProps) {
     const bounds = new maplibregl.LngLatBounds()
     for (const point of searchResults) bounds.extend(point)
     map.fitBounds(bounds, {
-      padding: { top: 215, bottom: 135, left: 66, right: 66 },
+      padding: desktop ? DESKTOP_PADDING : { top: 215, bottom: 135, left: 66, right: 66 },
       maxZoom: 16,
       duration: EASE_MS,
     })
-  }, [searchResults])
+  }, [searchResults, desktop])
 
   // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
   useEffect(() => {
@@ -389,10 +396,12 @@ export default function FlyerMap(props: FlyerMapProps) {
     const panel = map.getContainer().clientHeight * PANEL_SHARE
     introRef.current?.finish()
     map.fitBounds(bounds, {
-      padding: { top: ROUTE_PAD + FILTER_BAR_PX, left: ROUTE_PAD, right: ROUTE_PAD, bottom: ROUTE_PAD + panel },
+      padding: desktop ? DESKTOP_PADDING : {
+        top: ROUTE_PAD + FILTER_BAR_PX, left: ROUTE_PAD, right: ROUTE_PAD, bottom: ROUTE_PAD + panel,
+      },
       duration: EASE_MS,
     })
-  }, [styleLoaded, route])
+  }, [styleLoaded, route, desktop])
 
   // Let the user place the pin without the intro moving the map under their finger.
   useEffect(() => {
@@ -419,13 +428,13 @@ export default function FlyerMap(props: FlyerMapProps) {
     if (!map || !selectedId) return
     const f = flyers.find((x) => x.id === selectedId)
     if (!f) return
-    const offsetY = Math.max(SELECT_OFFSET_Y, MIN_PIN_Y - map.getContainer().clientHeight / 2)
+    const offsetY = desktop ? 0 : Math.max(SELECT_OFFSET_Y, MIN_PIN_Y - map.getContainer().clientHeight / 2)
     const camera = introRef.current?.inProgress() ? INTRO_CAMERA : {}
     introRef.current?.finish()
     map.easeTo({ center: [f.lng, f.lat], ...camera, offset: [0, offsetY], duration: EASE_MS })
     // Re-centering on every flyers refresh would fight the user's panning.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId])
+  }, [selectedId, desktop])
 
   const byPrimary = new Map(groups.map((group) => [group.primaryId, group.ids]))
   const group = chooser && byPrimary.get(chooser.ids[0])
@@ -440,9 +449,22 @@ export default function FlyerMap(props: FlyerMapProps) {
     onSelect(id)
   }
 
+  function zoom(delta: number) {
+    const map = mapRef.current
+    if (!map) return
+    introRef.current?.finish()
+    map.zoomTo(map.getZoom() + delta)
+  }
+
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
+      {desktop && (
+        <div className="absolute right-5 bottom-18 z-40 grid divide-y divide-paper/20 overflow-hidden rounded-xl border border-paper/30 bg-ink text-2xl text-paper shadow-lg">
+          <button type="button" aria-label="Zoom in" className="size-11 cursor-pointer hover:bg-paper/10 focus-visible:text-volt" onClick={() => zoom(1)}>+</button>
+          <button type="button" aria-label="Zoom out" className="size-11 cursor-pointer hover:bg-paper/10 focus-visible:text-volt" onClick={() => zoom(-1)}>−</button>
+        </div>
+      )}
       {chooser && (
         <PinChooser
           flyers={chooser.ids.flatMap((id) => current.get(id) ?? [])}

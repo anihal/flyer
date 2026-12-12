@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Desktop discovery shares the map's filtered flyers**
+  - At 64rem and wider, reserve a sidebar for the list and reuse the mobile sheets inside it.
+  - Keep the map mounted across layout changes. Resize its canvas before framing selections, search results and crawl routes.
+  - Keep `src/state/useDesktop.ts`, Tailwind's `lg` breakpoint and the media query in `src/index.css` aligned.
+
 - **2026-12-12 | S6 writes go through service-role RPCs, and every S6 integration is a labeled simulation**
   - **Reason:** Capacity, holds and presence must not be client-writable. Bilt webhook registration, POS and ride feeds do not exist for this project.
   - **Tradeoff:** `bilt-webhook` assumes the Standard Webhooks format and is unverified. The B4 redirect check stays the source of truth, and both paths call idempotent `commit_drop_seat`. Venue codes have no rate limit yet. Local yield state resets on reload.
