@@ -20,6 +20,12 @@ import { ProfileSheet } from './components/ProfileSheet.tsx'
 import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
 import { offersForFlyer } from './lib/partnerOffers.ts'
+import { stitchNightOut } from './lib/nightStitcher.ts'
+import { demoPartnersFor } from './data/demoPartners.ts'
+import { NightStitcherCard } from './components/NightStitcherCard.tsx'
+import { HabitStrip } from './components/HabitStrip.tsx'
+import { computeHabitProgress } from './lib/habitProgress.ts'
+import { useNightPlan } from './state/useNightPlan.ts'
 import { isActive } from './lib/time.ts'
 import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
@@ -218,6 +224,9 @@ export default function App() {
   const meId = data.me?.id ?? null
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
+  const nightPlan = useNightPlan(getBackend().mode, meId, data.now)
+  const selectedOffers = selected ? offersForFlyer(selected, bilt) : []
+  const stitched = selected && stitchNightOut(selected, selectedOffers.length ? selectedOffers : demoPartnersFor(selected), data.now, origin)
 
   if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
   const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
@@ -532,7 +541,11 @@ export default function App() {
       {selected && (
         <FlyerCard
           flyer={selected}
-          offers={offersForFlyer(selected, bilt)}
+          offers={selectedOffers}
+          nightSlot={stitched && (
+            <NightStitcherCard night={stitched} planned={nightPlan.isPlanned(selected.id)} highlighted={selectedGoing}
+              onToggle={() => nightPlan.togglePlan(stitched, selected.ends_at)} />
+          )}
           saved={savedFlyers.some((f) => f.id === selected.id)}
           onToggleSaved={() => toggleSaved(selected)}
           memoryOnly={memoryOnly}
@@ -680,6 +693,14 @@ export default function App() {
           onSelectSaved={showFlyer}
           goingFlyers={data.visits.filter(visit => Date.parse(visit.starts_at) <= data.now.getTime())}
           bilt={bilt}
+          habitSlot={
+            <HabitStrip
+              progress={computeHabitProgress(data.visits.map((v) => v.starts_at), nightPlan.plan.length, false, data.now)}
+              plan={nightPlan.plan}
+              biltConnected={bilt.connected}
+              onSelect={showFlyer}
+            />
+          }
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}
         />
