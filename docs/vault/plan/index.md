@@ -177,7 +177,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Done locally. Production application reserved for T |
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Next, target Sat 6pm |
 | | T | P1 | RF7 demo wallet → RF8 release checks and database rollout | Target Sat 9pm |
-| | U | P3 | RF9 passport progress | Optional by Sat 10pm |
+| | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Reserve Sat 10pm–Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 

@@ -44,8 +44,15 @@ async function shareUrl(f: Flyer, url: string): Promise<'shared' | 'copied' | 'c
   return 'copied'
 }
 
-export async function shareFlyer(f: Flyer): Promise<'shared' | 'copied'> {
-  const result = await shareUrl(f, flyerShareUrl(f.id, shareOrigin()))
+export async function shareFlyer(f: Flyer, explicitInviteUrl?: string): Promise<'shared' | 'copied'> {
+  const origin = shareOrigin()
+  if (explicitInviteUrl !== undefined) {
+    const url = new URL(explicitInviteUrl)
+    const q = url.searchParams
+    if (url.origin !== origin || url.pathname !== '/' || url.hash || url.username || url.password ||
+      q.size !== 2 || q.get('flyer') !== f.id || !q.get('invite')) throw new Error('Invalid invitation')
+  }
+  const result = await shareUrl(f, explicitInviteUrl ?? flyerShareUrl(f.id, origin))
   // Regular Share treats closing the sheet as a silent completion.
   return result === 'cancelled' ? 'shared' : result
 }
