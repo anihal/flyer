@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BILT_DISCONNECTED, confirmBiltCheckout, confirmBiltPurchase, loadBiltMemberContext, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
+import { BILT_DISCONNECTED, confirmBiltCheckout, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, parseBiltMemberContext, startBiltCheckout, startDemoBiltCheckout } from './bilt.ts'
 
 const partner = (n: number) => ({ name: `Spot ${n}`, neighborhood: 'Lower East Side', offer: '3x points', url: `https://www.bilt.com/rewards/merchant/${n}` })
 
@@ -74,4 +74,39 @@ test('confirmBiltPurchase sends the exact item and requires an explicit match an
   for (const status of ['OPEN', 'CANCELLED', 'EXPIRED', 'REVERSED']) {
     assert.equal(await confirm({ status, matched: true }), false)
   }
+})
+
+function memoryStorage() {
+  const m = new Map<string, string>()
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+}
+
+test('demoCheckoutEnabled is off by default and remembers ?checkout=demo for the tab', () => {
+  const tab = memoryStorage()
+  assert.equal(demoCheckoutEnabled('', tab), false)
+  assert.equal(demoCheckoutEnabled('?flyer=f1', tab), false)
+  assert.equal(demoCheckoutEnabled('?checkout=demo', tab), true)
+  assert.equal(demoCheckoutEnabled('', tab), true)
+  assert.equal(demoCheckoutEnabled('?checkout=live', tab), false)
+  assert.equal(demoCheckoutEnabled('', tab), false)
+})
+
+test('demoCheckoutEnabled works without storage and when storage throws', () => {
+  assert.equal(demoCheckoutEnabled('?checkout=demo', undefined), true)
+  assert.equal(demoCheckoutEnabled('', undefined), false)
+  const blocked = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => {} }
+  assert.equal(demoCheckoutEnabled('?checkout=demo', blocked), true)
+  assert.equal(demoCheckoutEnabled('', blocked), false)
+})
+
+test('startDemoBiltCheckout keeps the staging session id and drops the hosted page URL', async () => {
+  const fn = (async () => Response.json({ sessionId: 's1', checkoutUrl: 'https://staging.biltrewards.com/checkout/s1#launchCode=x' })) as unknown as typeof fetch
+  assert.deepEqual(await startDemoBiltCheckout({ itemType: 'drop', id: 'f1', title: 'T' }, fn), { sessionId: 's1', staging: true })
+})
+
+test('startDemoBiltCheckout falls back to a local demo session when staging fails', async () => {
+  const fn = (async () => Response.json({ error: 'x' }, { status: 502 })) as unknown as typeof fetch
+  const s = await startDemoBiltCheckout({ itemType: 'crawl', id: 'c', title: 'T' }, fn)
+  assert.equal(s.staging, false)
+  assert.match(s.sessionId, /^demo-/)
 })

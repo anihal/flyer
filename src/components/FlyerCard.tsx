@@ -37,10 +37,12 @@ interface FlyerCardProps {
   inviteSlot?: ReactNode
   nightSlot?: ReactNode
   onClaimDrop?(): Promise<void>
+  // Labels the checkout button as the simulated demo (?checkout=demo).
+  simulatedCheckout?: boolean
   onClose(): void
 }
 
-export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, inviteSlot, nightSlot, onClaimDrop, onClose }: FlyerCardProps) {
+export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, inviteSlot, nightSlot, onClaimDrop, simulatedCheckout, onClose }: FlyerCardProps) {
   const desktop = useDesktop()
   const [toast, setToast] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
@@ -165,7 +167,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
             disabled={claiming}
             className="mt-4 min-h-11 w-full rounded-lg bg-hot px-4 font-display text-ink disabled:opacity-60"
           >
-            {claiming ? 'Opening Bilt Checkout…' : 'Claim with Bilt Checkout'}
+            {claiming ? 'Opening Bilt Checkout…' : `Claim with Bilt Checkout${simulatedCheckout ? ' · Demo' : ''}`}
           </button>
         )}
 

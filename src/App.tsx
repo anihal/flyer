@@ -29,8 +29,9 @@ import { nightStops } from './lib/nightPlan.ts'
 import { useNightPlan } from './state/useNightPlan.ts'
 import { offersForFlyer } from './lib/partnerOffers.ts'
 import { isActive } from './lib/time.ts'
-import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
-import type { BiltItemType } from './lib/bilt.ts'
+import { confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, startBiltCheckout, startDemoBiltCheckout } from './lib/bilt.ts'
+import type { BiltItemType, DemoCheckoutSession } from './lib/bilt.ts'
+import { DemoCheckoutSheet } from './components/DemoCheckoutSheet.tsx'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
@@ -92,6 +93,8 @@ function stripBiltReturn(itemType: BiltItemType): void {
   if (itemType === 'crawl') url.searchParams.delete('crawl')
   window.history.replaceState(null, '', url)
 }
+
+interface DemoCheckout { itemType: BiltItemType; id: string; title: string; session: DemoCheckoutSession | null }
 
 function isGoing(rsvps: Rsvp[], meId: string | null, flyerId: string): boolean {
   return rsvps.some((r) => r.flyer_id === flyerId && r.user_id === meId && r.status === 'going')
@@ -202,6 +205,11 @@ export default function App() {
   const tonightShownRef = useRef(false)
   const checkoutPending = useRef(false)
   const biltReturnHandledRef = useRef(false)
+  // Simulated checkout for the demo (?checkout=demo). Read once on mount.
+  const [demoCheckoutMode] = useState(() => demoCheckoutEnabled(window.location.search))
+  const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
+  // Settles the claim button's promise when the simulated checkout finishes or is cancelled.
+  const demoSettle = useRef<{ resolve(): void; reject(e: Error): void } | null>(null)
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
   const [bilt] = useState(loadBiltMemberContext)
 
@@ -350,6 +358,7 @@ export default function App() {
   async function openBiltCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
     if (checkoutPending.current) throw new Error('Checkout already opening')
     checkoutPending.current = true
+    if (demoCheckoutMode) return openDemoCheckout(itemType, id, title)
     try {
       const session = await startBiltCheckout({ itemType, id, title })
       window.location.assign(session.checkoutUrl)
@@ -357,6 +366,36 @@ export default function App() {
       checkoutPending.current = false
       setToast('Bilt Checkout is unavailable right now')
       throw e
+    }
+  }
+
+  // Stays in the app: the sheet replaces Bilt's hosted page. Resolves or rejects when the sheet closes.
+  async function openDemoCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
+    setDemoCheckout({ itemType, id, title, session: null })
+    const settled = new Promise<void>((resolve, reject) => {
+      demoSettle.current = { resolve, reject }
+    })
+    const session = await startDemoBiltCheckout({ itemType, id, title })
+    setDemoCheckout((d) => (d && d.itemType === itemType && d.id === id ? { ...d, session } : d))
+    return settled
+  }
+
+  async function finishDemoCheckout(completed: boolean): Promise<void> {
+    const current = demoCheckout
+    const settle = demoSettle.current
+    demoSettle.current = null
+    checkoutPending.current = false
+    setDemoCheckout(null)
+    if (!current || !completed) {
+      settle?.reject(new Error('Simulated checkout cancelled'))
+      return
+    }
+    try {
+      await applyBiltClaim(current.itemType, current.id, true)
+      settle?.resolve()
+    } catch (e) {
+      setToast('Could not save your simulated checkout')
+      settle?.reject(e instanceof Error ? e : new Error('Simulated checkout failed'))
     }
   }
 
@@ -376,6 +415,24 @@ export default function App() {
   useEffect(() => {
     flyersRef.current = data.flyers
   })
+  // Shared by a confirmed Bilt return and a completed simulated checkout.
+  const applyBiltClaim = useCallback(async (itemType: BiltItemType, id: string, simulated: boolean): Promise<void> => {
+    const done = simulated ? 'Simulated checkout complete. ' : ''
+    if (itemType === 'drop') {
+      // On a real return F4 already toasts "That flyer has ended" for an ended drop.
+      if (!flyersRef.current.some((f) => f.id === id)) {
+        if (simulated) setToast('That one just ended')
+        return
+      }
+      await saveRsvp(id, 'going')
+      setToast(`${done}Drop claimed. You are going`)
+      return
+    }
+    await saveJoinCrawl(id)
+    setCrawlId(id)
+    setCrawlOpen(true)
+    setToast(`${done}Crawl Pass reserved`)
+  }, [saveRsvp, saveJoinCrawl])
   useEffect(() => {
     if (!loaded || biltReturnHandledRef.current) return
     biltReturnHandledRef.current = true
@@ -390,23 +447,13 @@ export default function App() {
           setToast('Could not confirm your Bilt Checkout')
           return
         }
-        if (itemType === 'drop') {
-          // F4 already toasts "That flyer has ended" for an ended drop.
-          if (!flyersRef.current.some((f) => f.id === id)) return
-          await saveRsvp(id, 'going')
-          setToast('Drop claimed. You are going')
-        } else {
-          await saveJoinCrawl(id)
-          setCrawlId(id)
-          setCrawlOpen(true)
-          setToast('Crawl Pass reserved')
-        }
+        await applyBiltClaim(itemType, id, false)
       } catch (e) {
         console.error('Bilt Checkout confirm failed', e)
         setToast('Could not confirm your Bilt Checkout')
       }
     })()
-  }, [loaded, saveRsvp, saveJoinCrawl])
+  }, [loaded, applyBiltClaim])
 
   function dismissBanner(): void {
     if (banner) storeDismissal(banner.key)
@@ -646,6 +693,7 @@ export default function App() {
           origin={origin}
           onClose={() => setSelectedId(null)}
           onClaimDrop={selectedGoing ? undefined : () => openBiltCheckout('drop', selected.id, selected.title)}
+          simulatedCheckout={demoCheckoutMode}
           inviteSlot={incoming ? undefined : invitePanel}
           rsvpSlot={
             <>
@@ -749,6 +797,7 @@ export default function App() {
           joined={crawlJoined}
           onJoin={() => joinCrawl(crawl.id)}
           onReservePass={() => openBiltCheckout('crawl', crawl.id, crawl.title)}
+          simulatedCheckout={demoCheckoutMode}
           onSelectStop={showFlyer}
           onClose={() => setCrawlOpen(false)}
         />
@@ -770,6 +819,15 @@ export default function App() {
           bilt={bilt}
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}
+        />
+      )}
+      {demoCheckout && (
+        <DemoCheckoutSheet
+          itemType={demoCheckout.itemType}
+          title={demoCheckout.title}
+          session={demoCheckout.session}
+          onComplete={() => void finishDemoCheckout(true)}
+          onCancel={() => void finishDemoCheckout(false)}
         />
       )}
       {toast && (

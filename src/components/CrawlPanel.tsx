@@ -12,11 +12,13 @@ interface CrawlPanelProps {
   joined: boolean
   onJoin(): Promise<void>
   onReservePass?(): Promise<void>
+  // Labels the checkout button as the simulated demo (?checkout=demo).
+  simulatedCheckout?: boolean
   onSelectStop(id: string): void
   onClose(): void
 }
 
-export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, joined, onJoin, onReservePass, onSelectStop, onClose }: CrawlPanelProps) {
+export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, joined, onJoin, onReservePass, simulatedCheckout, onSelectStop, onClose }: CrawlPanelProps) {
   const [pending, setPending] = useState(false)
   const [reserving, setReserving] = useState(false)
   const byId = new Map(flyers.map((f) => [f.id, f]))
@@ -122,7 +124,7 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
           disabled={reserving}
           className={`mt-2 min-h-11 w-full shrink-0 rounded-lg bg-ink px-4 font-display text-volt ${reserving ? 'opacity-60' : ''}`}
         >
-          {reserving ? 'Opening Bilt Checkout…' : 'Reserve Crawl Pass with Bilt Checkout'}
+          {reserving ? 'Opening Bilt Checkout…' : `Reserve Crawl Pass with Bilt Checkout${simulatedCheckout ? ' · Demo' : ''}`}
         </button>
       )}
     </section>
