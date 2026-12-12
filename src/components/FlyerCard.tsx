@@ -31,11 +31,12 @@ interface FlyerCardProps {
   now: Date
   origin: LngLat
   rsvpSlot?: ReactNode
+  inviteSlot?: ReactNode
   onClaimDrop?(): Promise<void>
   onClose(): void
 }
 
-export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, onClaimDrop, onClose }: FlyerCardProps) {
+export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, inviteSlot, onClaimDrop, onClose }: FlyerCardProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -180,6 +181,8 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
             </a>
           )}
         </div>
+
+        {inviteSlot}
 
         {offers.length > 0 && (
           <div className="mt-4 rounded-xl bg-ink p-3 text-paper break-words">
