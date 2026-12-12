@@ -2,6 +2,10 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | A canceled RSVP carried across a reseed could earn referral credit**
+  - Reseeding moves the start time while keeping the same flyer ID. A cancellation could mark only the old occurrence and leave the new one eligible.
+  - Record the current occurrence on departure if both parents remain. Test cancellation, replay and deletion cascades in `supabase/tests/referrals.sql`.
+
 - **2026-12-12 | A completed Checkout could grant a different item**
   - The redirect supplied the target while the server checked only status. Read the original order from the authenticated session and compare both type and ID.
   - Keep the internal redirect order ID out of this comparison. See `netlify/functions/lib/biltCheckout.test.ts`.

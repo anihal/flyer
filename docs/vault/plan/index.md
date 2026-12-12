@@ -16,7 +16,7 @@
 2. Give a subagent only the Contract section it needs and its single task block.
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
-**Current** · [Wave R](./s5-referrals.md) approved. The [Q baseline](./s5-features.md#wave-q--integration-and-release) passed locally. Live checks remain open.
+**Current** · Wave R passed locally. [Wave S](./s5-referrals.md#s--invite-squad-and-sponsored-discovery) is next. The [Q baseline](./s5-features.md#wave-q--integration-and-release) passed locally. Live checks remain open.
 Run final Q checks after T or optional U. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
 
 
@@ -97,9 +97,10 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - Use `?flyer=<id>&invite=<opaque UUID>`. A code belongs to one inviter, flyer and occurrence. Regular Share keeps its original URL.
 - Add `ReferralSummary` with `flyerId`, `title`, `startsAt`, `endsAt`, `guests` and `joinedByInvite`. Exclude guest identities. Derive totals from current qualifying rows.
 - Extend Backend with `createInvite(flyerId)` returning a code, `acceptInvite(flyerId, code)` returning an outcome and `listMyReferrals()` returning summaries.
+- A null code or summary list signals unavailability. An empty list means no qualifying credits. Local-only `simulateGuest(flyerId, action)` accepts `add` or `undo`.
 - Outcomes are `accepted`, `ineligible` and `unavailable`. Only accepted creates a new Going RSVP. Preserve ordinary RSVP, Share and Checkout paths.
 - Supabase RPCs are `create_referral`, `accept_referral` and `my_referrals`. Use the authenticated UID. Never take a user ID, price or points amount from the browser.
-- Planned migration 0002 adds private invite and attribution tables. Scope by flyer ID and start time. Keep cancellation history until flyer deletion. No changes to Bilt or public RSVP read policies.
+- Unapplied migration 0002 adds private invite and attribution tables. Scope by flyer ID and start time. Keep cancellation history until flyer deletion. No changes to Bilt or public RSVP read policies.
 - Local mode simulates distinct guests only on explicit request. Namespace saved demo activity by user, flyer and NYC night for moving seeds. Do not claim cross-device settlement.
 - Approved rules and file ownership live in [S5 referrals](./s5-referrals.md). The lead alone edits App.tsx. Keep the baseline releasable if referral services fail.
 
@@ -117,8 +118,8 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 | UI | `src/components/{FlyerMap,FlyerPin,FlyerCard,Avatar,FilterBar,FriendsGoing,PostFlyerSheet,CrawlPanel,TonightBanner,ProfileSheet}.tsx`, `src/App.tsx`, `src/index.css` |
 | Schema | `supabase/migrations/0001_init.sql` |
 | Functions | `netlify/functions/lib/{supabaseAdmin,normalize,jobs,biltCheckout}.ts`, `netlify/functions/lib/sources/{types,nycPermits,string,index}.ts`, `netlify/functions/{ingest-events,expire-flyers,ingest-now,bilt-checkout}.mts` |
-| Referral storage (planned) | `supabase/migrations/0002_referrals.sql`, `supabase/tests/referrals.sql`, `src/lib/backend/{types,local,supabase,referrals}.ts` |
-| Referral logic (planned) | `src/lib/{types,inviteLinks,referralRewards,localInvites,share}.ts`, adjacent Node tests, `src/state/useReferrals.ts` |
+| Referral storage (unapplied) | `supabase/migrations/0002_referrals.sql`, `supabase/tests/referrals.sql`, `src/lib/backend/{types,local,supabase,referrals}.ts` |
+| Referral logic | `src/lib/{types,inviteLinks,referralRewards,localInvites,share}.ts`, adjacent Node tests, planned `src/state/useReferrals.ts` |
 | Referral UI (planned) | `src/components/{InvitePanel,RewardsWallet,FlyerCard,FlyerPin,ProfileSheet,DiscoveryControls}.tsx`, `src/lib/discovery.ts` |
 | Docs | `.env.example`, `README.md` |
 | S5 logic and matching tests | `src/lib/{partnerOffers,pinGroups,discovery,recommendations,friendActivity,saved}.ts` and adjacent `.test.ts` files |
@@ -173,8 +174,8 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
 | | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
-| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | In progress. Production application reserved for T |
-| | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Target Sat 6pm |
+| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Done locally. Production application reserved for T |
+| | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Next, target Sat 6pm |
 | | T | P1 | RF7 demo wallet → RF8 release checks and database rollout | Target Sat 9pm |
 | | U | P3 | RF9 passport progress | Optional by Sat 10pm |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Reserve Sat 10pm–Sun 2am |

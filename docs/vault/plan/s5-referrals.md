@@ -43,6 +43,10 @@ No new dependency, environment variable, real Bilt credit, seed run or deploymen
 
 ## R — Attribution and point rules
 
+**Done locally** · PostgreSQL 16 passed both migrations and the rollback-only SQL suite. Two concurrent sessions produced exactly one accepted claim for the same guest.
+The test harness used fictional auth identities. Wave S must consume the parsed URL before callback cleanup and replace browser history with the sanitized link.
+Production application and live checks remain RF8. The approved application has not run.
+
 ### RF1 · Private referral data (S5 R, P1)
 
 **Depends on** Q baseline exit and the existing migration approval. Parallel with RF2.
@@ -51,14 +55,14 @@ No new dependency, environment variable, real Bilt credit, seed run or deploymen
 
 **Interfaces** · Define ReferralSummary and the three [authenticated RPCs](./index.md#referral-contract-planned). Keep codes separate from committed RSVP attribution.
 
-- [ ] Write isolated SQL tests for two hosts, distinct guests, concurrent acceptance, wrong event, self, existing Going, expired flyers, cancellation, replay and access isolation.
-- [ ] Use stable random invite UUIDs per host and occurrence. Enforce one attribution per guest and occurrence. Validate the current start and end against server time.
-- [ ] Enable RLS and deny direct table access. Restrict functions to authenticated callers. Use a fixed empty search path and schema-qualified names for privileged routines.
-- [ ] Atomically accept only a first Going transition. Permit an Interested guest to upgrade once. Serialize competing attempts. Reject invalid inputs without changing RSVPs.
-- [ ] Void credit on cancellation or key changes. Retain a tombstone for ordinary prior Going rows too. Test direct deletion, status changes and rejoining through another inviter.
-- [ ] Return caller-only aggregates. Exclude mismatched occurrences after reseeding. Cascade with existing account and flyer deletion. Keep ordinary writes functional without invitation context.
-- [ ] Verify on disposable PostgreSQL with simulated auth identities. Test concurrent sessions on PostgreSQL separately if the local harness serializes queries. No production apply until RF8.
-- [ ] Commit `Add private event invitations and atomic referral attribution`.
+- [x] Write isolated SQL tests for two hosts, distinct guests, concurrent acceptance, wrong event, self, existing Going, expired flyers, cancellation, replay and access isolation.
+- [x] Use stable random invite UUIDs per host and occurrence. Enforce one attribution per guest and occurrence. Validate the current start and end against server time.
+- [x] Enable RLS and deny direct table access. Restrict functions to authenticated callers. Use a fixed empty search path and schema-qualified names for privileged routines.
+- [x] Atomically accept only a first Going transition. Permit an Interested guest to upgrade once. Serialize competing attempts. Reject invalid inputs without changing RSVPs.
+- [x] Void credit on cancellation or key changes. Retain a tombstone for ordinary prior Going rows too. Test direct deletion, status changes and rejoining through another inviter.
+- [x] Return caller-only aggregates. Exclude mismatched occurrences after reseeding. Cascade with existing account and flyer deletion. Keep ordinary writes functional without invitation context.
+- [x] Verify on disposable PostgreSQL with simulated auth identities. Test concurrent sessions on PostgreSQL separately if the local harness serializes queries. No production apply until RF8.
+- [x] Commit `Add private event invitations and atomic referral attribution`.
 
 ### RF2 · Link parsing and scoring (S5 R, P1)
 
@@ -68,11 +72,11 @@ No new dependency, environment variable, real Bilt credit, seed run or deploymen
 
 **Interfaces** · Parse the flyer and invite together. Score guest count and joined status per event. Keep ordinary Share behavior unchanged.
 
-- [ ] Start with `node --test src/lib/{inviteLinks,referralRewards,share}.test.ts`. Test missing, duplicate and malformed parameters, URL encoding, cancellation and ordinary links.
-- [ ] Keep codes out of generic links and external merchant URLs. Strip the invite parameter after parsing. Never apply it to another card, Checkout callback or crawl.
-- [ ] Use the exact D10 seed UUIDs ending in 37, 45, 54, 63, 72, 81, 89 and 98. Never infer sponsorship from titles, user descriptions or boosted flags.
-- [ ] Test counts 0–6, both award sides, 125 and 400 examples, cancellation below a threshold and invalid counts. Sharing, opening and aborted shares award zero.
-- [ ] Verify. Commit `Define invite links and deterministic demo point rules`.
+- [x] Start with `node --test src/lib/{inviteLinks,referralRewards,share}.test.ts`. Test missing, duplicate and malformed parameters, URL encoding, cancellation and ordinary links.
+- [x] Keep codes out of generic links and external merchant URLs. Strip the invite parameter after parsing. Never apply it to another card, Checkout callback or crawl.
+- [x] Use the exact D10 seed UUIDs ending in 37, 45, 54, 63, 72, 81, 89 and 98. Never infer sponsorship from titles, user descriptions or boosted flags.
+- [x] Test counts 0–6, both award sides, 125 and 400 examples, cancellation below a threshold and invalid counts. Sharing, opening and aborted shares award zero.
+- [x] Verify. Commit `Define invite links and deterministic demo point rules`.
 
 ### RF3 · Local and connected adapters (S5 R, P1)
 
@@ -82,13 +86,13 @@ No new dependency, environment variable, real Bilt credit, seed run or deploymen
 
 **Interfaces** · Implement the three Backend methods. Add a local-only simulation method. Keep ordinary `setRsvp` independent.
 
-- [ ] Run `node --test src/lib/localInvites.test.ts src/lib/backend/{local,referrals}.test.ts`. Mock the RPC interface without adding dependencies.
-- [ ] Test stable codes, bounded storage, corrupt state, distinct simulated guests, undo, next-night seed reuse, expired posts and missing RPCs.
-- [ ] Limit simulation to five guests. Keep guest changes out of real RSVPs. A local link opens its event but cannot settle credit across devices.
-- [ ] Convert service errors to unavailable. Never block initial map load, silently switch a connected user to simulation or downgrade a failed invite to a normal RSVP.
-- [ ] Verify and run Mobile for key-free startup and regular RSVPs. Commit `Support local referral rehearsal and authenticated Supabase invitations`.
+- [x] Run `node --test src/lib/localInvites.test.ts src/lib/backend/{local,referrals}.test.ts`. Mock the RPC interface without adding dependencies.
+- [x] Test stable codes, bounded storage, corrupt state, distinct simulated guests, undo, next-night seed reuse, expired posts and missing RPCs.
+- [x] Limit simulation to five guests. Keep guest changes out of real RSVPs. A local link opens its event but cannot settle credit across devices.
+- [x] Convert service errors to unavailable. Never block initial map load, silently switch a connected user to simulation or downgrade a failed invite to a normal RSVP.
+- [x] Verify and run Mobile for key-free startup and regular RSVPs. Commit `Support local referral rehearsal and authenticated Supabase invitations`.
 
-- [ ] **Phase-exit vault update** for R.
+- [x] **Phase-exit vault update** for R.
 
 ## S — Invite, squad and sponsored discovery
 
