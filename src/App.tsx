@@ -29,8 +29,10 @@ import { nightStops } from './lib/nightPlan.ts'
 import { useNightPlan } from './state/useNightPlan.ts'
 import { offersForFlyer } from './lib/partnerOffers.ts'
 import { isActive } from './lib/time.ts'
-import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
+import { addDemoPaid, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, loadDemoPaid, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
+import { DemoCheckoutSheet } from './components/DemoCheckoutSheet.tsx'
+import { PassTicket } from './components/PassTicket.tsx'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
@@ -92,6 +94,8 @@ function stripBiltReturn(itemType: BiltItemType): void {
   if (itemType === 'crawl') url.searchParams.delete('crawl')
   window.history.replaceState(null, '', url)
 }
+
+interface DemoCheckout { itemType: BiltItemType; id: string; title: string }
 
 function isGoing(rsvps: Rsvp[], meId: string | null, flyerId: string): boolean {
   return rsvps.some((r) => r.flyer_id === flyerId && r.user_id === meId && r.status === 'going')
@@ -202,6 +206,12 @@ export default function App() {
   const tonightShownRef = useRef(false)
   const checkoutPending = useRef(false)
   const biltReturnHandledRef = useRef(false)
+  // Simulated checkout for the demo (?checkout=demo). Read once on mount.
+  const [demoCheckoutMode] = useState(() => demoCheckoutEnabled(window.location.search))
+  const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
+  const [demoPaid, setDemoPaid] = useState(loadDemoPaid)
+  // Settles the claim button's promise when the demo success sheet closes.
+  const demoSettle = useRef<{ resolve(): void; reject(e: Error): void } | null>(null)
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
   const [bilt] = useState(loadBiltMemberContext)
 
@@ -350,6 +360,7 @@ export default function App() {
   async function openBiltCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
     if (checkoutPending.current) throw new Error('Checkout already opening')
     checkoutPending.current = true
+    if (demoCheckoutMode) return openDemoCheckout(itemType, id, title)
     try {
       const session = await startBiltCheckout({ itemType, id, title })
       window.location.assign(session.checkoutUrl)
@@ -357,6 +368,35 @@ export default function App() {
       checkoutPending.current = false
       setToast('Bilt Checkout is unavailable right now')
       throw e
+    }
+  }
+
+  // Skips Bilt's password-protected hosted page and shows the success state a paid return would reach.
+  function openDemoCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
+    setDemoCheckout({ itemType, id, title })
+    return new Promise<void>((resolve, reject) => {
+      demoSettle.current = { resolve, reject }
+    })
+  }
+
+  // Runs the same claim steps as a confirmed Bilt return, then settles the button.
+  async function finishDemoCheckout(): Promise<void> {
+    const current = demoCheckout
+    const settle = demoSettle.current
+    demoSettle.current = null
+    checkoutPending.current = false
+    setDemoCheckout(null)
+    if (!current) return
+    try {
+      await applyBiltClaim(current.itemType, current.id, true)
+      const covered = current.itemType === 'drop'
+        ? [current.id]
+        : data.stops.filter((s) => s.crawl_id === current.id).map((s) => s.flyer_id)
+      setDemoPaid(addDemoPaid(demoPaid, covered, { itemType: current.itemType, itemId: current.id, title: current.title }))
+      settle?.resolve()
+    } catch (e) {
+      setToast('Could not save your demo checkout')
+      settle?.reject(e instanceof Error ? e : new Error('Demo checkout failed'))
     }
   }
 
@@ -376,6 +416,24 @@ export default function App() {
   useEffect(() => {
     flyersRef.current = data.flyers
   })
+  // Shared by a confirmed Bilt return and a completed simulated checkout.
+  const applyBiltClaim = useCallback(async (itemType: BiltItemType, id: string, simulated: boolean): Promise<void> => {
+    const done = simulated ? 'Payment successful. ' : ''
+    if (itemType === 'drop') {
+      // On a real return F4 already toasts "That flyer has ended" for an ended drop.
+      if (!flyersRef.current.some((f) => f.id === id)) {
+        if (simulated) setToast('That one just ended')
+        return
+      }
+      await saveRsvp(id, 'going')
+      setToast(`${done}Drop claimed. You are going`)
+      return
+    }
+    await saveJoinCrawl(id)
+    setCrawlId(id)
+    setCrawlOpen(true)
+    setToast(`${done}Crawl Pass reserved`)
+  }, [saveRsvp, saveJoinCrawl])
   useEffect(() => {
     if (!loaded || biltReturnHandledRef.current) return
     biltReturnHandledRef.current = true
@@ -390,23 +448,13 @@ export default function App() {
           setToast('Could not confirm your Bilt Checkout')
           return
         }
-        if (itemType === 'drop') {
-          // F4 already toasts "That flyer has ended" for an ended drop.
-          if (!flyersRef.current.some((f) => f.id === id)) return
-          await saveRsvp(id, 'going')
-          setToast('Drop claimed. You are going')
-        } else {
-          await saveJoinCrawl(id)
-          setCrawlId(id)
-          setCrawlOpen(true)
-          setToast('Crawl Pass reserved')
-        }
+        await applyBiltClaim(itemType, id, false)
       } catch (e) {
         console.error('Bilt Checkout confirm failed', e)
         setToast('Could not confirm your Bilt Checkout')
       }
     })()
-  }, [loaded, saveRsvp, saveJoinCrawl])
+  }, [loaded, applyBiltClaim])
 
   function dismissBanner(): void {
     if (banner) storeDismissal(banner.key)
@@ -651,6 +699,7 @@ export default function App() {
             <>
             {incoming && invitePanel}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
+            {selectedGoing && demoPaid[selected.id] && <PassTicket {...demoPaid[selected.id]} />}
             <FriendsGoing
               key={selected.id}
               flyerId={selected.id}
@@ -770,6 +819,14 @@ export default function App() {
           bilt={bilt}
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}
+        />
+      )}
+      {demoCheckout && (
+        <DemoCheckoutSheet
+          itemType={demoCheckout.itemType}
+          itemId={demoCheckout.id}
+          title={demoCheckout.title}
+          onContinue={() => void finishDemoCheckout()}
         />
       )}
       {toast && (

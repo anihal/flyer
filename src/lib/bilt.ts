@@ -101,3 +101,67 @@ export function confirmBiltPurchase(
 ): Promise<boolean> {
   return confirmBiltCheckout(sessionId, fetchFn, { itemType, id })
 }
+
+// Demo checkout success: Bilt's hosted staging page needs a password the team lacks.
+// ?checkout=demo turns it on for this tab, ?checkout=live turns it off. The real path is the default.
+const DEMO_KEY = 'flyer.demoCheckout'
+type DemoStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+function tabStorage(): DemoStorage | undefined {
+  try {
+    return typeof sessionStorage === 'undefined' ? undefined : sessionStorage
+  } catch {
+    return undefined
+  }
+}
+
+export function demoCheckoutEnabled(search: string, storage: DemoStorage | undefined = tabStorage()): boolean {
+  const mode = new URLSearchParams(search).get('checkout')
+  try {
+    if (mode === 'demo') storage?.setItem(DEMO_KEY, '1')
+    else if (mode === 'live') storage?.removeItem(DEMO_KEY)
+    return mode === 'demo' || (mode !== 'live' && storage?.getItem(DEMO_KEY) === '1')
+  } catch {
+    return mode === 'demo'
+  }
+}
+
+// Passes bought in this tab, by the events they cover: one Drop event, or every stop of a Crawl Pass.
+const PAID_KEY = 'flyer.demoPaid'
+const MAX_PAID = 200
+export interface DemoPass { itemType: BiltItemType; itemId: string; title: string }
+export type DemoPaid = Readonly<Record<string, DemoPass>>
+
+function parsePass(raw: unknown): DemoPass | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const { itemType, itemId, title } = raw as Record<string, unknown>
+  if (itemType !== 'drop' && itemType !== 'crawl') return null
+  const id = text(itemId)
+  const name = text(title)
+  return id && name ? { itemType, itemId: id, title: name } : null
+}
+
+export function loadDemoPaid(storage: DemoStorage | undefined = tabStorage()): DemoPaid {
+  try {
+    const raw: unknown = JSON.parse(storage?.getItem(PAID_KEY) ?? '{}')
+    if (typeof raw !== 'object' || raw === null) return {}
+    const entries = Object.entries(raw).slice(0, MAX_PAID).map(([k, v]) => [k, parsePass(v)] as const)
+    return Object.fromEntries(entries.filter((e): e is readonly [string, DemoPass] => e[1] !== null))
+  } catch {
+    // Bad JSON or blocked storage: show no passes rather than break the card.
+    return {}
+  }
+}
+
+export function addDemoPaid(
+  paid: DemoPaid, flyerIds: string[], pass: DemoPass, storage: DemoStorage | undefined = tabStorage(),
+): DemoPaid {
+  const added = Object.fromEntries(flyerIds.map((id) => [id, pass]))
+  const next: DemoPaid = Object.fromEntries(Object.entries({ ...paid, ...added }).slice(-MAX_PAID))
+  try {
+    storage?.setItem(PAID_KEY, JSON.stringify(next))
+  } catch {
+    // Blocked storage: keep the passes for this visit only.
+  }
+  return next
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BILT_DISCONNECTED, confirmBiltCheckout, confirmBiltPurchase, loadBiltMemberContext, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
+import { BILT_DISCONNECTED, addDemoPaid, confirmBiltCheckout, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, loadDemoPaid, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
 
 const partner = (n: number) => ({ name: `Spot ${n}`, neighborhood: 'Lower East Side', offer: '3x points', url: `https://www.bilt.com/rewards/merchant/${n}` })
 
@@ -74,4 +74,48 @@ test('confirmBiltPurchase sends the exact item and requires an explicit match an
   for (const status of ['OPEN', 'CANCELLED', 'EXPIRED', 'REVERSED']) {
     assert.equal(await confirm({ status, matched: true }), false)
   }
+})
+
+function memoryStorage() {
+  const m = new Map<string, string>()
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+}
+
+test('demoCheckoutEnabled is off by default and remembers ?checkout=demo for the tab', () => {
+  const tab = memoryStorage()
+  assert.equal(demoCheckoutEnabled('', tab), false)
+  assert.equal(demoCheckoutEnabled('?flyer=f1', tab), false)
+  assert.equal(demoCheckoutEnabled('?checkout=demo', tab), true)
+  assert.equal(demoCheckoutEnabled('', tab), true)
+  assert.equal(demoCheckoutEnabled('?checkout=live', tab), false)
+  assert.equal(demoCheckoutEnabled('', tab), false)
+})
+
+test('demoCheckoutEnabled works without storage and when storage throws', () => {
+  assert.equal(demoCheckoutEnabled('?checkout=demo', undefined), true)
+  assert.equal(demoCheckoutEnabled('', undefined), false)
+  const blocked = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => {} }
+  assert.equal(demoCheckoutEnabled('?checkout=demo', blocked), true)
+  assert.equal(demoCheckoutEnabled('', blocked), false)
+})
+
+test('addDemoPaid records covered events and loadDemoPaid reads them back', () => {
+  const tab = memoryStorage()
+  assert.deepEqual(loadDemoPaid(tab), {})
+  const drop = { itemType: 'drop' as const, itemId: 'f1', title: 'Drop' }
+  const crawl = { itemType: 'crawl' as const, itemId: 'c1', title: 'Crawl' }
+  const after = addDemoPaid(addDemoPaid({}, ['f1'], drop, tab), ['s1', 's2', 's3'], crawl, tab)
+  assert.deepEqual(after, { f1: drop, s1: crawl, s2: crawl, s3: crawl })
+  assert.deepEqual(loadDemoPaid(tab), after)
+})
+
+test('loadDemoPaid ignores bad passes and survives bad JSON or no storage', () => {
+  const tab = memoryStorage()
+  const good = { itemType: 'drop', itemId: 'f1', title: 'T' }
+  tab.setItem('flyer.demoPaid', JSON.stringify({ a: good, b: { ...good, itemType: 'vip' }, c: { ...good, title: '' }, d: 'drop' }))
+  assert.deepEqual(loadDemoPaid(tab), { a: good })
+  tab.setItem('flyer.demoPaid', '{oops')
+  assert.deepEqual(loadDemoPaid(tab), {})
+  assert.deepEqual(loadDemoPaid(undefined), {})
+  assert.deepEqual(addDemoPaid({}, ['x'], { itemType: 'drop', itemId: 'x', title: 'T' }, undefined), { x: { itemType: 'drop', itemId: 'x', title: 'T' } })
 })
