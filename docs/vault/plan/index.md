@@ -156,7 +156,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | N | P0 | B4 purchase check ∥ B3 offers ∥ F12 stacks and icons | Done locally with D10. Hosted payment pending |
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
-| | Q | P0 | T1 integration and release checks | Local checks underway. Live staging pending |
+| | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 
 D10 expands local data after F12. Production seeding stays deferred. Keep the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) outside the release path.
