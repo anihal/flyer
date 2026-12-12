@@ -31,3 +31,8 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
   - **Problem:** `flyer-nyc.netlify.app` served a "Login Redirect" page with HTTP 401.
   - **Cause:** The team default turns on team-login protection (`sso_login: true`) for new projects.
   - **Fix:** Set Project configuration → Project visibility → Production and Deploy Preview to Public. Check with `npx netlify-cli api getSite`.
+
+- **2026-12-11 | `netlify env:import` prints every secret**
+  - **Problem:** `npx netlify-cli env:import .env` printed all values, including `SUPABASE_SERVICE_ROLE_KEY` and `BILT_CHECKOUT_CLIENT_SECRET`, into the terminal and the session transcript.
+  - **Cause:** The CLI shows an "Imported environment variables" table with values.
+  - **Fix:** Do not run it where output is logged, recorded, or screenshotted. Check with `npx netlify-cli env:list`, which shows names only. Rotate any key that a shared log exposes.
