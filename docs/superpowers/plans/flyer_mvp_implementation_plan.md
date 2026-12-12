@@ -35,6 +35,7 @@
 - Never put `BILT_CHECKOUT_CLIENT_SECRET`, Bilt MCP access or refresh tokens, or real Bilt member account data in front-end code, git commits, logs, or screenshots.
 - Respect Bilt Member MCP limits: 60 tool calls/min per member, and access tokens expire after 15 min. Do not use tight polling loops.
 - Add zero new Supabase tables for the Bilt track. Reuse `flyers.boosted`, `crawls`, `friendships`, and `FilterBar`.
+- At the end of every wave/sprint, update `docs/vault/sessions/YYYY-MM-DD.md` (plus `decisions.md` / `overview.md` if anything changed) before starting the next wave.
 
 ## Review Focus
 
@@ -157,6 +158,8 @@ Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wav
 - [ ] **Step 4:** Run `node -e "import('./src/lib/geo.ts').then(m => console.log(m.MAP_STYLE_URL))"`. Expected: the CARTO URL, no TypeError.
 - [ ] **Step 5:** Run `npx tsc -b` and `npm run lint`. Expected: both pass.
 - [ ] **Step 6:** Commit: `git add tsconfig.app.json tsconfig.node.json src/lib/geo.ts` → "Typecheck tests and functions; make geo.ts Node-safe".
+
+- [x] **Phase-exit vault update** (2026-12-11, `docs/vault/sessions/2026-12-11.md`)
 
 ---
 
@@ -491,6 +494,8 @@ export interface FlyerData {
   - `/?flyer=bogus` shows "That flyer has ended".
 - [ ] **Step 6:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FlyerCard.tsx src/components/Avatar.tsx src/App.tsx` → "Add flyer card with share and deep link".
 
+- [ ] **Phase-exit vault update**
+
 ---
 
 ## S2 — The full Bilt slice end to end, then posting and schema
@@ -700,6 +705,8 @@ export interface FlyerData {
   - Expected: an open card for an expired flyer closes with "That one just ended".
 - [ ] **Step 3:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FlyerMap.tsx` → "Fade out ended flyers on tick".
 
+- [ ] **Phase-exit vault update**
+
 ---
 
 ## S3 — Supabase and live web
@@ -895,6 +902,8 @@ expiryCutoffs(now: Date): { web: string; user: string }
   - The same POST with `-H "x-ingest-secret: $INGEST_SECRET"` → JSON with `"errors":[]`.
 - [ ] **Step 4:** Commit: `git add netlify/functions/ingest-now.mts` → "Add secret-guarded manual ingest trigger".
 
+- [ ] **Phase-exit vault update**
+
 ---
 
 ## S4 — Polish, docs, stretch
@@ -956,12 +965,14 @@ expiryCutoffs(now: Date): { web: string; user: string }
 - [ ] **Step 3:** The profile shows the badges as stamps: "LES regular · 2 nights".
 - [ ] **Step 4:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/lib/rewards.ts src/lib/rewards.test.ts src/components/ProfileSheet.tsx` → "Add neighborhood show-up badges".
 
+- [ ] **Phase-exit vault update**
+
 ---
 
 ## S5 — Ship
 
 ### Task N10: Prod deploy and submission  (S5 wave M, P0, depends on: all)
-**Files:** Create `docs/vault/sessions/2026-12-13-submit.md`.
+**Files:** Create or append to `docs/vault/sessions/2026-12-13.md`.
 
 - [ ] **Step 1:** Check the environment and deploy:
   - Run `npx netlify-cli env:list` and confirm all 11 names (10 if `BILT_CHECKOUT_API_URL` uses its default).
@@ -993,7 +1004,9 @@ Record the Bilt shots with staging data and the demo member only. Blur any real 
   - Bilt bonus, "What's Missing from Bilt MCP & Checkout": (1) production web OAuth redirect URIs or a web SDK beyond `localhost:45454`, (2) a link from MCP member identity to Checkout for member checkout and pay-with-points, (3) multi-merchant neighborhood catalogs for one-tap multi-stop crawls.
   - Demo, video, and repo URLs, and the team.
   - Submit by 7:30am.
-- [ ] **Step 8:** Write the session log and commit it: `git add docs/vault/sessions/2026-12-13-submit.md` → "Log prod deploy and submission".
+- [ ] **Step 8:** Append the S5 entry to the session log and commit it: `git add docs/vault/sessions/2026-12-13.md` → "Log prod deploy and submission".
+
+- [ ] **Phase-exit vault update**
 
 ---
 

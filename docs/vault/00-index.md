@@ -13,7 +13,7 @@ Agent memory for coding agents. Read [[using]] first. This is not a team wiki.
 - [[playbooks/migrations]]
 
 ## Folders
-- `sessions/` — One log per milestone (sprint end, deploy, merged feature): `YYYY-MM-DD-<topic>.md`
+- `sessions/` — One file per day, one entry per milestone (wave end, sprint end, deploy, merged feature): `YYYY-MM-DD.md`
 - `evals/cases/` — Deferred. Only for an agent failure that occurs twice: `NNN-<slug>.md`
 - `_templates/` — Copy a template to start a new note
 

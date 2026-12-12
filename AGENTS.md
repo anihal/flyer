@@ -58,9 +58,20 @@ End each non-trivial task with: what changed, commands and results, what is not 
 `docs/vault/` is agent memory, kept as an Obsidian vault. [docs/vault/using.md](docs/vault/using.md) has the full rules.
 
 - At session start, read `docs/vault/00-index.md` and `docs/vault/gotchas.md`.
-- Write a session log only at a milestone: a sprint end, a deploy, or a feature merge.
+- Write a session log only at a milestone: a wave end, a sprint end, a deploy, or a feature merge.
 - Add each non-obvious bug fix to `gotchas.md`. Add each architecture choice to `decisions.md`.
 - Write an eval case only when the same agent failure occurs a second time.
+
+### Phase-exit gate
+
+The lead session MUST update `docs/vault/` at the end of each wave or sprint. Do not start the next wave before this update.
+
+1. Append an entry to `docs/vault/sessions/YYYY-MM-DD.md`. Create the file if it does not exist.
+2. In the entry, write the wave or sprint, the tasks shipped, the key files, the verification results, and the next wave.
+3. Update `docs/vault/decisions.md` if a contract, API, or architecture decision changed.
+4. Update `docs/vault/overview.md` if you added entry points, env vars, or live endpoints.
+5. Commit the vault changes at the end of the wave, or in the last task commit of the wave.
+6. Tick the `Phase-exit vault update` checkbox for the sprint in the plan.
 
 ## Subagents
 
