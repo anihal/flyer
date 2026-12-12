@@ -73,7 +73,7 @@ const ACTIVE_ROWS: readonly Row[] = [
   ['Rooftop Countdown Party', 'party', 40.758, -73.9855, 'W 44th St & 7th Ave', 120, 300, 'Skyline views and a live DJ.', false],
   ['Chelsea Gallery Late Hours', 'art', 40.7462, -73.995, 'W 27th St & 7th Ave', 100, 240, 'Three galleries stay open late with free entry.', false],
   ['Garment Row Pop-Up Showroom', 'popup', 40.751, -73.9875, 'Broadway & W 36th St', 150, 270, 'Prototype jackets and shoes before launch.', false],
-  ['Late Set Comedy Cellar', 'comedy', 40.7525, -73.9935, 'W 35th St & 8th Ave', 180, 300, 'Midnight sets from road-tested comics.', false],
+  ['Late Set Comedy Loft', 'comedy', 40.7525, -73.9935, 'W 35th St & 8th Ave', 180, 300, 'Midnight sets from road-tested comics.', false],
 ]
 
 // Past rows, one per previous night: title, vibe, lat, lng, address, description.

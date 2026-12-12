@@ -71,14 +71,16 @@ export function isStartingSoon(f: Flyer, now: Date, withinMin = 60): boolean {
   return untilStart > 0 && untilStart <= withinMin * MS_PER_MIN
 }
 
+// Rounds up so "in 1 min" shows until the start, and pin and card always agree.
+export function minutesUntilStart(f: Flyer, now: Date): number {
+  return Math.ceil((Date.parse(f.starts_at) - now.getTime()) / MS_PER_MIN)
+}
+
 export function formatWindow(f: Flyer, now: Date): string {
   if (!isActive(f, now)) return 'Ended'
   const end = new Date(f.ends_at)
   if (isHappeningNow(f, now)) return `Now · until ${formatClock(end)}`
   const range = `${formatClock(new Date(f.starts_at))}–${formatClock(end)}`
-  if (isStartingSoon(f, now)) {
-    const mins = Math.ceil((Date.parse(f.starts_at) - now.getTime()) / MS_PER_MIN)
-    return `in ${mins} min · ${range}`
-  }
+  if (isStartingSoon(f, now)) return `in ${minutesUntilStart(f, now)} min · ${range}`
   return `Later · ${range}`
 }

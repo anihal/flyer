@@ -2,8 +2,7 @@
 
 export type LngLat = { lng: number; lat: number }
 
-// Fallback when geolocation is denied. Approximate Midtown point.
-// TODO: replace with the exact Bilt HQ coordinates once confirmed on site.
+// Fallback when geolocation is denied. Approximate Midtown point (kept on purpose, see plan Contract).
 export const FALLBACK_LOCATION: LngLat = { lng: -73.9897, lat: 40.7506 }
 export const MANHATTAN_CENTER: LngLat = { lng: -73.9857, lat: 40.7484 }
 

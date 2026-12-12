@@ -13,6 +13,7 @@ interface Saved {
   name: string | null
   flyers: Flyer[]
   rsvps: Rsvp[]
+  night: string | null // nightKey when saved. Older saves have none.
 }
 
 function isSaved(v: unknown): v is Saved {
@@ -33,7 +34,8 @@ function readSaved(): Saved | null {
       // A blob: URL dies with the page, so drop it to avoid a broken image.
       f.image_url?.startsWith('blob:') ? { ...f, image_url: null } : f,
     )
-    return { name: data.name, flyers, rsvps: data.rsvps }
+    const night = typeof (data as { night?: unknown }).night === 'string' ? (data as { night: string }).night : null
+    return { name: data.name, flyers, rsvps: data.rsvps, night }
   } catch {
     return null // Corrupt saved data: start clean.
   }
@@ -49,9 +51,12 @@ function writeSaved(saved: Saved): void {
 }
 
 // A saved list replaces the seed's RSVPs of mine, so removals survive a reload.
-function initialRsvps(seedRsvps: Rsvp[], saved: Saved | null): Rsvp[] {
+// Seed flyers keep their ids but move to each new night, so a save from an earlier
+// night keeps only RSVPs on my own flyers. Otherwise a rehearsal RSVP inflates the streak.
+function initialRsvps(seedRsvps: Rsvp[], saved: Saved | null, tonight: string, seedFlyerIds: Set<string>): Rsvp[] {
   if (!saved) return seedRsvps
-  return [...seedRsvps.filter((r) => r.user_id !== DEMO_ME_ID), ...saved.rsvps]
+  if (saved.night === tonight) return [...seedRsvps.filter((r) => r.user_id !== DEMO_ME_ID), ...saved.rsvps]
+  return [...seedRsvps, ...saved.rsvps.filter((r) => !seedFlyerIds.has(r.flyer_id))]
 }
 
 function buildUserFlyer(input: NewFlyer, photo?: File): Flyer {
@@ -99,7 +104,9 @@ export function createLocalBackend(now: Date = new Date()): Backend {
   const saved = readSaved()
   const flyers: Flyer[] = [...seed.flyers, ...(saved?.flyers ?? [])]
   const myFlyerIds = new Set((saved?.flyers ?? []).map((f) => f.id))
-  let rsvps: Rsvp[] = initialRsvps(seed.rsvps, saved)
+  const tonight = nightKey(now)
+  const seedFlyerIds = new Set(seed.flyers.map((f) => f.id))
+  let rsvps: Rsvp[] = initialRsvps(seed.rsvps, saved, tonight, seedFlyerIds)
   let me: User = { ...seed.users.find((u) => u.id === DEMO_ME_ID)!, name: saved?.name ?? 'You' }
   const listeners = new Set<(e: BackendEvent) => void>()
 
@@ -108,6 +115,7 @@ export function createLocalBackend(now: Date = new Date()): Backend {
       name: me.name === 'You' ? null : me.name,
       flyers: flyers.filter((f) => myFlyerIds.has(f.id)),
       rsvps: rsvps.filter((r) => r.user_id === DEMO_ME_ID),
+      night: tonight,
     })
   const emit = (e: BackendEvent): void => listeners.forEach((l) => l(e))
   const friendIds = (): string[] => [

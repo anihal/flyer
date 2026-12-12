@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatWindow, isActive, isHappeningNow, isStartingSoon, nightKey, nyDateParts } from './time.ts'
+import { formatWindow, isActive, isHappeningNow, isStartingSoon, minutesUntilStart, nightKey, nyDateParts } from './time.ts'
 import type { Flyer } from './types.ts'
 
 // Fixed -05:00 offset on 2026-12-11 keeps the tests identical in any machine timezone.
@@ -92,4 +92,11 @@ test('a flyer that crosses midnight stays active and keeps its night', () => {
   assert.equal(isActive(f, now), true)
   assert.equal(isHappeningNow(f, now), true)
   assert.equal(nightKey(now), '2026-12-11')
+})
+
+test('minutesUntilStart rounds up so pin and card agree', () => {
+  assert.equal(minutesUntilStart(fl('21:00', '23:00'), at('20:35')), 25)
+  // 22 min 20 s before the start reads 23, never 22 or 0.
+  assert.equal(minutesUntilStart(fl('21:00', '23:00'), new Date('2026-12-11T20:37:40-05:00')), 23)
+  assert.equal(minutesUntilStart(fl('21:00', '23:00'), new Date('2026-12-11T20:59:40-05:00')), 1)
 })
