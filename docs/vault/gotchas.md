@@ -36,3 +36,13 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
   - **Problem:** `npx netlify-cli env:import .env` printed all values, including `SUPABASE_SERVICE_ROLE_KEY` and `BILT_CHECKOUT_CLIENT_SECRET`, into the terminal and the session transcript.
   - **Cause:** The CLI shows an "Imported environment variables" table with values.
   - **Fix:** Do not run it where output is logged, recorded, or screenshotted. Check with `npx netlify-cli env:list`, which shows names only. Rotate any key that a shared log exposes.
+
+- **2026-12-11 | Map pins drew over the UI**
+  - **Problem:** Pins (z-index 10–30) painted over the wordmark, the error banner, and the z-20 flyer card.
+  - **Cause:** `.maplibregl-map` is `position: relative` with no z-index, so marker z-indexes join the page's root stacking context.
+  - **Fix:** Wrap `FlyerMap` in `<div className="absolute inset-0 isolate">` in `App.tsx`. Overlays then need no z-index race with pins.
+
+- **2026-12-11 | Rehearsal RSVPs inflated the next night's streak**
+  - **Problem:** A Friday "I'm going" on a seed flyer still showed on Saturday, and the streak read 4.
+  - **Cause:** Seed flyer ids are fixed, but their times move to each new night. Saved RSVPs were keyed only by flyer id.
+  - **Fix:** `flyer:local:v1` stores `night`. A save from another night keeps only RSVPs on my own flyers.
