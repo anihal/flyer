@@ -2,6 +2,12 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Simulated Bilt Checkout for the demo video**
+  - Bilt's hosted staging page needs a password the team lacks. `?checkout=demo` turns on an in-app sheet for this tab, and `?checkout=live` turns it off. The real redirect stays the default.
+  - The demo still creates the staging session through `/api/bilt-checkout`, but never opens the hosted page. Without staging it uses a local `demo-` session.
+  - The sheet and toasts say "simulated" and "no payment", in Flyer styling with no Bilt branding. Completing it runs the same claim steps as a confirmed return (`applyBiltClaim`) without the server check.
+  - Claims are free RSVPs and crawl joins, so skipping the check grants nothing extra. See `src/lib/bilt.ts`, `src/components/DemoCheckoutSheet.tsx`, `src/App.tsx`.
+
 - **2026-12-12 | Tonight’s plan routes events by start time**
   - Combine manually saved events with the user's active Going RSVPs. Keep each event once and prefer its saved dining pairing.
   - Canceling an RSVP leaves manual saves intact. Join friends with Going RSVPs for each event.

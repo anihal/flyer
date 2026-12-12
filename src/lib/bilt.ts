@@ -101,3 +101,38 @@ export function confirmBiltPurchase(
 ): Promise<boolean> {
   return confirmBiltCheckout(sessionId, fetchFn, { itemType, id })
 }
+
+// Simulated checkout for the demo: Bilt's hosted staging page needs a password the team lacks.
+// ?checkout=demo turns it on for this tab, ?checkout=live turns it off. The real path is the default.
+const DEMO_KEY = 'flyer.demoCheckout'
+type DemoStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+function tabStorage(): DemoStorage | undefined {
+  try {
+    return typeof sessionStorage === 'undefined' ? undefined : sessionStorage
+  } catch {
+    return undefined
+  }
+}
+
+export function demoCheckoutEnabled(search: string, storage: DemoStorage | undefined = tabStorage()): boolean {
+  const mode = new URLSearchParams(search).get('checkout')
+  try {
+    if (mode === 'demo') storage?.setItem(DEMO_KEY, '1')
+    else if (mode === 'live') storage?.removeItem(DEMO_KEY)
+    return mode === 'demo' || (mode !== 'live' && storage?.getItem(DEMO_KEY) === '1')
+  } catch {
+    return mode === 'demo'
+  }
+}
+
+export interface DemoCheckoutSession { sessionId: string; staging: boolean }
+
+// Creates the real staging session when it can, but never opens its page. Falls back to a local demo session.
+export async function startDemoBiltCheckout(req: BiltCheckoutRequest, fetchFn: typeof fetch = fetch): Promise<DemoCheckoutSession> {
+  try {
+    return { sessionId: (await startBiltCheckout(req, fetchFn)).sessionId, staging: true }
+  } catch {
+    return { sessionId: `demo-${crypto.randomUUID()}`, staging: false }
+  }
+}
