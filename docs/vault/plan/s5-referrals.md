@@ -1,6 +1,6 @@
 # S5 — Invite & Earn
 
-**Approved · Dec 12, 2026.** Read the [referral contract](./index.md#referral-contract-planned) and the assigned task. Production application stays in RF8.
+**Approved · Dec 12, 2026.** Read the [referral contract](./index.md#referral-contract) and the assigned task. Wave S applied migration 0002. RF8 verified it.
 
 ## Triage before implementation
 
@@ -53,7 +53,7 @@ S applied migration 0002 ahead of publication. RF8 retains live regression check
 
 **Files** · `supabase/migrations/0002_referrals.sql`, `supabase/tests/referrals.sql`, `src/lib/types.ts`.
 
-**Interfaces** · Define ReferralSummary and the three [authenticated RPCs](./index.md#referral-contract-planned). Keep codes separate from committed RSVP attribution.
+**Interfaces** · Define ReferralSummary and the three [authenticated RPCs](./index.md#referral-contract). Keep codes separate from committed RSVP attribution.
 
 - [x] Write isolated SQL tests for two hosts, distinct guests, concurrent acceptance, wrong event, self, existing Going, expired flyers, cancellation, replay and access isolation.
 - [x] Use stable random invite UUIDs per host and occurrence. Enforce one attribution per guest and occurrence. Validate the current start and end against server time.
@@ -149,10 +149,10 @@ S applied migration 0002 ahead of publication. RF8 retains live regression check
 
 **Interfaces** · Consume caller summaries and RF2 scores. Keep the wallet inside Profile, separate from real points and saved events.
 
-- [ ] Run `node --test src/lib/{referralRewards,saved,rewards}.test.ts`. Check empty, pending, unavailable, revoked, mixed guest and host activity, and the retention boundary.
-- [ ] Show recent total, event-level breakdown, active guest count and next bonus. Explain that demo points cannot be redeemed and expire with retained activity.
-- [ ] Verify and run Mobile with disconnected and fictional connected snapshots. Check Profile stamps, saved items and offers remain reachable.
-- [ ] Commit `Show recent simulated rewards separately from Bilt loyalty`.
+- [x] Run `node --test src/lib/{referralRewards,saved,rewards}.test.ts`. Check empty, pending, unavailable, revoked, mixed guest and host activity, and the retention boundary.
+- [x] Show recent total, event-level breakdown, active guest count and next bonus. Explain that demo points cannot be redeemed and expire with retained activity.
+- [x] Verify and run Mobile with disconnected and fictional connected snapshots. Check Profile stamps, saved items and offers remain reachable.
+- [x] Commit `Show recent simulated rewards separately from Bilt loyalty`.
 
 ### RF8 · Validate and apply the approved migration (S5 T, P1)
 
@@ -162,14 +162,14 @@ S applied migration 0002 ahead of publication. RF8 retains live regression check
 
 **Interfaces** · Existing linked Flyer project, migration 0002 only. Keep existing credentials private. S handled the D10 seed and production automation separately.
 
-- [ ] Repeat isolated SQL tests and Verify. Compare the linked reference with configured Flyer URLs without printing values. Verify the operator session.
+- [x] Repeat isolated SQL tests and Verify. Compare the linked reference with configured Flyer URLs without printing values. Verify the operator session.
 - [x] Completed in S. Follow the playbook dry run with `--skip-vault`. Stop on target drift, unexpected pending migrations or failed tests. Apply only the reviewed change.
-- [ ] Verify grants and caller isolation. With isolated test profiles, check one accepted RSVP, two competing hosts, both wallets, refresh, cancellation, replay and unaffected regular RSVPs.
-- [ ] Prefer rollback-only test transactions. Obtain separate permission for persistent production fixtures beyond the approved migration. Keep real accounts and screenshots out of these tests.
-- [ ] Run Mobile and verify existing P0 paths during RPC failure. If the release fails, keep the prior app and disable affected features. Never drop data to roll back.
-- [ ] Commit `Record referral migration verification and release limitations`.
+- [x] Verify grants and caller isolation. With isolated test profiles, check one accepted RSVP, two competing hosts, both wallets, refresh, cancellation, replay and unaffected regular RSVPs.
+- [x] Prefer rollback-only test transactions. Obtain separate permission for persistent production fixtures beyond the approved migration. Keep real accounts and screenshots out of these tests.
+- [x] Run Mobile and verify existing P0 paths during RPC failure. If the release fails, keep the prior app and disable affected features. Never drop data to roll back.
+- [x] Commit `Record referral migration verification and release limitations`.
 
-- [ ] **Phase-exit vault update** for T.
+- [x] **Phase-exit vault update** for T.
 
 ## U — Optional passport
 

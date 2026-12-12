@@ -25,6 +25,7 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 
 ## Key entry points
 - Wave R adds `src/lib/{inviteLinks,referralRewards,localInvites}.ts` and `src/lib/backend/referrals.ts`. The backend methods are lazy. Wave S added InvitePanel, useReferrals and sponsored discovery.
+- Profile renders `src/components/RewardsWallet.tsx`. It scores the caller’s current referral summaries separately from Bilt and drops events seven days after they end.
 - `supabase/migrations/0002_referrals.sql` defines private invitation records and authenticated RPCs. Applied in Wave S after dry run. Verified role grants.
 - `src/components/FriendsSheet.tsx` lists friends’ active posts and Going plans. `src/state/useBookmarks.ts` stores device bookmarks for FlyerCard and ProfileSheet independently of RSVPs.
 - `src/components/DiscoveryControls.tsx` filters visible flyers by text, neighborhood and vibe. `ForYou.tsx` ranks three filtered picks using `src/lib/recommendations.ts`.

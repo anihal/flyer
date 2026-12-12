@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { FocusEvent } from 'react'
 import type { BiltMemberContext } from '../lib/bilt.ts'
 import { neighborhoodBadges } from '../lib/rewards.ts'
-import type { Flyer, User } from '../lib/types.ts'
+import type { Flyer, ReferralSummary, User } from '../lib/types.ts'
 import { formatWindow } from '../lib/time.ts'
 import { SavedFlyers } from './SavedFlyers.tsx'
+import { RewardsWallet } from './RewardsWallet.tsx'
 import { Avatar } from './Avatar.tsx'
 
 interface ProfileSheetProps {
+  referrals: ReferralSummary[] | null | undefined
+  now: Date
   me: User
   streak: number
   nightsOut: number
@@ -21,10 +24,8 @@ interface ProfileSheetProps {
   onClose(): void
 }
 
-export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyers, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
-  // One clock read per open is enough for start-time labels.
-  const [now] = useState(() => new Date())
 
   // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
   const onCloseRef = useRef(onClose)
@@ -103,6 +104,8 @@ export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, sav
           ))}
         </ul>
       )}
+
+      <RewardsWallet rows={referrals} now={now} />
 
       <SavedFlyers flyers={savedFlyers} memoryOnly={memoryOnly} now={now} onSelect={onSelectSaved} />
 

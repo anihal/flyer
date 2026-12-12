@@ -46,6 +46,10 @@ Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer verifies the se
 
 Find a flyer, go out and post your own. Friends see an in-app banner and can join you. The profile counts consecutive NYC nights with a “Going” RSVP. Neighborhood stamps count distinct nights once events start. A second night earns a regular stamp.
 
+Open **Invite & Earn** on a flyer. A guest’s first eligible Going RSVP through the invite earns both people 25 demo points each. Fictional sponsored events award 50 each. Hosts earn base points for up to five guests, plus 50 at three and another 100 at five.
+
+Check **Profile → Flyer demo rewards** for recent activity. Canceling removes both awards. Rejoining earns nothing. Points expire with activity within seven days after the event. They have no cash value and cannot be redeemed or transferred to Bilt. In local mode, use **Simulate guest RSVP** and **Undo** on one device.
+
 ### String / live web
 
 NYC Open Data supplies permits and NYC Planning GeoSearch finds coordinates. Both the permit source and String implement [EventSource](netlify/functions/lib/sources/types.ts). Production enables both sources. For local ingestion, set `STRING_API_KEY` to add String search and extraction. String takes priority when URLs match.
@@ -71,12 +75,12 @@ Open [localhost:5173](http://localhost:5173) for 100 fictional active events, ei
 
 ## Run with Supabase
 
-Use a fresh project. The migration changes the schema and each seed run moves demo events to tonight.
+Use a fresh project. The migrations change the schema and each seed run moves demo events to tonight.
 
 1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env`. Set all four Supabase variables for the same project.
 3. Enable anonymous sign-ins in Supabase Auth.
-4. Apply [the initial migration](supabase/migrations/0001_init.sql) in the Supabase SQL editor.
+4. Apply [the initial migration](supabase/migrations/0001_init.sql) and then [the referral migration](supabase/migrations/0002_referrals.sql) in the Supabase SQL editor.
 5. Run `node --env-file=.env scripts/seed.ts`.
 6. Start `npx netlify-cli dev` and open [localhost:8888](http://localhost:8888).
 

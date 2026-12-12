@@ -16,8 +16,8 @@
 2. Give a subagent only the Contract section it needs and its single task block.
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
-**Current** · Wave R passed locally. [Wave S](./s5-referrals.md#s--invite-squad-and-sponsored-discovery) is next. The [Q baseline](./s5-features.md#wave-q--integration-and-release) passed locally. Live checks remain open.
-Run final Q checks after T or optional U. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
+**Current** · Wave T passed locally and in a rollback-only Supabase check. U stays deferred.
+Resume [Q verification](./s5-features.md#wave-q--integration-and-release) on the release candidate. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
 
 
 ## Global Constraints
@@ -44,7 +44,7 @@ Run final Q checks after T or optional U. Resume [N10](./s4-s5.md#s5--ship) only
 - Do not use the NYC Parks JSON feed: its robots.txt disallows `/xml/` and `*json`.
 - Never put `BILT_CHECKOUT_CLIENT_SECRET`, Bilt MCP access or refresh tokens, or real Bilt member account data in front-end code, git commits, logs, or screenshots.
 - Respect Bilt Member MCP limits: 60 tool calls/min per member, and access tokens expire after 15 min. Do not use tight polling loops.
-- Keep Member MCP and Checkout free of new tables. The user approved an isolated Flyer referral migration on Dec 12. See the [planned contract](#referral-contract-planned).
+- Keep Member MCP and Checkout free of new tables. The user approved an isolated Flyer referral migration on Dec 12. See the [referral contract](#referral-contract).
 - At the end of every wave/sprint, update `docs/vault/sessions/YYYY-MM-DD.md` (plus `decisions.md` / `overview.md` if anything changed) before starting the next wave.
 
 ## Review Focus
@@ -121,7 +121,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 | Production automation | `.github/workflows/deploy.yml` uses the Actions secret `NETLIFY_AUTH_TOKEN`. `scripts/demoWindow.ts` and `netlify/functions/renew-demo.mts` maintain the approved catalog separately. |
 | Referral storage | `supabase/migrations/0002_referrals.sql`, `supabase/tests/referrals.sql`, `src/lib/backend/{types,local,supabase,referrals}.ts` |
 | Referral logic | `src/lib/{types,inviteLinks,referralRewards,localInvites,share}.ts`, adjacent Node tests, `src/state/useReferrals.ts` |
-| Referral UI (wallet pending) | `src/components/{InvitePanel,RewardsWallet,FlyerCard,FlyerPin,ProfileSheet,DiscoveryControls}.tsx`, `src/lib/discovery.ts` |
+| Referral UI | `src/components/{InvitePanel,RewardsWallet,FlyerCard,FlyerPin,ProfileSheet,DiscoveryControls}.tsx`, `src/lib/discovery.ts` |
 | Docs | `.env.example`, `README.md` |
 | S5 logic and matching tests | `src/lib/{partnerOffers,pinGroups,discovery,recommendations,friendActivity,saved}.ts` and adjacent `.test.ts` files |
 | S5 UI | `src/components/{PinChooser,DiscoveryControls,ForYou,FriendsSheet,SavedFlyers}.tsx` plus existing UI listed above |
@@ -177,12 +177,12 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
 | **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Done. Migration applied in S |
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Done. Includes production automation and demo renewal |
-| | T | P1 | RF7 demo wallet → RF8 release checks | Next, target Sat 9pm |
+| | T | P1 | RF7 demo wallet → RF8 release checks | Done locally. Live rollback passed. Wallet publication pending |
 | | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
-| **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Reserve Sat 10pm–Sun 2am |
+| **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Next, reserve Sat 10pm–Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 
-D10 expands local data after F12. Production seeding stays deferred. Keep the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) outside the release path.
+D10 expands local data after F12. Wave S seeded the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) in production with separate approval.
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
