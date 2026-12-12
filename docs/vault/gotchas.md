@@ -2,6 +2,10 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | A completed Checkout could grant a different item**
+  - The redirect supplied the target while the server checked only status. Read the original order from the authenticated session and compare both type and ID.
+  - Keep the internal redirect order ID out of this comparison. See `netlify/functions/lib/biltCheckout.test.ts`.
+
 - **2026-12-12 | Production pins appeared over a blank basemap**
   - Vite omitted the worker because MapLibre builds the filename dynamically. Dev worked with the existing pre-bundling exclusion.
   - Import the worker module with `?url` in `FlyerMap.tsx`. Call `setWorkerUrl` before creating the map.

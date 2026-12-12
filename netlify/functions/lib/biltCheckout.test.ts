@@ -164,3 +164,69 @@ test('a non-JSON Bilt success body returns 502', async () => {
   assert.equal(res.status, 502)
   assert.equal(await res.text(), JSON.stringify({ error: 'Bilt Checkout is unavailable' }))
 })
+
+test('purchase verification matches the original order for a drop or crawl with underscores', async () => {
+  for (const itemType of ['drop', 'crawl'] as const) {
+    const item = { itemType, id: 'night_42' }
+    const { calls, fn } = fakeFetch(openSession)
+    await createBiltCheckout({ ...item, title: 'Night out' }, env, fn)
+    const { orderId } = JSON.parse(String(calls[1].init.body))
+    const read = fakeFetch(() => json(200, { data: { sessionId: SESSION_ID, status: 'COMPLETED', orderId } }))
+    const result = await getBiltCheckoutStatus(SESSION_ID, env, read.fn, item)
+    assert.equal(result.status, 200)
+    assert.deepEqual(await result.json(), { status: 'COMPLETED', matched: true })
+  }
+})
+
+test('purchase verification rejects a different item, prefix, type, or session and missing or malformed orders', async () => {
+  const item = { itemType: 'drop', id: 'night' }
+  const completed = { sessionId: SESSION_ID, status: 'COMPLETED', orderId: 'flyer_drop_night_1797091200000' }
+  for (const change of [
+    { orderId: 'flyer_drop_other_1797091200000' }, { orderId: 'flyer_drop_night_42_1797091200000' },
+    { orderId: 'flyer_crawl_night_1797091200000' }, { orderId: 'flyer_drop_night_invalid' },
+    { orderId: undefined }, { sessionId: undefined }, { sessionId: crypto.randomUUID() },
+  ]) {
+    const { fn } = fakeFetch(() => json(200, { data: { ...completed, ...change } }))
+    const result = await getBiltCheckoutStatus(SESSION_ID, env, fn, item)
+    assert.equal(result.ok, false)
+    assert.ok(!(await result.text()).includes('COMPLETED'))
+  }
+})
+
+test('a missing or invalid purchase target fails before contacting Bilt', async () => {
+  const { calls, fn } = fakeFetch(openSession)
+  for (const item of [{ itemType: null, id: null }, { itemType: 'drop', id: '' }, { itemType: 'ticket', id: 'x' }]) {
+    assert.equal((await getBiltCheckoutStatus(SESSION_ID, env, fn, item)).status, 400)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('an unused expired launch retries once with the same session, key and request body', async () => {
+  const expired = { sessionId: SESSION_ID, status: 'OPEN', launchCode: 'old', launchCodeExpiresAt: '2020-01-01T00:00:00Z' }
+  const renewed = { ...expired, launchCode: 'fresh', launchCodeExpiresAt: new Date(Date.now() + 300000).toISOString() }
+  for (const retry of [renewed, expired, { ...renewed, sessionId: crypto.randomUUID() }, { ...renewed, status: 'CANCELLED' }]) {
+    let attempt = 0
+    const { calls, fn } = fakeFetch(() => json(200, { data: attempt++ === 0 ? expired : retry }))
+    const result = await createBiltCheckout({ itemType: 'drop', id: 'x', title: 'T' }, env, fn)
+    assert.equal(calls.length, 3)
+    assert.equal(calls[1].init.body, calls[2].init.body)
+    assert.deepEqual(calls[1].init.headers, calls[2].init.headers)
+    if (retry === renewed) {
+      assert.equal(result.status, 200)
+      assert.deepEqual(await result.json(), {
+        sessionId: SESSION_ID, checkoutUrl: `https://staging.biltrewards.com/checkout/${SESSION_ID}#launchCode=fresh`,
+      })
+    } else {
+      assert.equal(result.status, 502)
+    }
+  }
+})
+
+test('a closed session cannot renew an expired launch', async () => {
+  const { calls, fn } = fakeFetch(() => json(200, { data: {
+    sessionId: SESSION_ID, status: 'COMPLETED', launchCode: 'old', launchCodeExpiresAt: '2020-01-01T00:00:00Z',
+  } }))
+  const result = await createBiltCheckout({ itemType: 'crawl', id: 'x', title: 'T' }, env, fn)
+  assert.equal(result.status, 502)
+  assert.equal(calls.length, 2)
+})

@@ -4,6 +4,8 @@ import { formatClock, isActive } from '../lib/time.ts'
 
 interface CrawlPanelProps {
   crawl: Crawl
+  crawls: Crawl[]
+  onChangeCrawl(id: string): void
   stops: CrawlStop[]
   flyers: Flyer[]
   now: Date
@@ -14,7 +16,7 @@ interface CrawlPanelProps {
   onClose(): void
 }
 
-export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onReservePass, onSelectStop, onClose }: CrawlPanelProps) {
+export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, joined, onJoin, onReservePass, onSelectStop, onClose }: CrawlPanelProps) {
   const [pending, setPending] = useState(false)
   const [reserving, setReserving] = useState(false)
   const byId = new Map(flyers.map((f) => [f.id, f]))
@@ -59,7 +61,15 @@ export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onReserv
         ×
       </button>
 
-      <h2 className="pr-12 font-display text-2xl leading-tight">{crawl.title}</h2>
+      <select
+        aria-label="Choose a crawl"
+        className="mr-12 min-h-11 shrink-0 truncate rounded-lg bg-ink px-3 font-display text-base text-volt"
+        value={crawl.id}
+        disabled={pending || reserving}
+        onChange={(event) => onChangeCrawl(event.target.value)}
+      >
+        {crawls.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
 
       <ol className="mt-3 min-h-0 flex-1 overflow-y-auto">
         {sorted.map((s, i) => {

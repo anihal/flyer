@@ -1,7 +1,28 @@
 import { useEffect, useState } from 'react'
-import type { Flyer } from '../lib/types.ts'
-import { pinDelayMs, pinRotationDeg } from '../lib/pinStyle.ts'
+import type { Flyer, Vibe } from '../lib/types.ts'
+import { pinTransform } from '../lib/pinGroups.ts'
+import { pinDelayMs } from '../lib/pinStyle.ts'
 import { isHappeningNow, isStartingSoon, minutesUntilStart } from '../lib/time.ts'
+
+const icons: Record<Vibe, string> = {
+  party: 'M3 21 8 7l9 9-14 5ZM6 13l5 5M13 6l1-4M17 8l4-4M18 12l4-1',
+  music: 'M9 17V5l12-3v12M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-3a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  drinks: 'M2 4h20L12 14 2 4Zm4 4h12m-6 6v7m-5 0h10',
+  food: 'M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 21V3q-5 3-5 11h5',
+  art: 'M12 3a9 9 0 1 0 0 18c4 0-2-7 5-7 7 0 4-11-5-11ZM7 11h.5M11 7h.5M16 9h.5M8 16h.5',
+  popup: 'M3 10 6 3h12l3 7a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM5 13v8h14v-8',
+  shopping: 'M5 8h14l2 13H3L5 8Zm4 2V6a3 3 0 0 1 6 0v4',
+  comedy: 'M3 4q9 4 18 0v7c0 6-6 10-9 11-3-1-9-5-9-11ZM8 10h1m6 0h1M8 14q4 5 8 0',
+  outdoors: 'M12 2 5 11h3l-5 7h18l-5-7h3L12 2Zm0 16v4',
+}
+
+export function VibeIcon({ vibe, className = 'size-3.5 shrink-0' }: { vibe: Vibe; className?: string }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[vibe]} />
+    </svg>
+  )
+}
 
 const MAX_MMSS_MIN = 99
 
@@ -33,10 +54,11 @@ export interface FlyerPinProps {
   selected: boolean
   goingCount: number
   stopNumber?: number
+  groupCount?: number
   onSelect(id: string): void
 }
 
-export default function FlyerPin({ flyer, now, index, selected, goingCount, stopNumber, onSelect }: FlyerPinProps) {
+export default function FlyerPin({ flyer, now, index, selected, goingCount, stopNumber, groupCount = 1, onSelect }: FlyerPinProps) {
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
   const minutes = minutesUntilStart(flyer, now)
@@ -50,14 +72,14 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
   }
 
   // Rotation and scale live on the button because MapLibre owns the transform of the outer marker element.
-  let scale = flyer.boosted ? 1.25 : 1
-  if (selected) scale *= 1.1
-  const rotation = selected ? 0 : pinRotationDeg(flyer.id)
+  const { scale, rotation } = pinTransform(flyer, selected)
+  const stacked = groupCount > 1
 
   return (
     <button
       type="button"
-      aria-label={flyer.title}
+      aria-label={stacked ? `Choose from ${groupCount} flyers including ${flyer.title}, ${flyer.vibe}` : `${flyer.title}, ${flyer.vibe}`}
+      aria-haspopup={stacked ? 'dialog' : undefined}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(flyer.id)
@@ -69,6 +91,16 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
         animationDelay: `${pinDelayMs(index)}ms`,
       }}
     >
+      {stacked && (
+        <>
+          <span aria-hidden="true" className="absolute inset-0 -z-30 translate-x-1 rotate-6 rounded-sm bg-volt shadow" />
+          <span aria-hidden="true" className="absolute inset-0 -z-20 -translate-x-1 -rotate-6 rounded-sm bg-paper shadow" />
+          <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-sm bg-paper shadow" />
+          <span className="absolute -right-3 -bottom-3 z-10 grid h-6 min-w-6 place-items-center rounded-full border-2 border-ink bg-volt px-1 font-display text-xs text-ink shadow">
+            {groupCount}
+          </span>
+        </>
+      )}
       {live && (
         <span
           aria-hidden="true"
@@ -91,8 +123,10 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
           {stopNumber}
         </span>
       )}
-      <span className="line-clamp-2 block font-display text-xs leading-tight">{flyer.title}</span>
-      <span className="mt-1 block font-hand text-xs leading-none text-hot">{flyer.vibe}</span>
+      <span className="line-clamp-2 font-display text-xs leading-tight">{flyer.title}</span>
+      <span className="mt-1 flex items-center gap-1 font-hand text-xs leading-none text-hot">
+        <VibeIcon vibe={flyer.vibe} />{flyer.vibe}
+      </span>
       {flyer.boosted && (
         <span className="mt-1 flex animate-pulse items-center justify-between gap-1 whitespace-nowrap rounded-sm bg-hot px-1 py-0.5 font-display text-[9px] leading-none text-volt">
           <span>Bilt Drop</span>
@@ -102,7 +136,7 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
       {goingCount > 0 && (
         <span
           key={popKey}
-          className={`absolute -bottom-2 -left-2 whitespace-nowrap rounded-full ${popKey > 0 ? 'flyer-badge-pop' : ''} bg-ink px-2 py-0.5 font-display text-[10px] text-paper shadow`}
+          className={`absolute -bottom-3 -left-2 whitespace-nowrap rounded-full ${popKey > 0 ? 'flyer-badge-pop' : ''} bg-ink px-2 py-0.5 font-display text-[10px] text-paper shadow`}
         >
           {goingCount} going
         </span>

@@ -97,18 +97,36 @@ function sessionData(body: unknown): Record<string, unknown> {
   return data as Record<string, unknown>
 }
 
+function launchExpired(session: Record<string, unknown>): boolean {
+  if (session.launchCodeExpiresAt === undefined) return false
+  const expiry = typeof session.launchCodeExpiresAt === 'string' ? Date.parse(session.launchCodeExpiresAt) : NaN
+  if (!Number.isFinite(expiry)) throw new BiltUpstreamError('launch')
+  return expiry <= Date.now()
+}
+
 export async function createBiltCheckout(body: unknown, env: BiltCheckoutEnv, fetchFn: typeof fetch = fetch): Promise<Response> {
   if (!hasCredentials(env)) return reply(500, { error: 'Bilt Checkout is not configured' })
   const req = parseRequest(body)
   if (!req) return reply(400, { error: 'Expected { itemType: "drop" | "crawl", id, title }' })
   try {
     const token = await mintToken(env, fetchFn)
-    const created = await callBilt(fetchFn, 'create', `${env.apiUrl || DEFAULT_API_URL}${SESSIONS_PATH}`, {
+    const init = {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'idempotency-key': crypto.randomUUID(), 'content-type': 'application/json' },
       body: JSON.stringify(sessionBody(req, env.siteOrigin)),
-    })
-    const { sessionId, launchCode } = sessionData(created)
+    }
+    const create = async () => sessionData(await callBilt(fetchFn, 'create', `${env.apiUrl || DEFAULT_API_URL}${SESSIONS_PATH}`, init))
+    let created = await create()
+    const { sessionId } = created
+    // Before handing off to the browser, an unused OPEN launch can be renewed once with the same key and body.
+    if (launchExpired(created)) {
+      if (created.status !== 'OPEN') throw new BiltUpstreamError('launch')
+      created = await create()
+      if (created.sessionId !== sessionId || created.status !== 'OPEN' || launchExpired(created)) {
+        throw new BiltUpstreamError('launch')
+      }
+    }
+    const { launchCode } = created
     if (typeof sessionId !== 'string' || !UUID_RE.test(sessionId) || typeof launchCode !== 'string' || !launchCode) {
       throw new BiltUpstreamError('create')
     }
@@ -123,17 +141,29 @@ export async function createBiltCheckout(body: unknown, env: BiltCheckoutEnv, fe
   }
 }
 
-export async function getBiltCheckoutStatus(sessionId: string, env: BiltCheckoutEnv, fetchFn: typeof fetch = fetch): Promise<Response> {
+export async function getBiltCheckoutStatus(
+  sessionId: string, env: BiltCheckoutEnv, fetchFn: typeof fetch = fetch,
+  expected?: { itemType: string | null; id: string | null },
+): Promise<Response> {
   if (!hasCredentials(env)) return reply(500, { error: 'Bilt Checkout is not configured' })
   if (!UUID_RE.test(sessionId)) return reply(400, { error: 'Invalid sessionId' })
+  if (expected && ((expected.itemType !== 'drop' && expected.itemType !== 'crawl') || !isText(expected.id, MAX_ID))) {
+    return reply(400, { error: 'Invalid checkout item' })
+  }
   try {
     const token = await mintToken(env, fetchFn)
     const read = await callBilt(fetchFn, 'status', `${env.apiUrl || DEFAULT_API_URL}${SESSIONS_PATH}/${sessionId}`, {
       headers: { authorization: `Bearer ${token}` },
     })
-    const { status } = sessionData(read)
-    if (typeof status !== 'string') throw new BiltUpstreamError('status')
-    return reply(200, { status })
+    const { status, sessionId: returnedId, orderId } = sessionData(read)
+    if (typeof status !== 'string' || returnedId !== sessionId) throw new BiltUpstreamError('status')
+    if (!expected) return reply(200, { status })
+    // Only the authenticated session read echoes our order ID. The redirect carries Bilt's internal ID.
+    if (typeof orderId !== 'string' || !/_\d{13}$/.test(orderId)) throw new BiltUpstreamError('order')
+    if (orderId.slice(0, orderId.lastIndexOf('_')) !== `flyer_${expected.itemType}_${expected.id}`) {
+      return reply(409, { error: 'Checkout item mismatch' })
+    }
+    return reply(200, { status, matched: true })
   } catch (err) {
     if (err instanceof BiltUpstreamError) return reply(502, { error: 'Bilt Checkout is unavailable' })
     throw err

@@ -74,7 +74,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - **Seeding Supabase:** run `scripts/seed.ts` in S3 wave J right after D9 (with user approval) so auth, RLS, and trigger behavior are verified before S4, not at 2am Sunday.
 - **Fallback location:** keep the approximate Midtown point. Do not change it.
 - **Ingest-now header:** `x-ingest-secret`.
-- **Bilt Checkout:** runs in staging, in guest mode, pinned to one merchant. Only the server-side Netlify Function `/api/bilt-checkout` calls it. It is a hosted page: the browser leaves for `staging.biltrewards.com`, returns through a redirect, and the app confirms `COMPLETED` through the function before it changes an RSVP. See B1 for the verified API.
+- **Bilt Checkout:** runs in staging, in guest mode, pinned to one merchant. Only the server-side Netlify Function `/api/bilt-checkout` calls it. It is a hosted page: the browser leaves for `staging.biltrewards.com`, returns through a redirect, and the app confirms `COMPLETED` and a matching session, item type and item ID through the function before it changes an RSVP. See B1 for the verified API.
 - **Bilt Member MCP:** `https://mcp.bilt.com/mcp`, client ID `hackathon-connector`, PKCE OAuth. Redirects are localhost-only (`http://localhost:45454/callback`, `http://127.0.0.1:45454/callback`). Live MCP runs only in local dev and demo mode. The public Netlify URL degrades to the disconnected fallback.
 - **Bilt member context in the browser:** the app reads a sanitized `BiltMemberContext` from `localStorage['flyer.bilt']`, only when `import.meta.env.DEV` is true. The developer writes it from a Claude Code MCP session at demo time. It never enters the bundle, git, or the deploy.
 - **Bilt track layer:** one layer across three angles. Spontaneous Bilt Drops = `boosted` flyers. Bilt Night Out = MCP personalization. New to the Neighborhood = the "Neighbors" filter and the welcome crawl.
@@ -84,10 +84,10 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - Keep the existing Backend, schema, Bilt payloads, environment and dependencies. Use local state for the new controls. The lead alone owns `src/App.tsx`.
 - B3 exposes `neighborhoodFor(point: LngLat): string | null` from rewards using the stamp boundaries. Match partner neighborhood names exactly after trimming and folding case.
 - F12 uses `PinGroup = { primaryId: string, ids: string[] }` for projected pin overlaps. Only the map owns grouping. Counts and lists still refer to individual events.
-- F13 adds `DiscoveryQuery = { text: string, neighborhood: string | null }`. Narrow the existing filtered list without reordering. Unknown areas remain visible without an area filter.
+- F13 adds `DiscoveryQuery = { text: string, neighborhood: string | null, vibes: ReadonlySet<Vibe> }`. Narrow the existing filtered list without reordering. Unknown areas remain visible without an area filter.
 - F14 returns `PickReason = 'friends' | 'vibe' | 'nearby'` with each recommended flyer ID. Use a separate list so map ordering stays intact.
 - F15 derives `FriendActivity = { kind: 'going' | 'posted', userId: string, flyerId: string }` from current rows. No event log or new subscription.
-- R2 maps Saved to the existing `interested` status. RSVP rows are publicly readable. Going replaces Saved. Removing Going clears the row.
+- R2 keeps private bookmarks on the device. Saved and Going are independent. F15 opens a dedicated Friends sheet.
 - Keep extension types in their owning modules. Keep one sheet open. Every selection resolves the current flyer ID and checks expiry.
 
 ### Env vars
@@ -98,7 +98,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 |---|---|
 | Types (exists) | `src/lib/types.ts`, `src/lib/geo.ts` |
 | Pure logic | `src/lib/time.ts`, `src/lib/streak.ts`, `src/lib/filters.ts`, `src/lib/share.ts`, `src/lib/pinStyle.ts`, `src/lib/postWindow.ts`, `src/lib/bilt.ts`, `src/lib/rewards.ts` |
-| Seed | `src/data/seed.ts`, `scripts/seed.ts` |
+| Seed | `src/data/seed.ts`, `src/data/demoCatalog.ts`, `scripts/seed.ts` |
 | Backend | `src/lib/backend/{types,local,supabase,index}.ts` |
 | State | `src/state/useFlyerData.ts`, `src/state/useLocation.ts` |
 | UI | `src/components/{FlyerMap,FlyerPin,FlyerCard,Avatar,FilterBar,FriendsGoing,PostFlyerSheet,CrawlPanel,TonightBanner,ProfileSheet}.tsx`, `src/App.tsx`, `src/index.css` |
@@ -106,7 +106,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 | Functions | `netlify/functions/lib/{supabaseAdmin,normalize,jobs,biltCheckout}.ts`, `netlify/functions/lib/sources/{types,nycPermits,string,index}.ts`, `netlify/functions/{ingest-events,expire-flyers,ingest-now,bilt-checkout}.mts` |
 | Docs | `.env.example`, `README.md` |
 | S5 planned logic and matching tests | `src/lib/{partnerOffers,pinGroups,discovery,recommendations,friendActivity,saved}.ts` and adjacent `.test.ts` files |
-| S5 planned UI | `src/components/{PinChooser,DiscoveryControls,ForYou,FriendActivityList,SavedFlyers}.tsx` plus existing UI listed above |
+| S5 planned UI | `src/components/{PinChooser,DiscoveryControls,ForYou,FriendActivityList,FriendsSheet,SavedFlyers}.tsx` plus existing UI listed above |
 
 ### Backend interface (`src/lib/backend/types.ts`)
 ```ts
@@ -152,12 +152,14 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
 | **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Done |
 | **[S5](./s4-s5.md)** initial release | M | P0 | N10 steps 1–4 | Deployed with String. Paused for N–Q. |
-| **[S5 extension](./s5-features.md)** Sat | Preflight | P0 | T1a mocked Checkout session matching | Next |
-| | N | P0 | B3 partner offers ∥ F12 pin groups | Planned by Sat noon |
-| | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Planned by Sat 6pm |
-| | P | P1/P3 | F15 friend activity → R2 optional saves | Planned by Sat 10pm |
+| **[S5 extension](./s5-features.md)** Sat | Preflight | P0 | T1a mocked Checkout session matching | Mismatch confirmed |
+| | N | P0 | B4 purchase check ∥ B3 offers ∥ F12 stacks and icons | Done locally with D10. Hosted payment pending |
+| | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Next, by Sat 6pm |
+| | P | P1 | F15 Friends sheet ∥ R2 private saves | Planned by Sat 10pm |
 | | Q | P0 | T1 integration and release checks | Planned by Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
+
+D10 expands local data after F12. Production seeding stays deferred. Keep the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) outside the release path.
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
