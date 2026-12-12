@@ -57,3 +57,14 @@ export interface CrawlStop {
   position: number
   eta: string | null // ISO 8601
 }
+
+export type InviteOutcome = 'accepted' | 'ineligible' | 'unavailable'
+
+export interface ReferralSummary {
+  flyerId: string
+  title: string
+  startsAt: string
+  endsAt: string
+  guests: number
+  joinedByInvite: boolean
+}
