@@ -98,7 +98,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
       <section
         aria-label={flyer.title}
         className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
-        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+        style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
       >
         <button
           type="button"

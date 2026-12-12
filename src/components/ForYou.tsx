@@ -46,7 +46,7 @@ export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, sourc
     <section
       aria-label="For You"
       className="fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl"
-      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+      style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <div className="flex items-center justify-between">
         <h2 className="font-display text-xl">For You</h2>

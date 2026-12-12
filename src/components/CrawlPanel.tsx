@@ -50,7 +50,7 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
     <section
       aria-label={crawl.title}
       className="fixed inset-x-0 bottom-0 z-20 flex h-[45vh] animate-[sheet-up_220ms_ease-out] flex-col rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
-      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+      style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
     >
       <button
         type="button"
