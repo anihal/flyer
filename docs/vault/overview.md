@@ -1,6 +1,6 @@
 # Overview
 
-Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. B1 code (Bilt Checkout function and member context) and S2 wave F (filters, RSVP, crawl mode, tonight banner, profile) are done. B1 step 7 (live staging check) is open. B2 (Bilt UI layer) is done: drops with countdown and claim, Neighbors filter, Crawl Pass, member context in the banner and profile. Next is wave H. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Supabase, posting, and web ingestion are planned. Mark each line "(planned)" until its code lands.
+Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. B1 code (Bilt Checkout function and member context) and S2 wave F (filters, RSVP, crawl mode, tonight banner, profile) are done. B1 step 7 (live staging check) is open. B2 (Bilt UI layer) is done: drops with countdown and claim, Neighbors filter, Crawl Pass, member context in the banner and profile. F7 (post a flyer) and F8 (ended pins fade out) are done. D7 (schema) waits on user approval. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Supabase and web ingestion are planned. Mark each line "(planned)" until its code lands.
 
 ## Local setup and build
 1. Run `npm install`.
@@ -29,7 +29,8 @@ Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data w
 - `src/state/useFlyerData.ts` — Loads all data, refetches on backend events, ticks `now` every 60 s.
 - `src/state/useLocation.ts` — GPS origin with the Midtown fallback.
 - `src/components/FlyerMap.tsx`, `FlyerPin.tsx`, `FlyerCard.tsx`, `Avatar.tsx` — Map (walk circle, crawl route layers), pins, card.
-- `src/components/{FilterBar,FriendsGoing,CrawlPanel,TonightBanner,ProfileSheet}.tsx` — Filters and count chip, RSVP, crawl mode, banners, streak profile.
+- `src/components/{FilterBar,FriendsGoing,CrawlPanel,TonightBanner,ProfileSheet,PostFlyerSheet}.tsx` — Filters and count chip, RSVP, crawl mode, banners, streak profile, post a flyer.
+- `src/lib/postWindow.ts` — Start and duration presets to an ET time window for new flyers.
 - `src/lib/bilt.ts` — `BiltMemberContext` parser (dev-only `localStorage['flyer.bilt']`) and the browser calls to `/api/bilt-checkout`.
 - `netlify/functions/bilt-checkout.mts` + `lib/biltCheckout.ts` — Server-side Bilt Checkout: `POST` creates a session, `GET ?sessionId=` returns `{ status }`.
 - `src/lib/time.ts` — NYC night rule, active/now/soon checks, time labels.
@@ -46,7 +47,7 @@ Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data w
 2. The app hides flyers with `ends_at <= now` and re-checks every 60 s.
 3. A backend event refetches only its slice. A new friend RSVP or flyer sets `lastEvent`.
 4. (Planned) A scheduled function fetches web events, normalizes them, and upserts them as flyers with `source = 'web'`.
-5. (Planned) Users post flyers from the app with `source = 'user'`.
+5. Users post flyers from the app with `source = 'user'` (local backend now; Supabase after D9).
 6. (Planned) A scheduled function deletes flyers that ended more than 7 days ago.
 
 ## Environments

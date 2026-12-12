@@ -2,6 +2,11 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-11 | A pin that returns mid-fade stays invisible**
+  - **Problem:** Review found that toggling a filter off and on within 500 ms left a pin at opacity 0.
+  - **Cause:** F8 adds `pin-out` to the inner button with the DOM API. React never strips it, because `className` did not change, and the marker is reused.
+  - **Fix:** The marker effect removes `pin-out` when it reuses a marker (`src/components/FlyerMap.tsx`). Check: toggle "Walking distance" twice fast, and all pins show.
+
 - **2026-12-11 | Map never fires `load` in a cloud sandbox**
   - **Problem:** In a Claude Code cloud session, Playwright showed no basemap, and `styleLoaded` layers (walk circle, crawl route) never drew.
   - **Cause:** The sandbox proxy blocks `basemaps.cartocdn.com`, so the style request fails.
