@@ -2,7 +2,7 @@
 
 Flyer is a live map of NYC events happening right now. It is a hackathon build: submit by 8:00am ET Sun Dec 13, 2026.
 
-- Brief: [docs/vault/Flyer.md](docs/vault/Flyer.md). Plan: [docs/superpowers/plans/2026-12-11-flyer-mvp.md](docs/superpowers/plans/2026-12-11-flyer-mvp.md).
+- Brief: [docs/vault/Flyer.md](docs/vault/Flyer.md). Plan: [docs/superpowers/plans/flyer_mvp_implementation_plan.md](docs/superpowers/plans/flyer_mvp_implementation_plan.md).
 - Put repo-wide rules here. Put file-type rules in `.claude/rules/`. Claude Code loads `.claude/rules/` automatically.
 
 ## Commands
