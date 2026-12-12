@@ -2,7 +2,7 @@
 
 Flyer is a live map of NYC events happening right now. It is a hackathon build: submit by 8:00am ET Sun Dec 13, 2026.
 
-- Brief: [docs/vault/Flyer.md](docs/vault/Flyer.md). Plan: [docs/superpowers/plans/flyer_mvp_implementation_plan.md](docs/superpowers/plans/flyer_mvp_implementation_plan.md).
+- Brief: [docs/vault/Flyer.md](docs/vault/Flyer.md). Plan: [docs/vault/plan/index.md](docs/vault/plan/index.md), with one file for each sprint.
 - Put repo-wide rules here. Put file-type rules in `.claude/rules/`. Claude Code loads `.claude/rules/` automatically.
 
 ## Commands
@@ -59,6 +59,7 @@ End each non-trivial task with: what changed, commands and results, what is not 
 
 - At session start, read `docs/vault/00-index.md` and `docs/vault/gotchas.md`.
 - Write a session log only at a milestone: a wave end, a sprint end, a deploy, or a feature merge.
+- When working on a sprint, read `docs/vault/plan/index.md` and ONLY the active sprint file (`docs/vault/plan/sX.md`). Never load all sprint files into context at once. When spawning a subagent, pass only the relevant Contract section and its single task block.
 - Add each non-obvious bug fix to `gotchas.md`. Add each architecture choice to `decisions.md`.
 - Write an eval case only when the same agent failure occurs a second time.
 
@@ -71,7 +72,7 @@ The lead session MUST update `docs/vault/` at the end of each wave or sprint. Do
 3. Update `docs/vault/decisions.md` if a contract, API, or architecture decision changed.
 4. Update `docs/vault/overview.md` if you added entry points, env vars, or live endpoints.
 5. Commit the vault changes at the end of the wave, or in the last task commit of the wave.
-6. Tick the `Phase-exit vault update` checkbox for the sprint in the plan.
+6. Tick the `Phase-exit vault update` checkbox in the sprint file. Update the **Status** column in `docs/vault/plan/index.md`.
 
 ## Subagents
 

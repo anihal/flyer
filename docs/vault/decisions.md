@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | The plan lives in the vault, one file per sprint**
+  - **Reason:** The 1,019-line plan filled agent context. Agents need the Contract and one sprint only.
+  - **Tradeoff:** `docs/vault/plan/index.md` holds the shared parts and a Status column. Task text moved verbatim to `s0.md`, `s1.md`, `s2.md`, `s3.md`, and `s4-s5.md`.
+  - **Source:** `AGENTS.md` (Memory vault); [[plan/index]].
+
 - **2026-12-11 | Vault update is a phase-exit gate**
   - **Reason:** Agents skipped session logs between waves, so the next session lost context.
   - **Tradeoff:** Each wave ends with a small docs commit. Session logs are one file per day (`sessions/YYYY-MM-DD.md`), not one file per topic.

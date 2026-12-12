@@ -4,6 +4,7 @@ Agent memory for coding agents. Read [[using]] first. This is not a team wiki.
 
 - [[Flyer]] — Project brief: problem, features, tracks, deadline
 - [[using]] — When to read and write notes
+- [[plan/index]] — Build plan: Contract, sprints and waves, status. Open only the active sprint file.
 - [[overview]] — Architecture, key entry points, data flow
 - [[gotchas]] — Known traps and non-obvious fixes
 - [[decisions]] — Architecture decision log

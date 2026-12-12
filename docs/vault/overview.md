@@ -1,6 +1,6 @@
 # Overview
 
-Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example`. Next is B1 steps 2–8 (Bilt Checkout function). The Bilt track is P0 and leads the demo (see the plan's priority order). Supabase, posting, filters, and web ingestion are planned. Mark each line "(planned)" until its code lands.
+Status: S1 waves A–E done (2026-12-11). The live local map runs on seed data with no keys. B1 step 1 is done: the 3 `BILT_CHECKOUT_*` vars are in `.env.example` and in Netlify. Next is B1 steps 2–8 (Bilt Checkout function) and S2 wave F. The Bilt track is P0 and leads the demo. The plan is [[plan/index]]: read it and only the active sprint file. Supabase, posting, filters, and web ingestion are planned. Mark each line "(planned)" until its code lands.
 
 ## Local setup and build
 1. Run `npm install`.
