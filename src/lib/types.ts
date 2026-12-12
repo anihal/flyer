@@ -67,6 +67,7 @@ export interface ReferralSummary {
   endsAt: string
   guests: number
   joinedByInvite: boolean
+  verifiedGuests?: number // S6: guests with an active presence proof
 }
 
 export interface DropInventory {

@@ -11,6 +11,7 @@ export interface FriendsGoingProps {
   users: User[]
   friendIds: string[]
   meId: string | null
+  verifiedIds?: ReadonlySet<string>
   // The contract is `onToggle(): void`. A returned Promise keeps the button disabled until it settles.
   onToggle(): void | Promise<void>
 }
@@ -27,7 +28,7 @@ function goingLine(names: string[], total: number): string {
   return `${names.join(', ')} + ${rest} going`
 }
 
-export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle }: FriendsGoingProps) {
+export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, verifiedIds, onToggle }: FriendsGoingProps) {
   const [pending, setPending] = useState(false)
 
   // Order: me ("You"), then friends, then everyone else.
@@ -36,7 +37,9 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
     const friends = new Set(friendIds)
     const byId = new Map(users.map((u) => [u.id, u]))
     const meGoing = meId !== null && goingIds.has(meId)
-    const others = [...goingIds].filter((id) => id !== meId)
+    // Verified attendees (S6 Here Now) sort first within friends and everyone else.
+    const here = (id: string) => (verifiedIds?.has(id) ? 0 : 1)
+    const others = [...goingIds].filter((id) => id !== meId).sort((a, b) => here(a) - here(b))
     const friendUsers = others.filter((id) => friends.has(id)).flatMap((id) => byId.get(id) ?? [])
     const restUsers = others.filter((id) => !friends.has(id)).map((id) => byId.get(id) ?? { id, name: '?', avatar_url: null })
     const me = meGoing ? byId.get(meId) : undefined
@@ -46,8 +49,9 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
       ...restUsers,
     ]
     const names = [...(meGoing ? ['You'] : []), ...friendUsers.map((u) => firstName(u.name))].slice(0, MAX_NAMED)
-    return { meGoing, ordered, total: goingIds.size, line: goingLine(names, goingIds.size) }
-  }, [flyerId, rsvps, users, friendIds, meId])
+    const hereCount = [...goingIds].filter((id) => verifiedIds?.has(id)).length
+    return { meGoing, ordered, total: goingIds.size, hereCount, line: goingLine(names, goingIds.size) }
+  }, [flyerId, rsvps, users, friendIds, meId, verifiedIds])
 
   const shown = going.ordered.slice(0, MAX_AVATARS)
   const extra = going.total - shown.length
@@ -81,8 +85,11 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
         {shown.length > 0 && (
           <div className="flex -space-x-2">
             {shown.map((u) => (
-              <span key={u.id} className="rounded-full ring-2 ring-paper">
+              <span key={u.id} className={`relative rounded-full ring-2 ${verifiedIds?.has(u.id) ? 'ring-volt' : 'ring-paper'}`}>
                 <Avatar user={u} size={32} />
+                {verifiedIds?.has(u.id) && (
+                  <span aria-hidden="true" className="absolute -right-1 -bottom-1 rounded-full bg-volt px-0.5 text-[9px] font-bold leading-tight text-ink">✓</span>
+                )}
               </span>
             ))}
             {extra > 0 && (
@@ -92,7 +99,10 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
             )}
           </div>
         )}
-        <p className="text-sm font-semibold">{going.line}</p>
+        <p className="text-sm font-semibold">
+          {going.line}
+          {going.hereCount > 0 && <span className="ml-1 rounded-full bg-volt px-1.5 text-xs text-ink">Here Now ✓ {going.hereCount}</span>}
+        </p>
       </div>
     </div>
   )

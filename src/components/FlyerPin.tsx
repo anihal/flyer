@@ -56,10 +56,12 @@ export interface FlyerPinProps {
   goingCount: number
   stopNumber?: number
   groupCount?: number
+  seatBadge?: string | null
+  hereCount?: number
   onSelect(id: string): void
 }
 
-export default function FlyerPin({ flyer, now, index, selected, goingCount, stopNumber, groupCount = 1, onSelect }: FlyerPinProps) {
+export default function FlyerPin({ flyer, now, index, selected, goingCount, stopNumber, groupCount = 1, seatBadge, hereCount = 0, onSelect }: FlyerPinProps) {
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
   const minutes = minutesUntilStart(flyer, now)
@@ -141,12 +143,15 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
           <DropCountdown endsAt={flyer.ends_at} />
         </span>
       )}
+      {flyer.boosted && seatBadge && (
+        <span className="mt-0.5 block rounded-sm bg-ink px-1 py-0.5 text-center font-display text-[9px] leading-none text-volt">{seatBadge}</span>
+      )}
       {goingCount > 0 && (
         <span
           key={popKey}
           className={`absolute -bottom-3 -left-2 whitespace-nowrap rounded-full ${popKey > 0 ? 'flyer-badge-pop' : ''} bg-ink px-2 py-0.5 font-display text-[10px] text-paper shadow`}
         >
-          {goingCount} going
+          {goingCount} going{hereCount > 0 ? ` · ${hereCount} here ✓` : ''}
         </span>
       )}
     </button>

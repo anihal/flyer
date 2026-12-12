@@ -108,6 +108,14 @@ begin
   assert public.record_presence(u1, d, 'pos_spend', 'pos:2') = 'verified', 'revoked proof can be re-verified';
   assert (select revoked_at is null and method = 'pos_spend' from public.presence_proofs where user_id = u1 and flyer_id = d), 'restored';
   assert (select claimed_count + reserved_count <= capacity from public.drop_inventory where flyer_id = d), 'never oversold';
+
+  -- Yield upsert: same trigger updates in place and never shrinks below taken seats.
+  h1 := public.upsert_merchant_drop('t-1', 'Flash', null, 'food', 40.72, -73.99, null, now(), now() + interval '1 hour', 3, 'Perk', 'Kitchen');
+  assert (select boosted and source = 'user' from public.flyers where id = h1), 'boosted drop';
+  assert public.reserve_drop_seat(h1, u2) is not null, 'seat on new drop';
+  assert public.upsert_merchant_drop('t-1', 'Flash 2', null, 'food', 40.72, -73.99, null, now(), now() + interval '1 hour', 0 + 1, 'Perk', 'Kitchen') = h1, 'same drop';
+  assert (select capacity from public.drop_inventory where flyer_id = h1) = 1, 'capacity floors at taken seats';
+  assert (select title from public.flyers where id = h1) = 'Flash 2', 'title updated';
 end $$;
 
 reset role;
