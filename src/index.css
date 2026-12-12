@@ -56,3 +56,12 @@ body { background: var(--color-ink); color: var(--color-paper); -webkit-font-smo
 /* Pick mode: taps go through pins to the map (FlyerMap). */
 .flyer-picking .flyer-marker { pointer-events: none; }
 .flyer-picking .maplibregl-canvas-container { cursor: crosshair; }
+
+/* Ended pins fade and shrink before FlyerMap removes the marker. The name matches PIN_OUT_CLASS. */
+@keyframes pin-out {
+  to { opacity: 0; scale: 0.6; }
+}
+.pin-out {
+  animation: pin-out 300ms ease-in forwards;
+  pointer-events: none;
+}

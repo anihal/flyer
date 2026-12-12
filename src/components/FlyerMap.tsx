@@ -26,6 +26,8 @@ interface MarkerEntry {
 }
 
 const MARKER_CLASS = 'flyer-marker'
+const PIN_OUT_CLASS = 'pin-out'
+const PIN_OUT_FALLBACK_MS = 500 // Reduced motion disables the animation, so animationend never fires.
 const INITIAL_ZOOM = 14
 const SELECT_OFFSET_Y = -180 // Keeps the pin above the bottom card.
 const EASE_MS = 500
@@ -99,6 +101,16 @@ export default function FlyerMap(props: FlyerMapProps) {
   const markersRef = useRef(new Map<string, MarkerEntry>())
   const [pinEls, setPinEls] = useState<ReadonlyMap<string, HTMLElement>>(new Map())
   const [styleLoaded, setStyleLoaded] = useState(false)
+  // Flyers that just left `flyers` keep rendering until their fade-out ends.
+  const [leaving, setLeaving] = useState<ReadonlyMap<string, Flyer>>(new Map())
+  const [prevFlyers, setPrevFlyers] = useState(flyers)
+  if (flyers !== prevFlyers) {
+    setPrevFlyers(flyers)
+    const ids = new Set(flyers.map((f) => f.id))
+    const next = new Map([...leaving].filter(([id]) => !ids.has(id)))
+    for (const f of prevFlyers) if (!ids.has(f.id)) next.set(f.id, f)
+    if (next.size > 0 || leaving.size > 0) setLeaving(next)
+  }
 
   // Click handler reads the latest props through this ref, so the map is created only once.
   const clickRef = useRef({ onSelect, onPick, pickMode })
@@ -148,7 +160,7 @@ export default function FlyerMap(props: FlyerMapProps) {
     const ids = new Set(flyers.map((f) => f.id))
     let changed = false
     for (const [id, entry] of markers) {
-      if (ids.has(id)) continue
+      if (ids.has(id) || leaving.has(id)) continue
       entry.marker.remove()
       markers.delete(id)
       changed = true
@@ -156,6 +168,8 @@ export default function FlyerMap(props: FlyerMapProps) {
     for (const f of flyers) {
       const existing = markers.get(f.id)
       if (existing) {
+        // A flyer that came back mid-fade keeps its marker, so undo the fade.
+        existing.el.querySelector('button')?.classList.remove(PIN_OUT_CLASS)
         existing.marker.setLngLat([f.lng, f.lat])
         existing.el.style.zIndex = zIndexFor(f, selectedId)
         continue
@@ -169,7 +183,42 @@ export default function FlyerMap(props: FlyerMapProps) {
     }
     if (!changed) return
     setPinEls(new Map([...markers].map(([id, entry]) => [id, entry.el])))
-  }, [flyers, selectedId])
+  }, [flyers, selectedId, leaving])
+
+  // Fade leaving pins on the inner button (MapLibre owns the outer el's transform), then drop the marker.
+  useEffect(() => {
+    const markers = markersRef.current
+    const cleanups: Array<() => void> = []
+    for (const id of leaving.keys()) {
+      const entry = markers.get(id)
+      const button = entry?.el.querySelector('button')
+      if (!entry || !button) {
+        // Nothing to fade: drop it now so it never stays in `leaving`.
+        entry?.marker.remove()
+        markers.delete(id)
+        setLeaving((prev) => new Map([...prev].filter(([k]) => k !== id)))
+        continue
+      }
+      button.classList.add(PIN_OUT_CLASS)
+      const finish = () => {
+        entry.marker.remove()
+        markers.delete(id)
+        setLeaving((prev) => new Map([...prev].filter(([k]) => k !== id)))
+        setPinEls(new Map([...markers].map(([k, e]) => [k, e.el])))
+      }
+      // Child animations (pulse ring, badge pop) bubble animationend too, so match ours only.
+      const onEnd = (e: AnimationEvent) => {
+        if (e.target === button && e.animationName === PIN_OUT_CLASS) finish()
+      }
+      const timer = window.setTimeout(finish, PIN_OUT_FALLBACK_MS)
+      button.addEventListener('animationend', onEnd)
+      cleanups.push(() => {
+        window.clearTimeout(timer)
+        button.removeEventListener('animationend', onEnd)
+      })
+    }
+    return () => cleanups.forEach((c) => c())
+  }, [leaving])
 
   // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
   useEffect(() => {
@@ -240,7 +289,7 @@ export default function FlyerMap(props: FlyerMapProps) {
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
-      {flyers.map((f, i) => {
+      {[...flyers, ...leaving.values()].map((f, i) => {
         const el = pinEls.get(f.id)
         if (!el) return null
         return createPortal(
