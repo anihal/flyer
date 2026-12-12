@@ -2,6 +2,10 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | "Bilt events" and "My passes" are narrowing filters**
+  - Bilt events are boosted flyers (Drops) and crawl stops (covered by a Crawl Pass). My passes are events covered by a bought pass while I am going, the same rule as the card's PassTicket.
+  - Both narrow like "walk" and "neighbors" (AND), so they combine with the time filters. See `src/lib/filters.ts` and `src/App.tsx` (`biltIds`, `paidIds`).
+
 - **2026-12-12 | Demo checkout shows the payment-successful state and a pass**
   - Bilt's hosted staging page needs a password the team lacks. The user asked to skip simulating checkout and show only the success state and what the app does next.
   - The user made this the default on the deployed site. `?checkout=live` switches a tab to the real redirect (`flyer.checkoutMode` in sessionStorage), and `?checkout=demo` switches back. The success flow makes no `/api/bilt-checkout` call. To restore the redirect as the default, flip `demoCheckoutEnabled` in `src/lib/bilt.ts`.
