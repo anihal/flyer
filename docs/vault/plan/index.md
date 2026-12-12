@@ -129,8 +129,8 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | E (serial) | P0 | F2 → F3 → F4 | Done |
 | **[S2](./s2.md)** Sat 9am–2pm | F | P0/P1 | F5 ∥ F6 → F9 ∥ F10. F9 waits for F6 (RSVPs) and F5 (both edit `FlyerMap.tsx`). Lead wires `App.tsx` serially. | Done |
 | *(full Bilt slice end to end first)* | G | P0 | **B2** (Drops + Checkout, Crawl Pass + Checkout, MCP personalization, Neighbors filter), verified in local and Netlify dev | Done (live staging checkout not verified) |
-| | H | P1 | D7 ∥ F7 → F8. F7 and F8 both edit `FlyerMap.tsx`. | Next |
-| **[S3](./s3.md)** Sat 2–9pm | I | P1 | D9 (needs keys) ∥ N2 | Pending |
+| | H | P1 | D7 ∥ F7 → F8. F7 and F8 both edit `FlyerMap.tsx`. | Code complete. D7 live verification pending approval. |
+| **[S3](./s3.md)** Sat 2–9pm | I | P1 | D9 (needs keys) ∥ N2 | Next |
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Pending |
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Pending |
 | **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Pending |
@@ -138,7 +138,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-11 21:30 ET (updated 23:29 ET). B1 code, wave F, and B2 (wave G) are done. Next is wave H (D7 ∥ F7 → F8). Run B1 step 7 on a machine with the Bilt keys before B2 is verified.
+Status as of 2026-12-11. Wave H code is complete. D7 step 3 needs approval to apply the migration and verify Supabase. Next is S3 wave I (D9 and N2). B1 step 7 still needs live staging verification.
 
 ---
 
