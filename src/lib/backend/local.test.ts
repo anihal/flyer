@@ -76,6 +76,25 @@ describe('local backend', () => {
     assert.equal(found.image_url, null)
   })
 
+  test('removing a seed RSVP of mine survives a reload', async () => {
+    shimStorage()
+    const b = createLocalBackend(NOW)
+    const seedMine = (await b.listRsvps()).find((r) => r.user_id === DEMO_ME_ID && r.status === 'going')!
+    await b.setRsvp(seedMine.flyer_id, null)
+    const again = await createLocalBackend(NOW).listRsvps()
+    assert.ok(!again.some((r) => r.user_id === DEMO_ME_ID && r.flyer_id === seedMine.flyer_id))
+  })
+
+  test('corrupt or wrong-shape saved data serves seed data', async () => {
+    for (const raw of ['{not json', '{"rsvps": 5}', '{"name":null,"flyers":5,"rsvps":[]}']) {
+      const m = shimStorage()
+      m.set('flyer:local:v1', raw)
+      const b = createLocalBackend(NOW)
+      assert.equal((await b.me()).id, DEMO_ME_ID)
+      assert.ok((await b.listActiveFlyers(NOW)).length > 0)
+    }
+  })
+
   test('joinCrawl sets going on every stop', async () => {
     const b = createLocalBackend(NOW)
     const { crawls, stops } = await b.listCrawls()

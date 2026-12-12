@@ -15,20 +15,27 @@ interface Saved {
   rsvps: Rsvp[]
 }
 
-function readSaved(): Saved {
-  const empty: Saved = { name: null, flyers: [], rsvps: [] }
-  if (typeof localStorage === 'undefined') return empty
+function isSaved(v: unknown): v is Saved {
+  if (typeof v !== 'object' || v === null) return false
+  const d = v as Record<string, unknown>
+  return (d.name === null || typeof d.name === 'string') && Array.isArray(d.flyers) && Array.isArray(d.rsvps)
+}
+
+// Returns null when nothing usable is saved, so the caller serves seed data.
+function readSaved(): Saved | null {
+  if (typeof localStorage === 'undefined') return null
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return empty
-    const data = JSON.parse(raw) as Partial<Saved>
-    const flyers = (data.flyers ?? []).map((f) =>
+    if (!raw) return null
+    const data: unknown = JSON.parse(raw)
+    if (!isSaved(data)) return null
+    const flyers = data.flyers.map((f) =>
       // A blob: URL dies with the page, so drop it to avoid a broken image.
       f.image_url?.startsWith('blob:') ? { ...f, image_url: null } : f,
     )
-    return { name: data.name ?? null, flyers, rsvps: data.rsvps ?? [] }
+    return { name: data.name, flyers, rsvps: data.rsvps }
   } catch {
-    return empty // Corrupt saved data: start clean.
+    return null // Corrupt saved data: start clean.
   }
 }
 
@@ -41,18 +48,59 @@ function writeSaved(saved: Saved): void {
   }
 }
 
+// A saved list replaces the seed's RSVPs of mine, so removals survive a reload.
+function initialRsvps(seedRsvps: Rsvp[], saved: Saved | null): Rsvp[] {
+  if (!saved) return seedRsvps
+  return [...seedRsvps.filter((r) => r.user_id !== DEMO_ME_ID), ...saved.rsvps]
+}
+
+function buildUserFlyer(input: NewFlyer, photo?: File): Flyer {
+  const canBlob = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+  return {
+    ...input,
+    id: crypto.randomUUID(),
+    image_url: photo && canBlob ? URL.createObjectURL(photo) : input.image_url,
+    source: 'user',
+    source_url: null,
+    created_by: DEMO_ME_ID,
+    boosted: false,
+  }
+}
+
+function pickFriendRsvp(flyers: Flyer[], rsvps: Rsvp[], friendIds: string[], at: Date): Rsvp | null {
+  const going = new Set(rsvps.filter((r) => r.status === 'going').map((r) => `${r.user_id}|${r.flyer_id}`))
+  const near = flyers.filter(
+    (f) => isActive(f, at) && distanceMeters(FALLBACK_LOCATION, { lng: f.lng, lat: f.lat }) <= WALK_RADIUS_M,
+  )
+  const pairs = friendIds.flatMap((friendId) =>
+    near.filter((f) => !going.has(`${friendId}|${f.id}`)).map((f) => ({ friendId, flyerId: f.id })),
+  )
+  if (pairs.length === 0) return null
+  const { friendId, flyerId } = pairs[Math.floor(Math.random() * pairs.length)]
+  return { user_id: friendId, flyer_id: flyerId, status: 'going', created_at: at.toISOString() }
+}
+
+// Re-arms after each tick. Bounded: stops when tick returns false (no pair left).
+function startActivity(tick: () => boolean): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const arm = (): void => {
+    timer = setTimeout(() => {
+      if (tick()) arm()
+    }, ACTIVITY_INTERVAL_MS)
+  }
+  arm()
+  return () => {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export function createLocalBackend(now: Date = new Date()): Backend {
   const seed = buildSeedData(now)
   const saved = readSaved()
-  const myFlyerIds = new Set(saved.flyers.map((f) => f.id))
-  const flyers: Flyer[] = [...seed.flyers, ...saved.flyers]
-  // Saved RSVPs replace seed RSVPs of mine on the same flyer.
-  const savedKeys = new Set(saved.rsvps.map((r) => r.flyer_id))
-  let rsvps: Rsvp[] = [
-    ...seed.rsvps.filter((r) => r.user_id !== DEMO_ME_ID || !savedKeys.has(r.flyer_id)),
-    ...saved.rsvps,
-  ]
-  let me: User = { ...seed.users.find((u) => u.id === DEMO_ME_ID)!, name: saved.name ?? 'You' }
+  const flyers: Flyer[] = [...seed.flyers, ...(saved?.flyers ?? [])]
+  const myFlyerIds = new Set((saved?.flyers ?? []).map((f) => f.id))
+  let rsvps: Rsvp[] = initialRsvps(seed.rsvps, saved)
+  let me: User = { ...seed.users.find((u) => u.id === DEMO_ME_ID)!, name: saved?.name ?? 'You' }
   const listeners = new Set<(e: BackendEvent) => void>()
 
   const persist = (): void =>
@@ -66,28 +114,17 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     ...new Set(seed.friendships.filter((f) => f.user_id === DEMO_ME_ID).map((f) => f.friend_id)),
   ]
 
-  function eligiblePairs(at: Date): { friendId: string; flyer: Flyer }[] {
-    const going = new Set(rsvps.filter((r) => r.status === 'going').map((r) => `${r.user_id}|${r.flyer_id}`))
-    const near = flyers.filter(
-      (f) => isActive(f, at) && distanceMeters(FALLBACK_LOCATION, { lng: f.lng, lat: f.lat }) <= WALK_RADIUS_M,
-    )
-    return friendIds().flatMap((friendId) =>
-      near.filter((flyer) => !going.has(`${friendId}|${flyer.id}`)).map((flyer) => ({ friendId, flyer })),
-    )
-  }
-
-  function addFriendGoing(): boolean {
-    const pairs = eligiblePairs(new Date())
-    if (pairs.length === 0) return false
-    const { friendId, flyer } = pairs[Math.floor(Math.random() * pairs.length)]
-    const next: Rsvp = { user_id: friendId, flyer_id: flyer.id, status: 'going', created_at: new Date().toISOString() }
-    rsvps = [...rsvps.filter((r) => !(r.user_id === friendId && r.flyer_id === flyer.id)), next]
-    return true
-  }
-
   function upsertMine(flyerId: string, status: RsvpStatus | null): void {
     rsvps = rsvps.filter((r) => !(r.user_id === DEMO_ME_ID && r.flyer_id === flyerId))
     if (status) rsvps.push({ user_id: DEMO_ME_ID, flyer_id: flyerId, status, created_at: new Date().toISOString() })
+  }
+
+  function simulateFriend(): boolean {
+    const next = pickFriendRsvp(flyers, rsvps, friendIds(), new Date())
+    if (!next) return false
+    rsvps = [...rsvps.filter((r) => !(r.user_id === next.user_id && r.flyer_id === next.flyer_id)), next]
+    emit({ kind: 'rsvps' })
+    return true
   }
 
   return {
@@ -101,20 +138,8 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     listUsers: async () => seed.users.map((u) => (u.id === DEMO_ME_ID ? me : u)),
     listFriendIds: async () => friendIds(),
     listActiveFlyers: async (at) => flyers.filter((f) => isActive(f, at)),
-    async createFlyer(input: NewFlyer, photo?: File) {
-      const imageUrl =
-        photo && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-          ? URL.createObjectURL(photo)
-          : input.image_url
-      const flyer: Flyer = {
-        ...input,
-        id: crypto.randomUUID(),
-        image_url: imageUrl,
-        source: 'user',
-        source_url: null,
-        created_by: DEMO_ME_ID,
-        boosted: false,
-      }
+    async createFlyer(input, photo) {
+      const flyer = buildUserFlyer(input, photo)
       flyers.push(flyer)
       myFlyerIds.add(flyer.id)
       persist()
@@ -128,10 +153,12 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     },
     async listMyGoingNights() {
       const byId = new Map(flyers.map((f) => [f.id, f]))
-      const nights = rsvps
+      return rsvps
         .filter((r) => r.user_id === DEMO_ME_ID && r.status === 'going')
-        .flatMap((r) => (byId.has(r.flyer_id) ? [nightKey(new Date(byId.get(r.flyer_id)!.starts_at))] : []))
-      return nights
+        .flatMap((r) => {
+          const f = byId.get(r.flyer_id)
+          return f ? [nightKey(new Date(f.starts_at))] : []
+        })
     },
     async setRsvp(flyerId, status) {
       upsertMine(flyerId, status)
@@ -146,19 +173,10 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     },
     subscribe(onEvent) {
       listeners.add(onEvent)
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const arm = (): void => {
-        timer = setTimeout(() => {
-          // Bounded: stop when no friend/flyer pair is left.
-          if (!addFriendGoing()) return
-          emit({ kind: 'rsvps' })
-          arm()
-        }, ACTIVITY_INTERVAL_MS)
-      }
-      arm()
+      const stop = startActivity(simulateFriend)
       return () => {
         listeners.delete(onEvent)
-        if (timer !== undefined) clearTimeout(timer)
+        stop()
       }
     },
   }
