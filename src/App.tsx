@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import FlyerMap from './components/FlyerMap.tsx'
 import { FlyerCard } from './components/FlyerCard.tsx'
+import { FilterBar } from './components/FilterBar.tsx'
+import { FriendsGoing } from './components/FriendsGoing.tsx'
+import { WALK_RADIUS_M, applyFilters } from './lib/filters.ts'
+import type { FilterId } from './lib/filters.ts'
 import { useFlyerData } from './state/useFlyerData.ts'
 import { useLocation } from './state/useLocation.ts'
 
@@ -20,7 +24,8 @@ function writeDeepLink(id: string | null): void {
 
 export default function App() {
   const data = useFlyerData()
-  const { origin } = useLocation()
+  const { origin, source } = useLocation()
+  const [filters, setFilters] = useState<ReadonlySet<FilterId>>(new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [deepLinkHandled, setDeepLinkHandled] = useState(false)
@@ -33,7 +38,29 @@ export default function App() {
     return counts
   }, [data.rsvps])
 
+  const visible = useMemo(() => applyFilters(data.flyers, filters, data.now, origin), [data.flyers, filters, data.now, origin])
+
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
+  const meId = data.me?.id ?? null
+  const selectedGoing = selected !== null && data.rsvps.some((r) => r.flyer_id === selected.id && r.user_id === meId && r.status === 'going')
+
+  function toggleFilter(id: FilterId): void {
+    setFilters((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // setRsvp has already rolled back its optimistic row when it throws.
+  async function toggleGoing(flyerId: string, going: boolean): Promise<void> {
+    try {
+      await data.setRsvp(flyerId, going ? null : 'going')
+    } catch {
+      setToast('Could not save your RSVP')
+    }
+  }
 
   // Adjust state during render, not in an effect, to avoid an extra render pass.
   // Read ?flyer= only after a successful first load, so a valid link never toasts "ended".
@@ -67,12 +94,13 @@ export default function App() {
       {/* isolate keeps pin z-indexes inside the map, so overlays and sheets always draw above pins. */}
       <div className="absolute inset-0 isolate">
         <FlyerMap
-          flyers={data.flyers}
+          flyers={visible}
           now={data.now}
           origin={origin}
           selectedId={selectedId}
           goingCounts={goingCounts}
           onSelect={setSelectedId}
+          walkRadiusM={filters.has('walk') ? WALK_RADIUS_M : undefined}
         />
       </div>
       <h1
@@ -82,12 +110,35 @@ export default function App() {
         FLYER
       </h1>
       {data.error && (
-        <p className="absolute inset-x-4 top-20 rounded bg-hot px-3 py-2 text-sm text-ink">{data.error}</p>
+        <p className="absolute inset-x-4 top-40 rounded bg-hot px-3 py-2 text-sm text-ink">{data.error}</p>
       )}
-      {/* FilterBar */}
+      <FilterBar
+        active={filters}
+        onToggle={toggleFilter}
+        count={visible.length}
+        source={source}
+        hasCrawls={false}
+        onOpenCrawls={() => {}}
+      />
       {/* TonightBanner */}
       {selected && (
-        <FlyerCard flyer={selected} now={data.now} origin={origin} onClose={() => setSelectedId(null)} />
+        <FlyerCard
+          flyer={selected}
+          now={data.now}
+          origin={origin}
+          onClose={() => setSelectedId(null)}
+          rsvpSlot={
+            <FriendsGoing
+              key={selected.id}
+              flyerId={selected.id}
+              rsvps={data.rsvps}
+              users={data.users}
+              friendIds={data.friendIds}
+              meId={meId}
+              onToggle={() => toggleGoing(selected.id, selectedGoing)}
+            />
+          }
+        />
       )}
       {/* PostFlyerSheet */}
       {/* CrawlPanel */}
@@ -95,7 +146,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed inset-x-0 top-20 z-50 mx-auto w-fit rounded-full bg-paper px-4 py-2 text-sm font-semibold text-ink shadow-lg"
+          className="pointer-events-none fixed inset-x-0 top-40 z-50 mx-auto w-fit rounded-full bg-paper px-4 py-2 text-sm font-semibold text-ink shadow-lg"
         >
           {toast}
         </div>
