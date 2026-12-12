@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Share profile initialization across concurrent reads**
+  - The app requests users, friendships and RSVPs in parallel. Each waits for the same profile promise so the demo trigger finishes first.
+  - Clear the promise after a failure to allow another attempt. Replace it after a display name change.
+  - See `src/lib/backend/supabase.ts`.
+
 - **2026-12-11 | Web flyers use a unique source URL**
   - PostgREST can upsert on `source_url` with a plain unique constraint. A partial index would require an extra predicate.
   - A check requires a URL for web flyers and keeps it null for user flyers.
