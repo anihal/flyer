@@ -11,11 +11,11 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - Retain individual MapLibre markers and hide secondary pins behind a stack. Recompute groups after motion and size changes. Counts still refer to events.
   - The chooser can reach distinct events at one address. See `src/components/FlyerMap.tsx`.
 
-- **2026-12-12 | Plan discovery and social features over existing data**
+- **2026-12-12 | Use existing data for discovery and friend activity**
   - **Reason:** The approved [S5 extension](plan/s5-features.md) must run without keys and preserve the Bilt demo. Keep ranking separate from map filters and grouping.
   - **Tradeoff:** Partner offers use approximate event neighborhoods because the snapshot lacks coordinates. Recommendations use current Going rows and selected vibes. Friend activity shows current plans without a permanent history.
-  - **Tradeoff:** Approved private bookmarks live on the device. They remain independent of RSVP status and do not sync across devices. Friends use a separate sheet.
-  - **Source:** [S5 contract](plan/index.md#s5-extension-contract-planned), `src/lib/bilt.ts`, `src/lib/rewards.ts`, `supabase/migrations/0001_init.sql`.
+  - **Tradeoff:** Approved private bookmarks live on the device. Store up to 200 per user and backend. Seed bookmarks expire on NYC night rollover. Bookmarks never affect RSVPs or sync across devices. Friends use a separate sheet.
+  - **Source:** [S5 contract](plan/index.md#s5-extension-contract), `src/lib/bilt.ts`, `src/lib/rewards.ts`, `supabase/migrations/0001_init.sql`.
 
 - **2026-12-12 | Reuse RSVP history for neighborhood stamps**
   - Both backends return start time and coordinates through `listMyGoingVisits()`. The streak and stamps share one history request.
