@@ -174,11 +174,17 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 ### Task T1 — Verify the release candidate (S5 Q, P0)
 
 - [x] **Q baseline gate before R** · Record the verified baseline, outstanding live checks and rollback limitations in the dated session. Commit the vault update before starting [referrals](./s5-referrals.md).
-- [ ] **Q resumes after T or U** · Repeat the completed checks below against the final candidate. Verify regular sharing and RSVPs work during referral outages. Leave unresolved live checks open.
+- [x] **Q resumes after T or U** · Repeat the completed checks below against the final candidate. Verify regular sharing and RSVPs work during referral outages. Leave unresolved live checks open.
 
-**Local results** · Candidate `dc57ec9` includes B3, B4, F12–F15, R2 and the D10 catalog. Previous production build `6515918` lacks purchase matching.
+**Baseline before R** · Candidate `dc57ec9` includes B3, B4, F12–F15, R2 and the D10 catalog. Previous production build `6515918` lacks purchase matching.
 Lint, typecheck, build, 160 tests and 48 focused checks passed. Chrome at both mobile sizes passed selection, search, picks, Friends, saving, posting and sharing.
 All 12 mocked Drop and Crawl outcomes passed. Hosted staging, live cross-client testing and the expanded Supabase seed remain pending. Keep M paused.
+
+**Dec 12 · Q after T** · Run [49014505295](https://github.com/anihal/flyer/actions/runs/49014505295) published `66dffea` with B3, B4, F12–F15, R2, D10 and RF1–8.
+The production JavaScript matched the local build filename and contained the wallet. The map worker served JavaScript.
+All 202 tests, 52 focused checks and 12 simulated Checkout outcomes passed. Both mobile sizes passed referral outage and RSVP rollback checks.
+Both staging sessions returned OPEN for matching items and 409 for unrelated IDs. The password prompt blocked payment and returns.
+Keep M paused pending a release decision. The previous successful production build `d0cbcc9` includes B4 but lacks the wallet. A frontend rollback leaves referral data intact.
 
 **Depends on** P exit or documented cuts. Lead runs serially. No concurrent N10 deploy.
 
