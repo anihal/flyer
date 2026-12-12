@@ -2,6 +2,16 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | Web dedupe uses a plain UNIQUE on `flyers.source_url`**
+  - **Reason:** supabase-js `onConflict` cannot target a partial unique index.
+  - **Tradeoff:** `check ((source = 'web') = (source_url is not null))` keeps user flyers at null, and Postgres allows many nulls under UNIQUE.
+  - **Source:** `supabase/migrations/0001_init.sql`.
+
+- **2026-12-11 | Seed-graph trigger copies the demo user's friends and past nights**
+  - **Reason:** A fresh anonymous visitor on the deploy must see friends going and a 3-night streak (approved 2026-12-11).
+  - **Tradeoff:** `befriend_seed_users()` is `security definer` and hardcodes `SEED_USER_IDS`. It befriends, in both directions, only seed users that exist and are the demo user's friends, so it matches the local demo. It copies 'going' RSVPs on ended flyers only. A visitor who signs up before seeding gets no friends.
+  - **Source:** `supabase/migrations/0001_init.sql`; `src/data/seed.ts`.
+
 - **2026-12-11 | Bilt checkout return is confirmed in an effect, not during render**
   - **Reason:** `confirmBiltCheckout` is async. The F4 deep link must keep adjusting state during render.
   - **Tradeoff:** A ref guards the effect, so it runs once after `loaded`. It strips `bilt_claimed` and `sessionId` (and `crawl`) before the confirm. An ended drop skips the RSVP, because F4 already toasts. The claim button hides once I am going.
