@@ -16,7 +16,7 @@
 2. Give a subagent only the Contract section it needs and its single task block.
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
-**Next:** Open [S5 feature extension](./s5-features.md) for T1a and waves N–Q. Resume [N10](./s4-s5.md#s5--ship) after Q. Earlier sprints stay closed.
+**Next:** Open [S5 feature extension](./s5-features.md) for wave Q verification. Waves N–P passed locally. Resume [N10](./s4-s5.md#s5--ship) after Q. Earlier sprints stay closed.
 
 
 ## Global Constraints
@@ -79,7 +79,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - **Bilt member context in the browser:** the app reads a sanitized `BiltMemberContext` from `localStorage['flyer.bilt']`, only when `import.meta.env.DEV` is true. The developer writes it from a Claude Code MCP session at demo time. It never enters the bundle, git, or the deploy.
 - **Bilt track layer:** one layer across three angles. Spontaneous Bilt Drops = `boosted` flyers. Bilt Night Out = MCP personalization. New to the Neighborhood = the "Neighbors" filter and the welcome crawl.
 
-### S5 extension contract (planned)
+### S5 extension contract
 
 - Keep the existing Backend, schema, Bilt payloads, environment and dependencies. Use local state for the new controls. The lead alone owns `src/App.tsx`.
 - B3 exposes `neighborhoodFor(point: LngLat): string | null` from rewards using the stamp boundaries. Match partner neighborhood names exactly after trimming and folding case.
@@ -100,13 +100,13 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 | Pure logic | `src/lib/time.ts`, `src/lib/streak.ts`, `src/lib/filters.ts`, `src/lib/share.ts`, `src/lib/pinStyle.ts`, `src/lib/postWindow.ts`, `src/lib/bilt.ts`, `src/lib/rewards.ts` |
 | Seed | `src/data/seed.ts`, `src/data/demoCatalog.ts`, `scripts/seed.ts` |
 | Backend | `src/lib/backend/{types,local,supabase,index}.ts` |
-| State | `src/state/useFlyerData.ts`, `src/state/useLocation.ts` |
+| State | `src/state/useBookmarks.ts`, `src/state/useFlyerData.ts`, `src/state/useLocation.ts` |
 | UI | `src/components/{FlyerMap,FlyerPin,FlyerCard,Avatar,FilterBar,FriendsGoing,PostFlyerSheet,CrawlPanel,TonightBanner,ProfileSheet}.tsx`, `src/App.tsx`, `src/index.css` |
 | Schema | `supabase/migrations/0001_init.sql` |
 | Functions | `netlify/functions/lib/{supabaseAdmin,normalize,jobs,biltCheckout}.ts`, `netlify/functions/lib/sources/{types,nycPermits,string,index}.ts`, `netlify/functions/{ingest-events,expire-flyers,ingest-now,bilt-checkout}.mts` |
 | Docs | `.env.example`, `README.md` |
-| S5 planned logic and matching tests | `src/lib/{partnerOffers,pinGroups,discovery,recommendations,friendActivity,saved}.ts` and adjacent `.test.ts` files |
-| S5 planned UI | `src/components/{PinChooser,DiscoveryControls,ForYou,FriendActivityList,FriendsSheet,SavedFlyers}.tsx` plus existing UI listed above |
+| S5 logic and matching tests | `src/lib/{partnerOffers,pinGroups,discovery,recommendations,friendActivity,saved}.ts` and adjacent `.test.ts` files |
+| S5 UI | `src/components/{PinChooser,DiscoveryControls,ForYou,FriendsSheet,SavedFlyers}.tsx` plus existing UI listed above |
 
 ### Backend interface (`src/lib/backend/types.ts`)
 ```ts
@@ -155,8 +155,8 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | **[S5 extension](./s5-features.md)** Sat | Preflight | P0 | T1a mocked Checkout session matching | Mismatch confirmed |
 | | N | P0 | B4 purchase check ∥ B3 offers ∥ F12 stacks and icons | Done locally with D10. Hosted payment pending |
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
-| | P | P1 | F15 Friends sheet ∥ R2 private saves | Next, by Sat 10pm |
-| | Q | P0 | T1 integration and release checks | Planned by Sun 2am |
+| | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
+| | Q | P0 | T1 integration and release checks | Local checks underway. Live staging pending |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 
 D10 expands local data after F12. Production seeding stays deferred. Keep the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) outside the release path.

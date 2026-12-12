@@ -5,6 +5,8 @@ import { DiscoveryControls } from './components/DiscoveryControls.tsx'
 import { ForYou } from './components/ForYou.tsx'
 import { EMPTY_DISCOVERY, narrowFlyers, neighborhoodsFor } from './lib/discovery.ts'
 import { FilterBar } from './components/FilterBar.tsx'
+import { FriendsSheet } from './components/FriendsSheet.tsx'
+import { friendActivity } from './lib/friendActivity.ts'
 import { FriendsGoing } from './components/FriendsGoing.tsx'
 import { CrawlPanel } from './components/CrawlPanel.tsx'
 import { TonightBanner } from './components/TonightBanner.tsx'
@@ -20,6 +22,7 @@ import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
 import { WALK_RADIUS_M, applyFilters } from './lib/filters.ts'
 import type { FilterId } from './lib/filters.ts'
+import { useBookmarks } from './state/useBookmarks.ts'
 import { useFlyerData } from './state/useFlyerData.ts'
 import { useLocation } from './state/useLocation.ts'
 
@@ -107,7 +110,7 @@ export default function App() {
   const onIntroReady = useCallback(() => setIntroReady(true), [])
   const loading = !data.error && (!data.loaded || !introReady)
   const { origin, source } = useLocation()
-  const [panel, setPanel] = useState<'search' | 'picks' | null>(null)
+  const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | null>(null)
   const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
   const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
   const searching = Boolean(discovery.text.trim() || discovery.neighborhood || discovery.vibes.size)
@@ -146,6 +149,7 @@ export default function App() {
 
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
   const meId = data.me?.id ?? null
+  const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
 
   const [searchResults, setSearchResults] = useState<LngLat[]>([])
@@ -180,6 +184,19 @@ export default function App() {
     window.addEventListener('keydown', cancelPick)
     return () => window.removeEventListener('keydown', cancelPick)
   }, [postMode])
+
+  function showFlyer(id: string) {
+    const flyer = data.flyers.find((f) => f.id === id)
+    setPanel(null)
+    setProfileOpen(false)
+    setCrawlOpen(false)
+    if (!flyer || !isActive(flyer, new Date())) {
+      setToast('That one just ended')
+      return
+    }
+    if (!visible.some((f) => f.id === id)) clearAll()
+    setSelectedId(id)
+  }
 
   function clearAll() {
     setDiscovery(EMPTY_DISCOVERY)
@@ -282,9 +299,7 @@ export default function App() {
   function tapBanner(): void {
     if (!banner) return
     if (banner.flyerId) {
-      setCrawlOpen(false)
-      setProfileOpen(false)
-      setSelectedId(banner.flyerId)
+      showFlyer(banner.flyerId)
     } else {
       setFilters((prev) => new Set([...prev, 'walk']))
     }
@@ -442,6 +457,9 @@ export default function App() {
         <FlyerCard
           flyer={selected}
           offers={offersForFlyer(selected, bilt)}
+          saved={savedFlyers.some((f) => f.id === selected.id)}
+          onToggleSaved={() => toggleSaved(selected)}
+          memoryOnly={memoryOnly}
           now={data.now}
           origin={origin}
           onClose={() => setSelectedId(null)}
@@ -460,6 +478,16 @@ export default function App() {
             />
             </>
           }
+        />
+      )}
+      {panel === 'friends' && (
+        <FriendsSheet
+          rows={friendActivity(data.flyers, data.friendIds, meId, data.rsvps, data.now)}
+          flyers={data.flyers}
+          users={data.users}
+          now={data.now}
+          onClose={() => setPanel(null)}
+          onSelect={showFlyer}
         />
       )}
       {panel === 'search' && (
@@ -484,20 +512,26 @@ export default function App() {
           origin={origin}
           source={source}
           onClose={() => setPanel(null)}
-          onSelect={setSelectedId}
+          onSelect={showFlyer}
         />
       )}
       {mapOpen && (
-        <nav aria-label="Discover" className="absolute bottom-12 left-4 flex gap-1 rounded-full border border-paper/30 bg-ink p-1 text-xs font-bold shadow-xl">
+        <nav aria-label="Discover" className="absolute bottom-12 left-3 flex max-w-[calc(100%-100px)] gap-0.5 rounded-full border border-paper/30 bg-ink p-1 text-xs font-bold shadow-xl">
           <button type="button" onClick={() => setPanel('search')}
-            className={`flex min-h-11 items-center gap-1 rounded-full px-3 ${searching ? 'bg-volt text-ink' : 'text-paper'}`}>
+            className={`flex min-h-11 items-center gap-1 rounded-full px-2.5 ${searching ? 'bg-volt text-ink' : 'text-paper'}`}>
             <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" fill="none">
               <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
             </svg>
             Search
           </button>
-          <button type="button" onClick={() => setPanel('picks')} className="min-h-11 rounded-full px-3 text-volt">
+          <button type="button" onClick={() => setPanel('picks')} className="min-h-11 whitespace-nowrap rounded-full px-2.5 text-volt">
             <span aria-hidden="true">✦ </span>For You
+          </button>
+          <button type="button" onClick={() => setPanel('friends')} className="flex min-h-11 items-center gap-1 rounded-full px-2.5">
+            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
+              <circle cx="9" cy="8" r="4" /><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6" />
+            </svg>
+            Friends
           </button>
         </nav>
       )}
@@ -550,10 +584,7 @@ export default function App() {
           joined={crawlJoined}
           onJoin={() => joinCrawl(crawl.id)}
           onReservePass={() => openBiltCheckout('crawl', crawl.id, crawl.title)}
-          onSelectStop={(id) => {
-            setCrawlOpen(false)
-            setSelectedId(id)
-          }}
+          onSelectStop={showFlyer}
           onClose={() => setCrawlOpen(false)}
         />
       )}
@@ -563,6 +594,9 @@ export default function App() {
           streak={data.streak}
           nightsOut={data.nightsOut}
           upcoming={upcoming}
+          savedFlyers={savedFlyers}
+          memoryOnly={memoryOnly}
+          onSelectSaved={showFlyer}
           goingFlyers={data.visits.filter(visit => Date.parse(visit.starts_at) <= data.now.getTime())}
           bilt={bilt}
           onRename={data.setDisplayName}

@@ -138,31 +138,31 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Depends on** the O gate and F10. Use a dedicated Friends sheet.
 
-**Files** · `src/lib/{friendActivity,friendActivity.test}.ts`, `src/components/{FriendActivityList,FriendsSheet}.tsx`.
+**Files** · `src/lib/{friendActivity,friendActivity.test}.ts`, `src/components/FriendsSheet.tsx`.
 
 **Interfaces** · `friendActivity` takes active flyers, friend IDs, user ID and RSVPs. Return `FriendActivity[]`. FriendsSheet accepts rows and a flyer selection callback.
 
-- [ ] Test `node --test src/lib/friendActivity.test.ts`. Cover duplicate refreshes, removed RSVPs, strangers, self, missing authors, interested rows and ended flyers.
-- [ ] Show friends who posted or are Going. Deduplicate by friend and flyer, preferring the post. Sort by event start then stable IDs. Flyer records lack a posting timestamp.
-- [ ] Render a compact list in a Friends sheet opened directly from the map with event time, friend name, action and empty state. Avoid implying a chronological history. Preserve the existing transient friend banner.
-- [ ] Lead derives rows from current data on refresh and clock ticks. Close Friends before opening a valid event. Handle stale selections gracefully.
-- [ ] Verify a friend change appears once, cancellation removes Going, expired events disappear and opening a row leaves one sheet. Confirm no additional subscription.
-- [ ] Commit `Show active friend posts and plans in Friends`.
+- [x] Test `node --test src/lib/friendActivity.test.ts`. Cover duplicate refreshes, removed RSVPs, strangers, self, missing authors, interested rows and ended flyers.
+- [x] Show friends who posted or are Going. Deduplicate by friend and flyer, preferring the post. Sort by event start then stable IDs. Flyer records lack a posting timestamp.
+- [x] Render a compact list in a Friends sheet opened directly from the map with event time, friend name, action and empty state. Avoid implying a chronological history. Preserve the existing transient friend banner.
+- [x] Lead derives rows from current data on refresh and clock ticks. Close Friends before opening a valid event. Handle stale selections gracefully.
+- [x] Verify a friend change appears once, cancellation removes Going, expired events disappear and opening a row leaves one sheet. Confirm no additional subscription.
+- [x] Commit `Show active friend posts and plans in Friends`.
 
 ### Task R2 — Private device bookmarks (S5 P, P1)
 
 **Depends on** O. Parallel with F15. The lead wires after F15.
 
-**Files** · `src/lib/{saved,saved.test}.ts`, `src/components/{SavedFlyers,ProfileSheet,FlyerCard}.tsx`.
+**Files** · `src/lib/{saved,saved.test}.ts`, `src/state/useBookmarks.ts`, `src/components/{SavedFlyers,ProfileSheet,FlyerCard}.tsx`.
 
 **Interfaces** · Store bounded flyer IDs and occurrence dates locally per backend and user. Never write bookmarks to RSVPs or include account details.
 
-- [ ] Run `node --test src/lib/saved.test.ts`. Cover other users, expiry, malformed storage, toggling, reload and night rollover.
-- [ ] Add a bookmark toggle independent of Going. Show active bookmarks in Profile. Explain device scope. Fall back to memory if storage fails.
-- [ ] Verify save, unsave, reload, expiry, Going and checkout cancellation. Confirm saves do not affect counts, friends, stamps or streaks.
-- [ ] Commit `Save flyers privately on this device`.
+- [x] Run `node --test src/lib/saved.test.ts`. Cover other users, expiry, malformed storage, toggling, reload and night rollover.
+- [x] Add a bookmark toggle independent of Going. Show active bookmarks in Profile. Explain device scope. Fall back to memory if storage fails.
+- [x] Verify save, unsave, reload, expiry, Going and checkout cancellation. Confirm saves do not affect counts, friends, stamps or streaks.
+- [x] Commit `Save flyers privately on this device`.
 
-- [ ] **Phase-exit vault update** for P. Record any R2 deferral.
+- [x] **Phase-exit vault update** for P. Record any R2 deferral.
 
 ## Wave Q — Integration and release
 

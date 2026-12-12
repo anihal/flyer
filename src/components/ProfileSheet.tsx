@@ -4,6 +4,7 @@ import type { BiltMemberContext } from '../lib/bilt.ts'
 import { neighborhoodBadges } from '../lib/rewards.ts'
 import type { Flyer, User } from '../lib/types.ts'
 import { formatWindow } from '../lib/time.ts'
+import { SavedFlyers } from './SavedFlyers.tsx'
 import { Avatar } from './Avatar.tsx'
 
 interface ProfileSheetProps {
@@ -12,12 +13,15 @@ interface ProfileSheetProps {
   nightsOut: number
   goingFlyers: Pick<Flyer, 'starts_at' | 'lat' | 'lng'>[]
   upcoming: Flyer[]
+  savedFlyers: Flyer[]
+  memoryOnly: boolean
+  onSelectSaved(id: string): void
   bilt: BiltMemberContext
   onRename(name: string): Promise<void>
   onClose(): void
 }
 
-export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, bilt, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
   // One clock read per open is enough for start-time labels.
   const [now] = useState(() => new Date())
@@ -99,6 +103,8 @@ export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, bil
           ))}
         </ul>
       )}
+
+      <SavedFlyers flyers={savedFlyers} memoryOnly={memoryOnly} now={now} onSelect={onSelectSaved} />
 
       <h3 className="mt-5 font-display text-lg">Going</h3>
       {upcoming.length === 0 ? (

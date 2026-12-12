@@ -24,6 +24,9 @@ function safeHttpUrl(u: string | null): string | null {
 
 interface FlyerCardProps {
   flyer: Flyer
+  saved: boolean
+  memoryOnly: boolean
+  onToggleSaved(): void
   offers: BiltPartner[]
   now: Date
   origin: LngLat
@@ -32,7 +35,7 @@ interface FlyerCardProps {
   onClose(): void
 }
 
-export function FlyerCard({ flyer, offers, now, origin, rsvpSlot, onClaimDrop, onClose }: FlyerCardProps) {
+export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now, origin, rsvpSlot, onClaimDrop, onClose }: FlyerCardProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -105,9 +108,23 @@ export function FlyerCard({ flyer, offers, now, origin, rsvpSlot, onClaimDrop, o
           ×
         </button>
 
+        <button
+          type="button"
+          aria-label="Save flyer"
+          aria-pressed={saved}
+          title={saved ? 'Remove from Saved' : 'Save on this device'}
+          onClick={onToggleSaved}
+          className="absolute top-2 right-14 flex size-11 items-center justify-center rounded-full bg-ink text-paper aria-pressed:text-volt"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" stroke="currentColor" strokeWidth="2" fill={saved ? 'currentColor' : 'none'}>
+            <path d="M5 3h14v18l-7-5-7 5Z" strokeLinejoin="round" />
+          </svg>
+        </button>
+
         {flyer.image_url && <img src={flyer.image_url} alt="" className="mb-3 h-40 w-full rounded-lg object-cover" />}
 
-        <h2 className="pr-12 font-display text-2xl leading-tight">{flyer.title}</h2>
+        <h2 className="min-h-10 pr-24 font-display text-2xl leading-tight">{flyer.title}</h2>
+        {memoryOnly && <p role="status" className="text-sm">Storage unavailable. Save changes last for this visit only.</p>}
 
         {flyer.description && <p className="mt-2 text-sm leading-snug break-words">{flyer.description}</p>}
 

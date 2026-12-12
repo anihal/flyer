@@ -10,7 +10,7 @@ A live map of what's happening around you right now — pop-ups, bar crawls, sam
 
 Rent Day gives members a reason to open Bilt on the first of the month. Flyer gives them a reason every Friday night.
 
-1. **Bilt Night Out** brings points and nearby partners into tonight’s banner. The profile shows tier progress and partner offers.
+1. **Bilt Night Out** brings points and nearby partners into tonight’s banner. The profile shows tier progress and offers. Event cards match dining partners by neighborhood in the local demo.
 2. **New to the Neighborhood** helps members see where friends are going with the Neighbors filter. Reserve a Welcome Crawl Pass to join the route.
 3. **Spontaneous Bilt Drops** let members claim a limited-time offer before the countdown ends.
 
@@ -18,7 +18,7 @@ Bilt can use its existing loyalty and partner data to bring members to neighborh
 
 The public app shows the disconnected fallback. We verified the local banner and profile with a consented Bilt Member MCP snapshot. The demo neighborhood is selected manually.
 
-Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer checks for `COMPLETED` before changing the RSVP to “Going ✓”. Both sessions opened in staging. A password prompt on the hosted page blocked payment and live return verification. Keep the API client secret on the server.
+Drops and Crawl Passes use guest Bilt Checkout in staging. Flyer verifies the session, item type, item ID and `COMPLETED` status before updating the RSVP. Both sessions opened in staging. A password prompt on the hosted page blocked payment and live return verification. Keep the API client secret on the server.
 
 #### Run the Bilt demo locally
 
@@ -62,7 +62,12 @@ Use Node 22.18+ and leave the Supabase settings empty.
 npm install && npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173) for local demo data.
+Open [localhost:5173](http://localhost:5173) for 100 fictional active events, eight routes and three nights of RSVP history. Sponsor activations are illustrative.
+
+1. Search for **Orchard Night Market** and open its stack to choose a stall.
+2. Clear filters. Use **For You** to choose vibes or **Friends** to open a friend’s plans.
+3. Save a flyer and find it in Profile. Bookmarks stay in this browser independently of public RSVPs.
+4. Scroll the filter row to **Crawls** and select a walking route.
 
 ## Run with Supabase
 
