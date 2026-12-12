@@ -80,3 +80,34 @@ test('throws when neither share nor clipboard exists', async () => {
   stub('navigator', {})
   await assert.rejects(shareFlyer(flyer), /not supported/)
 })
+
+test('invite sharing reports cancellation without copying or changing regular Share', async () => {
+  const { shareInvite } = await import('./share.ts')
+  const event = { ...flyer, id: '00000000-0000-4000-8000-020000000037' }
+  const code = 'fa820a15-f0fe-4511-8b85-a802a6312b55'
+  const copied: string[] = []
+  stub('location', { origin: 'https://flyer.app' })
+  stub('navigator', {
+    share: async () => { throw new DOMException('cancelled', 'AbortError') },
+    clipboard: { writeText: async (t: string) => void copied.push(t) },
+  })
+  assert.equal(await shareInvite(event, code), 'cancelled')
+  assert.deepEqual(copied, [])
+  assert.equal(await shareFlyer(event), 'shared')
+})
+
+test('invite clipboard fallback and explicit copy keep the code out of ordinary links', async () => {
+  const { copyInvite, shareInvite } = await import('./share.ts')
+  const event = { ...flyer, id: '00000000-0000-4000-8000-020000000037' }
+  const code = 'fa820a15-f0fe-4511-8b85-a802a6312b55'
+  const copied: string[] = []
+  stub('location', { origin: 'https://flyer.app' })
+  stub('navigator', { clipboard: { writeText: async (t: string) => void copied.push(t) } })
+  assert.equal(await shareInvite(event, code), 'copied')
+  await copyInvite(event, code)
+  await shareFlyer(event)
+  const ordinary = flyerShareUrl(event.id, 'https://flyer.app')
+  assert.deepEqual(copied, [ordinary + '&invite=' + code, ordinary + '&invite=' + code, ordinary])
+  stub('navigator', {})
+  await assert.rejects(copyInvite(event, code), /not supported/)
+})
