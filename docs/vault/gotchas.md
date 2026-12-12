@@ -2,6 +2,14 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | Concurrent tabs could create multiple payable Whop links**
+  - Both requests could read an empty order history before either saved the new checkout.
+  - Migration 0005 enforces one pending order per user. Return the saved checkout on conflict. Two simultaneous production requests returned the same URL.
+
+- **2026-12-12 | Whop draft functions return 503 or 500**
+  - Netlify production-only variables stay out of draft functions even with a production build context.
+  - Check the production endpoint with an unsigned request and Whop’s test event. Keep production credentials out of previews.
+
 - **2026-12-12 | Recent activity collapsed after unrelated RSVPs**
   - Replacing the wallet with loading text on every refresh unmounted its open disclosure.
   - Show loading on entry. Keep the previous result during background refreshes. Test with a delayed summary after another RSVP.

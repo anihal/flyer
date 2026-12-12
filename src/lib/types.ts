@@ -13,6 +13,15 @@ export interface User {
   avatar_url: string | null
 }
 
+export interface WhopOrder {
+  id: string
+  user_id: string
+  created_at: string
+  checkout_id: string | null
+  membership_id: string | null
+  payment_id: string | null
+}
+
 export interface Flyer {
   id: string
   title: string
