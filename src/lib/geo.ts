@@ -7,7 +7,7 @@ export const MANHATTAN_CENTER: LngLat = { lng: -73.9857, lat: 40.7484 }
 
 // Free CARTO style needs no key. VITE_MAP_STYLE_URL overrides it (for example a Mapbox style).
 export const MAP_STYLE_URL: string =
-  import.meta.env.VITE_MAP_STYLE_URL || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+  import.meta.env?.VITE_MAP_STYLE_URL || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 
 const EARTH_RADIUS_M = 6_371_000
 
