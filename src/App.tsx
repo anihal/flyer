@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { InvitePanel } from './components/InvitePanel.tsx'
+import { useReferrals } from './state/useReferrals.ts'
+import { parseInviteLink, stripInviteParam } from './lib/inviteLinks.ts'
+import { isSponsored } from './lib/referralRewards.ts'
+import { getBackend } from './lib/backend/index.ts'
+import type { ReferralSummary } from './lib/types.ts'
 import FlyerMap from './components/FlyerMap.tsx'
 import { FlyerCard } from './components/FlyerCard.tsx'
 import { DiscoveryControls } from './components/DiscoveryControls.tsx'
@@ -104,7 +110,66 @@ function writeDeepLink(id: string | null): void {
   window.history.replaceState(null, '', url)
 }
 
+// Keyed by occurrence so late invite responses cannot populate another card.
+function CardInvite({ flyer, incoming, summary, going, reload, refresh }: {
+  flyer: Flyer
+  incoming?: string
+  summary?: ReferralSummary | null
+  going: boolean
+  reload(): void
+  refresh(): Promise<void>
+}) {
+  const backend = getBackend()
+  const [code, setCode] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+
+  async function act(action: 'invite' | 'accept' | 'add' | 'undo') {
+    if (pending || Date.parse(flyer.ends_at) <= Date.now()) return
+    setPending(true)
+    setError(null)
+    const unavailable = 'Invite unavailable. You can still RSVP normally.'
+    try {
+      if (action === 'invite') {
+        const link = await backend.createInvite(flyer.id)
+        if (link) setCode(link)
+        else setError(unavailable)
+        return
+      }
+      const result = action === 'accept'
+        ? incoming && await backend.acceptInvite(flyer.id, incoming)
+        : await backend.simulateGuest?.(flyer.id, action)
+      if (result !== 'accepted') {
+        setError(result === 'ineligible' ? 'This invite can’t earn points for your account.' : unavailable)
+        return
+      }
+      reload()
+      if (action === 'accept') {
+        await refresh().catch(() => {
+          setRefreshFailed(true)
+          setError('RSVP saved. Reload to refresh your status.')
+        })
+      }
+    } catch {
+      setError(unavailable)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return <InvitePanel flyer={flyer} summary={summary} mode={backend.mode} going={going}
+    accepted={refreshFailed && !going} pending={pending} error={error} code={code}
+    onInvite={() => act('invite')} onAccept={incoming ? () => act('accept') : undefined}
+    onSimulate={backend.mode === 'local' ? action => act(action) : undefined} />
+}
+
 export default function App() {
+  const [invite, setInvite] = useState(() => parseInviteLink(new URL(window.location.href)))
+  useEffect(() => {
+    const clean = stripInviteParam(window.location.href)
+    if (clean !== window.location.href) window.history.replaceState(null, '', clean)
+  }, [])
   const data = useFlyerData()
   const [introReady, setIntroReady] = useState(false)
   const onIntroReady = useCallback(() => setIntroReady(true), [])
@@ -113,7 +178,9 @@ export default function App() {
   const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | null>(null)
   const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
   const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
-  const searching = Boolean(discovery.text.trim() || discovery.neighborhood || discovery.vibes.size)
+  const hasSponsors = data.flyers.some(f => isSponsored(f.id) && isActive(f, data.now))
+  if (!hasSponsors && discovery.sponsoredOnly) setDiscovery({ ...discovery, sponsoredOnly: false })
+  const searching = Boolean(discovery.sponsoredOnly || discovery.text.trim() || discovery.neighborhood || discovery.vibes.size)
   const [filters, setFilters] = useState<ReadonlySet<FilterId>>(new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -151,6 +218,15 @@ export default function App() {
   const meId = data.me?.id ?? null
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
+
+  if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
+  const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
+  const { rows, reload } = useReferrals(profileOpen ? 'profile' : selectedId, data.rsvps)
+  const invitePanel = selected && (
+    <CardInvite key={selected.id + selected.starts_at} flyer={selected} incoming={incoming}
+      summary={rows === null ? null : rows.find(row => row.flyerId === selected.id && Date.parse(row.startsAt) === Date.parse(selected.starts_at))}
+      going={selectedGoing} reload={reload} refresh={data.refresh} />
+  )
 
   const [searchResults, setSearchResults] = useState<LngLat[]>([])
   const mapOpen = postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && !panel
@@ -464,8 +540,10 @@ export default function App() {
           origin={origin}
           onClose={() => setSelectedId(null)}
           onClaimDrop={selectedGoing ? undefined : () => openBiltCheckout('drop', selected.id, selected.title)}
+          inviteSlot={incoming ? undefined : invitePanel}
           rsvpSlot={
             <>
+            {incoming && invitePanel}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
             <FriendsGoing
               key={selected.id}
@@ -493,6 +571,7 @@ export default function App() {
       {panel === 'search' && (
         <DiscoveryControls
           query={discovery}
+          hasSponsors={hasSponsors}
           neighborhoods={neighborhoodsFor(data.flyers)}
           count={visible.length}
           onChange={setDiscovery}
