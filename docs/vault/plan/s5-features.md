@@ -1,0 +1,173 @@
+# S5 feature extension
+
+Read the [contract and wave status](./index.md) first. These are proposed implementation steps for six approved features. No implementation has started.
+
+## Scope and clock
+
+| Feature | Decision | Why |
+|---|---|---|
+| 1. Personalized recommendations | Build P1 · F14 | Selected vibes, friend plans and distance work without a new service. |
+| 2. Friend activity | Build P1 · F15 | Current friendships, posts and Going rows already refresh. |
+| 3. Search and neighborhoods | Build P1 · F13 | Reuse local filtering and the eight approximate stamp areas. |
+| 4. Rewards and partner offers | Build P0 · B3 | Extend the existing profile and bring relevant offers to the event card. |
+| 5. Overlapping pins | Build P0 · F12 | Every flyer must be reachable during the opening map demo. |
+| 6. Save for later | Defer unless ahead · P3 · R2 | The existing RSVP model supports one public status per flyer. |
+
+All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4am freeze and 8am deadline.
+
+1. Run T1a before N. Finish N by Saturday noon and O by 6pm. Preserve the deployed release if a new P0 interaction regresses.
+2. Finish F15 by 8pm. Start R2 only after F15 passes by then. Stop feature work at 10pm.
+3. If behind, drop R2 first. Defer unfinished P1 tasks before reducing Bilt, map or release checks. Record each cut in the index.
+4. Finish Q by Sunday 2am. Reserve 2–4am for release verification and fixes. Return to M for freeze, user video and submission.
+
+## Execution rules for every task
+
+- Parallel tasks own only their listed files. Read other modules through the contract. Use existing utility classes. The lead alone wires `src/App.tsx` serially in task order.
+- Resolve each wave against the previous committed gate. Give each agent only its task and relevant contract. Use explicit `.ts` imports for shared Node logic.
+- Run the listed Node tests first. For new logic, observe the expected failure before implementation. Use browser checks for UI. Keep existing tests intact.
+- **Verify** means run `npm run lint`, `npm run typecheck`, `npm run build` and `npm test` after wiring. Require zero lint findings and passing tests. Allow the known chunk warning.
+- Start `npm run dev` without keys. Use Playwright MCP on localhost:5173 at 390×844 and 375×667. Check map labels, changed controls and zero console errors. Save synthetic screenshots under `.playwright-mcp/` and stop the server.
+- Keep real tokens and member details out of logs, Git and screenshots. Use fictional snapshots and mocked Checkout responses. Keep production disconnected from Member MCP.
+- Obtain explicit approval for any new dependency, migration, seed run or secret access outside existing approvals. None is required for local implementation.
+- Run `git diff --check` and request reviewer sign-off before each non-trivial commit. Report failures and unverified checks. Stop after three occurrences of the same error.
+- **Phase-exit vault update** means log shipped tasks, files, checks, risks and next wave in the dated session. Update index status, decisions, overview and gotchas as applicable. Tick the gate and commit the vault before advancing.
+
+## Preflight — Checkout (S5, before N)
+
+### Task T1a — Check session ownership (S5, P0)
+
+**Depends on** the deployed N10 baseline. Lead runs this before parallel work.
+
+**Files** · Record the result in this task. Use only ignored `.playwright-mcp/` for local verification scripts.
+
+**Interfaces** · Inspect `confirmBiltCheckout` and the return handler. The current server response contains only status. The redirect supplies the item.
+
+- [ ] Run `node --test src/lib/bilt.test.ts netlify/functions/lib/biltCheckout.test.ts`. Verify with a key-free browser and mocked Checkout only.
+- [ ] Use a fictional completed session for one item and simulate a return for another. Expect unchanged RSVPs. Compare with a matching return for each item.
+- [ ] If a mismatch grants access, mark the release blocked and notify the user before N. The lead owns a separate remediation proposal.
+- [ ] Identify trusted session fields that could bind the purchase to the intended item. Request approval before expanding the Checkout contract or adding storage.
+- [ ] Keep independent planning and local feature work separate from the blocked release. Repeat the mismatch check after remediation and in Q.
+- [ ] Commit `Record Checkout session matching preflight` with the result and any needed escalation.
+
+## Wave N — Bilt and map access
+
+### Task B3 — Neighborhood partner offers (S5 N, P0)
+
+**Depends on** T1a, B2 and R1. Parallel with F12.
+
+**Files** · `src/lib/{rewards,rewards.test,partnerOffers,partnerOffers.test}.ts`, `src/components/{ProfileSheet,FlyerCard}.tsx`.
+
+**Interfaces** · Export `neighborhoodFor` from rewards. Add `offersForFlyer(flyer: Flyer, member: BiltMemberContext): BiltPartner[]`. Pass offers into the card.
+
+- [ ] Test `node --test src/lib/{rewards,partnerOffers,bilt}.test.ts`. Cover area edges, missing data, case, unrelated areas, disconnected mode and rejected merchant URLs.
+- [ ] Extract the stamp lookup without changing its boundaries. Use only parsed partners with matching neighborhoods and nonempty offers. Return at most three. Never infer merchant coordinates.
+- [ ] Keep existing points, tier and progress in Profile. Label the offer neighborhood and link to Bilt. Show matching offers on the card separately from Drop checkout.
+- [ ] Lead passes matches for the selected flyer. Leave Checkout, banner behavior and the disconnected card intact. Make no new MCP calls.
+- [ ] Verify with fictional connected and disconnected snapshots. Switch between matching and unmatched events. Check the Drop button remains reachable on both screens.
+- [ ] Commit `Show Bilt dining offers for the selected flyer neighborhood`.
+
+### Task F12 — Select overlapping flyers (S5 N, P0)
+
+**Depends on** T1a, F11 and F9. Parallel with B3.
+
+**Files** · `src/lib/{pinGroups,pinGroups.test}.ts`, `src/components/{FlyerMap,FlyerPin,PinChooser}.tsx`.
+
+**Interfaces** · `groupPins` takes projected pin rectangles and IDs in priority order. Return `PinGroup[]`. Keep the existing `onSelect(id)` callback.
+
+- [ ] Test `node --test src/lib/{pinGroups,pinStyle}.test.ts`. Cover identical positions, touching edges, zoom separation, stable priority and each ID appearing exactly once.
+- [ ] Project active filtered flyers after the intro, camera changes and data changes. Group overlapping button bounds. Prefer selected, then numbered stops, boosted and ordinary pins. Break ties by ID.
+- [ ] Show the primary flyer and a count. Open a labeled chooser listing every title and crawl number. Support keyboard selection, Escape and return focus.
+- [ ] Dismiss on map movement, pick mode, opening another sheet or expiry of the group. Retain individual flyer counts, marker positioning, route geometry and expiry fades.
+- [ ] Lead ensures selection closes the chooser before opening the card. Verify identical coordinates, zoom, filters, reduced motion, crawl stops, map picking and deep links. Check the first 20 seconds.
+- [ ] Commit `Make overlapping map flyers individually selectable`.
+
+- [ ] **Phase-exit vault update** for N.
+
+## Wave O — Discovery
+
+### Task F13 — Search and neighborhood filters (S5 O, P1)
+
+**Depends on** N. Parallel with F14.
+
+**Files** · `src/lib/{discovery,discovery.test}.ts`, `src/components/{DiscoveryControls,FilterBar}.tsx`.
+
+**Interfaces** · `narrowFlyers(flyers: Flyer[], query: DiscoveryQuery): Flyer[]`. Controls receive the query, available areas, change callback and reset callback.
+
+- [ ] Test `node --test src/lib/{discovery,filters,rewards}.test.ts`. Cover whitespace, mixed case, missing addresses, outside-area points, combined filters, no results and original order.
+- [ ] Search title, address and vibe locally. Combine text and neighborhood with AND after `applyFilters`. Derive area options from active flyers using B3.
+- [ ] Provide a compact expandable search control and All neighborhoods option. Keep time, walking and Neighbors filters accessible with the keyboard open.
+- [ ] Lead uses the narrowed list for the map, count and recommendations. Reset both control sets on Clear. Handle a new post hidden by search. Keep valid direct links usable.
+- [ ] Verify empty results, reset, posting, late expiry, denied location and a filtered-out deep link. Confirm clearing restores baseline ordering.
+- [ ] Commit `Filter active flyers by search text and neighborhood`.
+
+### Task F14 — For You recommendations (S5 O, P1)
+
+**Depends on** N. Develop against a supplied flyer list in parallel with F13. Lead integrates after F13.
+
+**Files** · `src/lib/{recommendations,recommendations.test}.ts`, `src/components/ForYou.tsx`.
+
+**Interfaces** · `recommendFlyers` takes visible flyers, selected vibes, flyer IDs with friends Going and origin. Return up to three distinct flyer IDs with a `PickReason`.
+
+- [ ] Test `node --test src/lib/{recommendations,filters}.test.ts`. Cover ties, distance, missing preferences, friend overlap, empty input and unchanged input order.
+- [ ] Rank by friend presence, then selected vibe, then distance. Break ties by input order. Explain the first matching reason. Label the fallback origin as Midtown.
+- [ ] Add an opt-in For You view with temporary vibe choices. Show reasons and a way to reset. Keep the default map visible on launch.
+- [ ] Lead passes the final visible list and `neighborGoingIds` (flyer IDs, not user IDs). Close the view before selecting a card. Avoid additional queries and member data.
+- [ ] Verify cold start, preference changes, friend updates, expiry and empty search. Ensure picks respect filters and preserve the boosted map order.
+- [ ] Commit `Recommend visible flyers using friend plans, vibes and distance`.
+
+- [ ] **Phase-exit vault update** for O.
+
+## Wave P — Friends and optional saves
+
+### Task F15 — Friend activity (S5 P, P1)
+
+**Depends on** the O gate and F10. Finish before R2 edits Profile.
+
+**Files** · `src/lib/{friendActivity,friendActivity.test}.ts`, `src/components/{FriendActivityList,ProfileSheet}.tsx`.
+
+**Interfaces** · `friendActivity` takes active flyers, friend IDs, user ID and RSVPs. Return `FriendActivity[]`. Profile accepts rows and a flyer selection callback.
+
+- [ ] Test `node --test src/lib/friendActivity.test.ts`. Cover duplicate refreshes, removed RSVPs, strangers, self, missing authors, interested rows and ended flyers.
+- [ ] Show friends who posted or are Going. Deduplicate by friend and flyer, preferring the post. Sort by event start then stable IDs. Flyer records lack a posting timestamp.
+- [ ] Render a compact list in Profile with event time, friend name, action and empty state. Avoid implying a chronological history. Preserve the existing transient friend banner.
+- [ ] Lead derives rows from current data on refresh and clock ticks. Close Profile before opening a valid event. Handle stale selections gracefully.
+- [ ] Verify a friend change appears once, cancellation removes Going, expired events disappear and opening a row leaves one sheet. Confirm no additional subscription.
+- [ ] Commit `Show active friend posts and plans in Profile`.
+
+### Task R2 — Save for later (S5 P, P3 stretch)
+
+**Depends on** F15 commit and the 8pm cutoff. Skip if private or simultaneous bookmarks are required.
+
+**Files** · `src/lib/{saved,saved.test}.ts`, `src/components/{SavedFlyers,ProfileSheet,FlyerCard}.tsx`.
+
+**Interfaces** · Derive saved flyers from active flyers and my `interested` rows. Use `setRsvp(id, 'interested' | null)` through the existing state hook.
+
+- [ ] Test `node --test src/lib/saved.test.ts src/lib/backend/{local,visits}.test.ts`. Cover other users, expiry, unsave, reload, night rollover and promotion to Going.
+- [ ] Explain before saving that interest is public. Offer Save and Unsave only when the user is not Going. Prevent duplicate writes while pending.
+- [ ] Add Saved in Profile. Keep it separate from Going, attendance counts, streaks, friend activity and stamps. Removing Going clears the row. Preserve local night rollover.
+- [ ] Lead wires save, rollback feedback and selection. Keep Drop and Crawl confirmation paths unchanged. A successful claim replaces interest. A canceled checkout preserves it.
+- [ ] Verify reload, transition to Going, failed write, cancellation and expiry. Confirm local and Supabase adapters use the same status contract.
+- [ ] Commit `Expose interested RSVPs as saved flyers`.
+
+- [ ] **Phase-exit vault update** for P. Record any R2 deferral.
+
+## Wave Q — Integration and release
+
+### Task T1 — Verify the release candidate (S5 Q, P0)
+
+**Depends on** P exit or documented cuts. Lead runs serially. No concurrent N10 deploy.
+
+**Files** · `docs/vault/plan/{index,s5-features}.md`, `docs/vault/sessions/YYYY-MM-DD.md` using the actual date. Keep screenshots in ignored `.playwright-mcp/`.
+
+**Interfaces** · Exercise both existing backend modes, the disconnected Bilt fallback and the hosted session return contract. No new endpoints.
+
+- [ ] Run `node --test src/lib/{bilt,filters,share,streak}.test.ts netlify/functions/lib/biltCheckout.test.ts` and the full Verify loop. Record the candidate commit and included tasks.
+- [ ] Rehearse without keys on both screen sizes. Check labels, intro, group selection, search, picks, friend updates, RSVP, posting, sharing and any included saves.
+- [ ] Simulate OPEN, COMPLETED, canceled and unavailable Checkout for both items. Check that only confirmed success updates Going. Test an unrelated session against the selected item.
+- [ ] Flag any session mismatch that grants an RSVP as a release blocker. Escalate for a separate fix before claiming payment integrity. Keep the previous release’s known limitation visible. Never infer success from redirect parameters alone.
+- [ ] When Bilt grants page access, repeat both approved guest tests using staging test data. Verify the Drop RSVP and each Crawl stop. Record blocked tests separately from simulated results.
+- [ ] Check approved Supabase sessions for cross-client updates, rollback and duplicate counts. If access is unavailable, document the gap. Never reseed for QA without approval.
+- [ ] Record risks and a rollback candidate. Hold any failing release. Hand the verified candidate to [N10](./s4-s5.md#s5--ship) for final deployment and smoke tests.
+- [ ] Commit `Record S5 feature verification and release handoff`.
+
+- [ ] **Phase-exit vault update** for Q. Resume M. The user owns the video. Keep Devpost pending until final details and submission authorization arrive.

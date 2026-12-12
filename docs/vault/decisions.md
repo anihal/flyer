@@ -2,6 +2,12 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Plan discovery and social features over existing data**
+  - **Reason:** The approved [S5 extension](plan/s5-features.md) must run without keys and preserve the Bilt demo. Keep ranking separate from map filters and grouping.
+  - **Tradeoff:** Partner offers use approximate event neighborhoods because the snapshot lacks coordinates. Recommendations use current Going rows and selected vibes. Friend activity shows current plans without a permanent history.
+  - **Tradeoff:** Optional saves share one publicly readable RSVP row with Going. Disclose visibility before saving. Defer private or independent bookmarks pending a separate design.
+  - **Source:** [S5 contract](plan/index.md#s5-extension-contract-planned), `src/lib/bilt.ts`, `src/lib/rewards.ts`, `supabase/migrations/0001_init.sql`.
+
 - **2026-12-12 | Reuse RSVP history for neighborhood stamps**
   - Both backends return start time and coordinates through `listMyGoingVisits()`. The streak and stamps share one history request.
   - A Going RSVP counts toward a stamp once its event starts. This estimates attendance without tracking the user.
