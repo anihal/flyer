@@ -84,7 +84,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 | Area | Files |
 |---|---|
 | Types (exists) | `src/lib/types.ts`, `src/lib/geo.ts` |
-| Pure logic | `src/lib/time.ts`, `src/lib/streak.ts`, `src/lib/filters.ts`, `src/lib/share.ts`, `src/lib/pinStyle.ts`, `src/lib/postWindow.ts`, `src/lib/bilt.ts` |
+| Pure logic | `src/lib/time.ts`, `src/lib/streak.ts`, `src/lib/filters.ts`, `src/lib/share.ts`, `src/lib/pinStyle.ts`, `src/lib/postWindow.ts`, `src/lib/bilt.ts`, `src/lib/rewards.ts` |
 | Seed | `src/data/seed.ts`, `scripts/seed.ts` |
 | Backend | `src/lib/backend/{types,local,supabase,index}.ts` |
 | State | `src/state/useFlyerData.ts`, `src/state/useLocation.ts` |
@@ -136,11 +136,11 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Done (production seeded and verified) |
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
 | **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Done |
-| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Next |
+| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | In progress |
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-12. S4 is complete. Wave M is next. Waves K and L await deployment. B1 step 7 still needs live staging verification.
+Status as of 2026-12-12. Waves K and L merged into main. Wave M is in progress. Deployment, Bilt staging and member OAuth verification remain open.
 
 ---
 

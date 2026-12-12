@@ -6,7 +6,9 @@ Warning: never commit `.env`. Set secrets in Netlify site settings.
 
 1. Run `npx netlify-cli login` once. It opens a browser.
 2. The folder is linked to `flyer-nyc` (`.netlify/state.json`). For a new clone, run `npx netlify-cli link --name flyer-nyc`.
-3. Fill `.env`, then run `npx netlify-cli env:import .env`. Check with `npx netlify-cli env:list`.
+3. Confirm the linked site and production context. Check configured variable names against the README without displaying values.
+   - Use Netlify project settings for approved changes. Avoid bulk imports because the CLI prints secret values.
+   - Leave String disabled without a production key. The map style and API URLs have defaults.
 4. Run `npm run build` and fix all errors.
 5. Run `npx netlify-cli deploy --build` for a draft URL. Check the map loads.
 6. Run `npx netlify-cli deploy --build --prod` to publish.
