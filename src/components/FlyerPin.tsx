@@ -1,0 +1,67 @@
+import type { Flyer } from '../lib/types.ts'
+import { pinDelayMs, pinRotationDeg } from '../lib/pinStyle.ts'
+import { isHappeningNow, isStartingSoon } from '../lib/time.ts'
+
+export interface FlyerPinProps {
+  flyer: Flyer
+  now: Date
+  index: number
+  selected: boolean
+  goingCount: number
+  onSelect(id: string): void
+}
+
+const MS_PER_MIN = 60_000
+
+export default function FlyerPin({ flyer, now, index, selected, goingCount, onSelect }: FlyerPinProps) {
+  const live = isHappeningNow(flyer, now)
+  const soon = isStartingSoon(flyer, now)
+  const minutes = Math.round((Date.parse(flyer.starts_at) - now.getTime()) / MS_PER_MIN)
+
+  // Rotation and scale live on the button because MapLibre owns the transform of the outer marker element.
+  let scale = flyer.boosted ? 1.25 : 1
+  if (selected) scale *= 1.1
+  const rotation = selected ? 0 : pinRotationDeg(flyer.id)
+
+  return (
+    <button
+      type="button"
+      aria-label={flyer.title}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(flyer.id)
+      }}
+      className="flyer-pin-drop relative block w-24 cursor-pointer rounded-sm bg-paper p-2 pt-3 text-left text-ink shadow-lg transition-transform duration-200"
+      style={{
+        transform: `rotate(${rotation}deg) scale(${scale})`,
+        transformOrigin: '50% 100%',
+        animationDelay: `${pinDelayMs(index)}ms`,
+      }}
+    >
+      {live && (
+        <span
+          aria-hidden="true"
+          className="flyer-pulse-ring pointer-events-none absolute inset-0 rounded-sm border-2 border-hot"
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className={`absolute -top-2 left-1/2 h-4 w-10 -translate-x-1/2 -rotate-3 opacity-80 ${
+          flyer.boosted ? 'bg-hot' : 'bg-volt'
+        }`}
+      />
+      {soon && (
+        <span className="absolute -right-2 -top-4 whitespace-nowrap rounded-full bg-volt px-2 py-0.5 font-display text-[10px] text-ink shadow">
+          in {minutes} min
+        </span>
+      )}
+      <span className="line-clamp-2 block font-display text-xs leading-tight">{flyer.title}</span>
+      <span className="mt-1 block font-hand text-xs leading-none text-hot">{flyer.vibe}</span>
+      {goingCount > 0 && (
+        <span className="absolute -bottom-2 -left-2 whitespace-nowrap rounded-full bg-ink px-2 py-0.5 font-display text-[10px] text-paper shadow">
+          {goingCount} going
+        </span>
+      )}
+    </button>
+  )
+}
