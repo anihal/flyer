@@ -27,7 +27,7 @@ Cut real point issuance, redemption, cash value, notifications and recurring Ren
 8. Show recent demo points for retained events. Existing expiry deletes events seven days after they end. Never promise a lifetime balance.
 9. In local mode, show **Simulate guest RSVP** and an undo action. Keep simulation visibly separate from actual link sharing. Never simulate a guest in Supabase mode.
 
-**Review choices** · Confirm the proposed rates, cap and cancellation policy before implementation. Confirm whether to include RF9. The user already approved the referral migration and production application.
+**Review choices** · Confirm the proposed rates, cap and cancellation policy before implementation. Confirm whether to include RF9. **Approved 2026-12-12:** the rates, cap and cancellation policy as written. RF9 is skipped. The user already approved the referral migration and production application.
 No new dependency, environment variable, real Bilt credit, seed run or deployment is included. Expanded sponsor data still needs a separate production seed decision.
 
 ## Schedule and verification
@@ -68,11 +68,11 @@ No new dependency, environment variable, real Bilt credit, seed run or deploymen
 
 **Interfaces** · Parse the flyer and invite together. Score guest count and joined status per event. Keep ordinary Share behavior unchanged.
 
-- [ ] Start with `node --test src/lib/{inviteLinks,referralRewards,share}.test.ts`. Test missing, duplicate and malformed parameters, URL encoding, cancellation and ordinary links.
-- [ ] Keep codes out of generic links and external merchant URLs. Strip the invite parameter after parsing. Never apply it to another card, Checkout callback or crawl.
-- [ ] Use the exact D10 seed UUIDs ending in 37, 45, 54, 63, 72, 81, 89 and 98. Never infer sponsorship from titles, user descriptions or boosted flags.
-- [ ] Test counts 0–6, both award sides, 125 and 400 examples, cancellation below a threshold and invalid counts. Sharing, opening and aborted shares award zero.
-- [ ] Verify. Commit `Define invite links and deterministic demo point rules`.
+- [x] Start with `node --test src/lib/{inviteLinks,referralRewards,share}.test.ts`. Test missing, duplicate and malformed parameters, URL encoding, cancellation and ordinary links.
+- [x] Keep codes out of generic links and external merchant URLs. Strip the invite parameter after parsing. Never apply it to another card, Checkout callback or crawl.
+- [x] Use the exact D10 seed UUIDs ending in 37, 45, 54, 63, 72, 81, 89 and 98. Never infer sponsorship from titles, user descriptions or boosted flags.
+- [x] Test counts 0–6, both award sides, 125 and 400 examples, cancellation below a threshold and invalid counts. Sharing, opening and aborted shares award zero.
+- [x] Verify. Commit `Define invite links and deterministic demo point rules`.
 
 ### RF3 · Local and connected adapters (S5 R, P1)
 

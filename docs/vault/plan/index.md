@@ -173,10 +173,10 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
 | | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
-| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Planning only. Migration approved, unapplied |
+| **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | In Progress (RF2 done; rules approved; RF1 and RF3 open) |
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Target Sat 6pm |
 | | T | P1 | RF7 demo wallet → RF8 release checks and database rollout | Target Sat 9pm |
-| | U | P3 | RF9 passport progress | Optional by Sat 10pm |
+| | U | P3 | RF9 passport progress | Cut (user skipped RF9) |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Reserve Sat 10pm–Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 
