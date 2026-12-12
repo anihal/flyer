@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { FocusEvent, ReactNode } from 'react'
+import type { FocusEvent } from 'react'
 import type { BiltMemberContext } from '../lib/bilt.ts'
 import { neighborhoodBadges } from '../lib/rewards.ts'
 import type { Flyer, ReferralSummary, User } from '../lib/types.ts'
@@ -20,12 +20,11 @@ interface ProfileSheetProps {
   memoryOnly: boolean
   onSelectSaved(id: string): void
   bilt: BiltMemberContext
-  habitSlot?: ReactNode
   onRename(name: string): Promise<void>
   onClose(): void
 }
 
-export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyers, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, habitSlot, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyers, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
 
   // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
@@ -105,8 +104,6 @@ export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyer
           ))}
         </ul>
       )}
-
-      {habitSlot}
 
       <RewardsWallet rows={referrals} now={now} />
 
