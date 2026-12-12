@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as maplibregl from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { Flyer } from '../lib/types.ts'
 import { MAP_STYLE_URL, distanceMeters, type LngLat } from '../lib/geo.ts'
 import FlyerPin from './FlyerPin.tsx'
+
+// Vite cannot discover MapLibre's dynamically constructed worker filename in production.
+maplibregl.setWorkerUrl(workerUrl)
 
 export interface FlyerMapProps {
   flyers: Flyer[]

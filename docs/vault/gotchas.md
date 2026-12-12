@@ -2,6 +2,11 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | Production pins appeared over a blank basemap**
+  - Vite omitted the worker because MapLibre builds the filename dynamically. Dev worked with the existing pre-bundling exclusion.
+  - Import the worker module with `?url` in `FlyerMap.tsx`. Call `setWorkerUrl` before creating the map.
+  - Verify the hashed worker returns JavaScript and confirm street labels in the Netlify draft. Pin counts alone missed this failure.
+
 - **2026-12-12 | Invalid local start times can break the profile**
   - A malformed saved timestamp can reach `nightKey` during render. Skip invalid dates in `listMyGoingVisits` before calculating the streak.
   - See `src/lib/backend/visits.test.ts`.
