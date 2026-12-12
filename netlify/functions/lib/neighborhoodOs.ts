@@ -1,6 +1,6 @@
 // Demo "Neighborhood OS" adapter (S6 W2/X2). These events are simulated: they are not a Bilt API.
 // Server-to-server events carry an HMAC-SHA256 hex signature of the raw body in x-bilt-os-signature.
-// The Partner Console and venue check-in use x-ingest-secret or the caller's Supabase token instead.
+// The Partner Console uses x-partner-key (drops and venue codes only). Venue check-in uses the caller's Supabase token.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { VIBES } from '../../../src/lib/types.ts'
 import type { Vibe } from '../../../src/lib/types.ts'
@@ -13,7 +13,7 @@ const HASH_RE = /^[0-9a-f]{64}$/
 // Loose NYC bounds keep a bad payload off the map.
 const NYC = { south: 40.4, north: 41.0, west: -74.3, east: -73.6 }
 
-export interface OsSecrets { os?: string; ingest?: string; venue?: string }
+export interface OsSecrets { os?: string; partner?: string; venue?: string }
 export interface OsDeps {
   rpc: Rpc
   secrets: OsSecrets
@@ -120,8 +120,8 @@ export async function handleOsHook(req: Request, deps: OsDeps): Promise<Response
   const type = body.type
   const signature = req.headers.get('x-bilt-os-signature') ?? ''
   const signed = Boolean(deps.secrets.os && signature && safeEqual(hmacHex(deps.secrets.os, raw), signature))
-  const ingest = req.headers.get('x-ingest-secret') ?? ''
-  const operator = signed || Boolean(deps.secrets.ingest && ingest && safeEqual(deps.secrets.ingest, ingest))
+  const key = req.headers.get('x-partner-key') ?? ''
+  const partner = signed || Boolean(deps.secrets.partner && key && safeEqual(deps.secrets.partner, key))
 
   // Venue check-in comes from a signed-in browser, never from the partner side.
   if (type === 'presence.venue_code') {
@@ -136,7 +136,9 @@ export async function handleOsHook(req: Request, deps: OsDeps): Promise<Response
     return presence(deps.rpc, userId, flyerId, 'venue_code', `venue_code:${flyerId}:${Math.floor(now.getTime() / VENUE_WINDOW_MS)}:${userId}`)
   }
 
-  if (!operator) return reply(401, { error: 'Invalid signature' })
+  if (!partner) return reply(401, { error: 'Invalid signature' })
+  // Presence events need the signed server-to-server channel. The partner key cannot fake visits.
+  if (!signed && typeof type === 'string' && type.startsWith('presence.')) return reply(401, { error: 'Invalid signature' })
   switch (type) {
     case 'yield.drop.created':
     case 'yield.drop.updated': {

@@ -11,6 +11,6 @@ export default async (req: Request): Promise<Response> => {
     rpc,
     userIdFromToken,
     now: () => new Date(),
-    secrets: { os: process.env.NEIGHBORHOOD_OS_SECRET, ingest: process.env.INGEST_SECRET, venue: process.env.VENUE_CODE_SECRET },
+    secrets: { os: process.env.NEIGHBORHOOD_OS_SECRET, partner: process.env.PARTNER_CONSOLE_SECRET, venue: process.env.VENUE_CODE_SECRET },
   })
 }

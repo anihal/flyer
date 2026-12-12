@@ -25,8 +25,8 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform external_ref from public.presence_proofs;
-    raise exception 'anon could read external refs';
+    perform user_id from public.presence_proofs;
+    raise exception 'anon could read presence';
   exception when insufficient_privilege then null;
   end;
   assert (select count(*) from public.drop_inventory) = 1, 'anon reads inventory';
@@ -45,6 +45,11 @@ begin
     raise exception 'authenticated could edit inventory';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform external_ref from public.presence_proofs;
+    raise exception 'authenticated could read external refs';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 reset role;
@@ -57,9 +62,11 @@ declare
   u3 uuid := md5('s6-user-3')::uuid;
   h1 uuid; h1b uuid; h2 uuid; h3 uuid;
 begin
-  h1 := public.reserve_drop_seat(d, u1);
   h1b := public.reserve_drop_seat(d, u1);
-  assert h1 is not null and h1 = h1b, 'one active hold per person';
+  assert public.attach_drop_session(h1b, 'sess-old'), 'attach old';
+  h1 := public.reserve_drop_seat(d, u1);
+  assert h1 is not null and h1 <> h1b, 'a repeat tap replaces the hold';
+  assert (select reserved_count from public.drop_inventory where flyer_id = d) = 1, 'one active hold per person';
   h2 := public.reserve_drop_seat(d, u2);
   assert h2 is not null, 'second seat';
   assert public.reserve_drop_seat(d, u3) is null, 'sold out at capacity';
@@ -99,6 +106,12 @@ begin
   -- A payment that completes after its hold expired still commits while a seat is free.
   assert public.commit_drop_seat('sess-3') = 'completed', 'late commit';
   assert public.commit_drop_seat('nope') = 'unknown', 'unknown session';
+  -- Paying the replaced session gives the seat once and frees the newer hold.
+  assert public.reverse_drop_seat('sess-3'), 'free a seat';
+  assert public.commit_drop_seat('sess-old') = 'completed', 'old paid session commits';
+  reset role;
+  assert (select count(*) from private.drop_holds where user_id = u1 and flyer_id = d and status = 'held') = 0, 'no extra hold';
+  set local role service_role;
 
   -- Presence: window, idempotency and revocation recovery.
   assert public.record_presence(u2, d, 'venue_code', 'vc:1') = 'verified', 'venue code';

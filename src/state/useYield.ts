@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getBackend } from '../lib/backend/index.ts'
 import type { DropInventory, PresenceProof } from '../lib/types.ts'
 import { newlyVerifiedFriend } from '../lib/presence.ts'
@@ -48,5 +48,6 @@ export function useYield(friendIds: readonly string[]) {
   }, [backend])
 
   const inventoryById = useMemo(() => new Map(inventory.map((i) => [i.flyer_id, i])), [inventory])
-  return { inventoryById, presence, friendVerified, clearFriendVerified: () => setFriendVerified(null) }
+  const clearFriendVerified = useCallback(() => setFriendVerified(null), [])
+  return { inventoryById, presence, friendVerified, clearFriendVerified }
 }
