@@ -29,8 +29,8 @@ import { nightStops } from './lib/nightPlan.ts'
 import { useNightPlan } from './state/useNightPlan.ts'
 import { offersForFlyer } from './lib/partnerOffers.ts'
 import { isActive } from './lib/time.ts'
-import { confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, startBiltCheckout, startDemoBiltCheckout } from './lib/bilt.ts'
-import type { BiltItemType, DemoCheckoutSession } from './lib/bilt.ts'
+import { confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
+import type { BiltItemType } from './lib/bilt.ts'
 import { DemoCheckoutSheet } from './components/DemoCheckoutSheet.tsx'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
@@ -94,7 +94,7 @@ function stripBiltReturn(itemType: BiltItemType): void {
   window.history.replaceState(null, '', url)
 }
 
-interface DemoCheckout { itemType: BiltItemType; id: string; title: string; session: DemoCheckoutSession | null }
+interface DemoCheckout { itemType: BiltItemType; id: string; title: string }
 
 function isGoing(rsvps: Rsvp[], meId: string | null, flyerId: string): boolean {
   return rsvps.some((r) => r.flyer_id === flyerId && r.user_id === meId && r.status === 'going')
@@ -208,7 +208,7 @@ export default function App() {
   // Simulated checkout for the demo (?checkout=demo). Read once on mount.
   const [demoCheckoutMode] = useState(() => demoCheckoutEnabled(window.location.search))
   const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
-  // Settles the claim button's promise when the simulated checkout finishes or is cancelled.
+  // Settles the claim button's promise when the demo success sheet closes.
   const demoSettle = useRef<{ resolve(): void; reject(e: Error): void } | null>(null)
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
   const [bilt] = useState(loadBiltMemberContext)
@@ -369,33 +369,28 @@ export default function App() {
     }
   }
 
-  // Stays in the app: the sheet replaces Bilt's hosted page. Resolves or rejects when the sheet closes.
-  async function openDemoCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
-    setDemoCheckout({ itemType, id, title, session: null })
-    const settled = new Promise<void>((resolve, reject) => {
+  // Skips Bilt's password-protected hosted page and shows the success state a paid return would reach.
+  function openDemoCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
+    setDemoCheckout({ itemType, id, title })
+    return new Promise<void>((resolve, reject) => {
       demoSettle.current = { resolve, reject }
     })
-    const session = await startDemoBiltCheckout({ itemType, id, title })
-    setDemoCheckout((d) => (d && d.itemType === itemType && d.id === id ? { ...d, session } : d))
-    return settled
   }
 
-  async function finishDemoCheckout(completed: boolean): Promise<void> {
+  // Runs the same claim steps as a confirmed Bilt return, then settles the button.
+  async function finishDemoCheckout(): Promise<void> {
     const current = demoCheckout
     const settle = demoSettle.current
     demoSettle.current = null
     checkoutPending.current = false
     setDemoCheckout(null)
-    if (!current || !completed) {
-      settle?.reject(new Error('Simulated checkout cancelled'))
-      return
-    }
+    if (!current) return
     try {
       await applyBiltClaim(current.itemType, current.id, true)
       settle?.resolve()
     } catch (e) {
-      setToast('Could not save your simulated checkout')
-      settle?.reject(e instanceof Error ? e : new Error('Simulated checkout failed'))
+      setToast('Could not save your demo checkout')
+      settle?.reject(e instanceof Error ? e : new Error('Demo checkout failed'))
     }
   }
 
@@ -417,7 +412,7 @@ export default function App() {
   })
   // Shared by a confirmed Bilt return and a completed simulated checkout.
   const applyBiltClaim = useCallback(async (itemType: BiltItemType, id: string, simulated: boolean): Promise<void> => {
-    const done = simulated ? 'Simulated checkout complete. ' : ''
+    const done = simulated ? 'Demo payment successful. ' : ''
     if (itemType === 'drop') {
       // On a real return F4 already toasts "That flyer has ended" for an ended drop.
       if (!flyersRef.current.some((f) => f.id === id)) {
@@ -825,9 +820,7 @@ export default function App() {
         <DemoCheckoutSheet
           itemType={demoCheckout.itemType}
           title={demoCheckout.title}
-          session={demoCheckout.session}
-          onComplete={() => void finishDemoCheckout(true)}
-          onCancel={() => void finishDemoCheckout(false)}
+          onContinue={() => void finishDemoCheckout()}
         />
       )}
       {toast && (
