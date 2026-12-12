@@ -184,6 +184,7 @@ All 12 mocked Drop and Crawl outcomes passed. Hosted staging, live cross-client 
 The production JavaScript matched the local build filename and contained the wallet. The map worker served JavaScript.
 All 202 tests, 52 focused checks and 12 simulated Checkout outcomes passed. Both mobile sizes passed referral outage and RSVP rollback checks.
 Both staging sessions returned OPEN for matching items and 409 for unrelated IDs. The password prompt blocked payment and returns.
+Two approved production sessions showed exactly one Going RSVP and cleared it on cancellation. Reload confirmed cleanup. Local tests covered failed-write rollback.
 Keep M paused pending a release decision. The previous successful production build `c89e037` includes B4 but lacks the wallet. A frontend rollback leaves referral data intact.
 
 **Depends on** P exit or documented cuts. Lead runs serially. No concurrent N10 deploy.
@@ -197,7 +198,8 @@ Keep M paused pending a release decision. The previous successful production bui
 - [x] Simulate OPEN, COMPLETED, canceled and unavailable Checkout for both items. Check that only confirmed success updates Going. Test an unrelated session against the selected item.
 - [x] Flag any session mismatch that grants an RSVP as a release blocker. Escalate for a separate fix before claiming payment integrity. Keep the previous release’s known limitation visible. Never infer success from redirect parameters alone.
 - [ ] When Bilt grants page access, repeat both approved guest tests using staging test data. Verify the Drop RSVP and each Crawl stop. Record blocked tests separately from simulated results.
-- [ ] Check approved Supabase sessions for cross-client updates, rollback and duplicate counts. If access is unavailable, document the gap. Never reseed for QA without approval.
+- [x] Check approved Supabase sessions for cross-client updates, cancellation and duplicate counts. Never reseed for QA without approval.
+- [ ] Verify failed-write rollback in a connected session. The local simulation passed. Production sessions tested successful writes and cancellation only.
 - [ ] Record risks and a rollback candidate. Hold any failing release. Hand the verified candidate to [N10](./s4-s5.md#s5--ship) for final deployment and smoke tests.
 - [ ] Commit `Record S5 feature verification and release handoff`.
 

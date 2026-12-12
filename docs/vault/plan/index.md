@@ -17,7 +17,7 @@
 3. Tick each step in the sprint file when its commit lands. Update the **Status** column below at each wave end.
 
 **Current** · Wave Q verified the published wallet candidate `a0c06a6` locally. U stays deferred.
-Keep [Q verification](./s5-features.md#wave-q--integration-and-release) open for hosted returns and live cross-client updates. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
+Keep [Q verification](./s5-features.md#wave-q--integration-and-release) open for connected failed-write rollback, hosted Bilt payment and returns. Resume [N10](./s4-s5.md#s5--ship) only after the release decision.
 
 
 ## Global Constraints
@@ -174,12 +174,12 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | N | P0 | B4 purchase check ∥ B3 offers ∥ F12 stacks and icons | Done locally with D10. Hosted payment pending |
 | | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
 | | P | P1 | F15 Friends sheet ∥ R2 private saves | Done locally |
-| | Q | P0 | T1 integration and release checks | Local checks passed. Hosted Checkout and cross-client checks pending |
+| | Q | P0 | T1 integration and release checks | Local and live cross-client checks passed. Hosted Checkout pending |
 | **[S5 referrals](./s5-referrals.md)** Sat by noon | R | P1 | RF1 data ∥ RF2 rules and links → RF3 backend | Done. Migration applied in S |
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Done. Includes production automation and demo renewal |
 | | T | P1 | RF7 demo wallet → RF8 release checks | Published in a0c06a6. Live rollback passed |
 | | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
-| **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Local checks and live session matching passed. Hosted payment and cross-client checks pending |
+| **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Local checks, live session matching and cross-client checks passed. Connected failed-write rollback and hosted Checkout pending |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 
 D10 expands local data after F12. Wave S seeded the [expanded catalog](./s5-features.md#d10--nyc-demo-collection) in production with separate approval.
