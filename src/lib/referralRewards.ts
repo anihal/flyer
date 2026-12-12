@@ -1,18 +1,53 @@
-// Only these fictional D10 events qualify. User-authored copy never determines the rate.
-const sponsors = new Set([37, 45, 54, 63, 72, 81, 89, 98].map((n) => `00000000-0000-4000-8000-0200000000${n}`))
+// Invite & Earn demo points (approved 2026-12-12). They have no cash value and never touch Bilt balances.
 
-export function isSponsored(flyerId: string): boolean {
-  return sponsors.has(flyerId)
+// The eight invented sponsor events in src/data/demoCatalog.ts. Never infer sponsorship from titles or boosted.
+export const SPONSORED_FLYER_IDS: ReadonlySet<string> = new Set(
+  [37, 45, 54, 63, 72, 81, 89, 98].map((n) => `00000000-0000-4000-8000-0200000000${n}`),
+)
+
+const BASE_POINTS = 25
+const SPONSORED_POINTS = 50
+const MAX_CREDITED_GUESTS = 5
+// Host bonuses per event, keyed by the accepted-guest threshold.
+const BONUSES: ReadonlyArray<readonly [number, number]> = [[3, 50], [5, 100]]
+
+export interface ReferralPoints { host: number; guest: number; total: number }
+
+export function isSponsoredFlyer(flyerId: string): boolean {
+  return SPONSORED_FLYER_IDS.has(flyerId)
 }
 
-// Demo points are derived from current qualifying attributions, never accrued on share.
+function perPerson(sponsored: boolean): number {
+  return sponsored ? SPONSORED_POINTS : BASE_POINTS
+}
+
+export const isSponsored = isSponsoredFlyer
+
+function squad(guests: number) {
+  const creditedGuests = Number.isSafeInteger(guests) && guests > 0 ? Math.min(guests, MAX_CREDITED_GUESTS) : 0
+  const bonus = BONUSES.reduce((sum, [at, pts]) => creditedGuests >= at ? sum + pts : sum, 0)
+  const next = BONUSES.find(([at]) => creditedGuests < at)
+  const nextBonus = next ? { at: next[0], points: next[1] } : null
+  return { creditedGuests, bonus, nextBonus }
+}
+
+export function hostPoints(guests: number, sponsored: boolean): number {
+  const { creditedGuests, bonus } = squad(guests)
+  return creditedGuests * perPerson(sponsored) + bonus
+}
+
+export function guestPoints(joinedByInvite: boolean, sponsored: boolean): number {
+  return joinedByInvite === true ? perPerson(sponsored) : 0
+}
+
+export function eventPoints(summary: { flyerId: string; guests: number; joinedByInvite: boolean }): ReferralPoints {
+  const sponsored = isSponsoredFlyer(summary.flyerId)
+  const host = hostPoints(summary.guests, sponsored)
+  const guest = guestPoints(summary.joinedByInvite, sponsored)
+  return { host, guest, total: host + guest }
+}
+
 export function referralRewards(flyerId: string, guests: number, joinedByInvite: boolean) {
-  const rate = isSponsored(flyerId) ? 50 : 25
-  const creditedGuests = Number.isSafeInteger(guests) && guests > 0 ? Math.min(5, guests) : 0
-  const milestones = [{ at: 3, points: 50 }, { at: 5, points: 100 }]
-  const bonus = milestones.reduce((sum, step) => sum + (creditedGuests >= step.at ? step.points : 0), 0)
-  const nextBonus = milestones.find((step) => creditedGuests < step.at) ?? null
-  const hostPoints = creditedGuests * rate + bonus
-  const guestPoints = joinedByInvite === true ? rate : 0
-  return { rate, creditedGuests, bonus, hostPoints, guestPoints, total: hostPoints + guestPoints, nextBonus }
+  const { host, guest, total } = eventPoints({ flyerId, guests, joinedByInvite })
+  return { rate: perPerson(isSponsored(flyerId)), ...squad(guests), hostPoints: host, guestPoints: guest, total }
 }

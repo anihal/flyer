@@ -111,3 +111,23 @@ test('invite clipboard fallback and explicit copy keep the code out of ordinary 
   stub('navigator', {})
   await assert.rejects(copyInvite(event, code), /not supported/)
 })
+
+test('an explicit invite URL is shared as is, and the plain link stays code-free', async () => {
+  const copied: string[] = []
+  stub('location', { origin: 'https://flyer.app' })
+  stub('navigator', { clipboard: { writeText: async (t: string) => void copied.push(t) } })
+  await shareFlyer(flyer, 'https://flyer.app/?flyer=abc&invite=x')
+  await shareFlyer(flyer)
+  assert.deepEqual(copied, ['https://flyer.app/?flyer=abc&invite=x', 'https://flyer.app/?flyer=abc'])
+})
+
+test('explicit invitation sharing rejects another event, origin or Checkout callback', async () => {
+  stub('location', { origin: 'https://flyer.app' })
+  const copied: string[] = []
+  stub('navigator', { clipboard: { writeText: async (url: string) => { copied.push(url) } } })
+  for (const url of ['https://flyer.app/?flyer=other&invite=x', 'https://example.com/?flyer=abc&invite=x',
+    'https://flyer.app/?flyer=abc&invite=x&sessionId=1']) {
+    await assert.rejects(shareFlyer(flyer, url))
+  }
+  assert.equal(copied.length, 0)
+})

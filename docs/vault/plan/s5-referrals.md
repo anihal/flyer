@@ -27,7 +27,7 @@ Cut real point issuance, redemption, cash value, notifications and recurring Ren
 8. Show recent demo points for retained events. Existing expiry deletes events seven days after they end. Never promise a lifetime balance.
 9. In local mode, show **Simulate guest RSVP** and an undo action. Keep simulation visibly separate from actual link sharing. Never simulate a guest in Supabase mode.
 
-**Approved scope** · The user approved the rates, cap, cancellation policy, optional RF9 if time permits and migration through production application in T.
+**Approved scope** · The user approved the rates, cap, cancellation policy and migration through production application in T.
 No new dependency, environment variable, real Bilt credit, seed run or deployment is included. Expanded sponsor data still needs a separate production seed decision.
 
 ## Schedule and verification
@@ -175,7 +175,7 @@ Production application and live checks remain RF8. The approved application has 
 
 ### RF9 · Neighborhood Passport progress (S5 U, P3)
 
-**Depends on** T. Skip unless approved and enough time remains before Saturday 10pm.
+**Deferred** · The 04:43 ET session recorded RF9 as skipped. The later approval allows RF9 only if time permits after core work. Keep it outside R–T. Depends on T.
 
 **Files** · `src/components/ProfileSheet.tsx`, `src/lib/{rewards,rewards.test}.ts`.
 
