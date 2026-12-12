@@ -41,7 +41,7 @@
 1. **Source timestamps are NYC local time with no offset.** Parsing them as UTC shifts every web event by 5 hours. Pinned by N4 `nyLocalToUtcIso` tests (December and July) and N5 String timestamp normalization.
 2. **Late-night and timezone boundaries.** At 2am Saturday ET (even when the server is UTC or the browser is PST), the streak must still count Friday night, and a 9pm–1am flyer must stay active at 12:30am. Pinned by D1 `nightKey`/`isActive` tests and the D2 "2am" test.
 3. **A failing or duplicate-heavy source run.** Ingest must not wipe the map, block other sources, send empty upserts, or send one URL twice in an upsert batch. Pinned by N6 "one source failing", "all sources fail", "empty batch", and "duplicates" tests.
-4. **Geolocation denied or slow.** The app must fall back to the Bilt HQ point within 9 s and show a note, not hang. Pinned by the F1 guard and the F5 no-permission browser check.
+4. **Geolocation denied or slow.** The app must fall back to the Midtown fallback point within 9 s and show a note, not hang. Pinned by the F1 guard and the F5 no-permission browser check.
 5. **A flyer that ends while its card is open, or a deep link to an ended flyer.** The card must close with a toast, not show stale data, and valid deep links must not falsely toast before initial data loads. Pinned by F4 `/?flyer=bogus` + `/?flyer=<valid>` checks and F8 clock fast-forward check.
 
 ---
@@ -293,6 +293,7 @@ confirmBiltCheckout(sessionId: string, fetchFn: typeof fetch = fetch): Promise<b
   - Open that `checkoutUrl` and pay with the test card. The browser lands on `localhost:8888/?flyer=x&bilt_claimed=drop&sessionId=<id>`.
   - `curl -s 'localhost:8888/api/bilt-checkout?sessionId=<id>'` → `{"status":"COMPLETED"}`.
   - With the Bilt vars unset, the POST → `500`.
+  - If `/api/bilt-checkout` returns 404, the `/api/*` rewrite in `netlify.toml` is shadowing the v2 `config.path` route. Remove that rewrite (every function uses `config.path`), then rerun these checks.
 - [ ] **Step 8:** Run `node --test`, `npx tsc -b`, `npm run lint`, `npm run build`. Expected: all pass. Then commit: `git add netlify/functions/bilt-checkout.mts netlify/functions/lib/biltCheckout.ts netlify/functions/lib/biltCheckout.test.ts src/lib/bilt.ts docs/vault/decisions.md` → "Add Bilt Checkout staging function and member context type".
 
 ### Task D2: Streak  (S1 wave B, P1, depends on: D1)
@@ -505,10 +506,10 @@ export interface FlyerData {
 - [ ] **Step 2:** Add the count chip:
   - Text: "{n} things happening near you", or "{n} happening right now" when only `now` is active.
   - It counts up over 600 ms on the first load.
-  - With `source === 'fallback'`, show the note "Using Midtown — location off".
+  - With `source === 'fallback'`, show the note "Using Midtown — location off" only after a geolocation error or 9 s with no fix. Do not show it while the permission prompt is open. Keep the F1 interface (`'gps' | 'fallback'`).
 - [ ] **Step 3:** App computes `visible = applyFilters(flyers, filters, now, origin)`. When `walk` is active and `styleLoaded` is true, `FlyerMap` draws a volt circle (a 64-point polygon, `WALK_RADIUS_M`) and a blue "you" dot.
 - [ ] **Step 4: Verify** in Playwright:
-  - Grant geolocation at Union Square (40.7359, -73.9911). Turning on "Walking distance" lowers the count, the circle shows, and there is no note.
+  - Grant geolocation at Union Square (40.7359, -73.9911). The map eases to Union Square on the first GPS fix (`FlyerMap` only uses `origin` at creation today, so add this effect). Turning on "Walking distance" lowers the count, the circle shows, and there is no note.
   - With no permission, the note appears within 9 s.
   - With "Happening now" on, every pin pulses.
 - [ ] **Step 5:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FilterBar.tsx src/components/FlyerMap.tsx src/App.tsx` → "Add now/soon/walk filters with location and count chip".
@@ -593,7 +594,7 @@ export interface FlyerData {
   - `FlyerPin` shows a "Bilt Drop" badge on `boosted` pins. Animate only the inner `<button>`.
   - Render the `mm:ss` countdown to `ends_at` in a small `<DropCountdown endsAt={flyer.ends_at} />` component inside `FlyerPin`. Mount it only on boosted pins. It runs its own 1-second `setInterval` and clears it on unmount. Do not use the 60-second `now` tick from `useFlyerData`.
   - `FlyerCard` on a boosted flyer shows "Claim with Bilt Checkout". It calls `startBiltCheckout({ itemType: 'drop', id, title })`.
-  - Complete the staging checkout with the B1 redirect signal. Open `checkoutUrl` in the same tab. On return, `App.tsx` reads `bilt_claimed=drop`, `flyer=<id>`, and `sessionId` once `loaded === true`. It calls `confirmBiltCheckout(sessionId)`, and only on `true` it calls `setRsvp(id, 'going')`. It strips `bilt_claimed` and `sessionId` with `history.replaceState` in all cases. The F4 deep link then opens the card.
+  - Complete the staging checkout with the B1 redirect signal. Open `checkoutUrl` in the same tab. On return, `App.tsx` reads `bilt_claimed=drop`, `flyer=<id>`, and `sessionId` once `loaded === true`. It calls `confirmBiltCheckout(sessionId)`, and only on `true` it calls `setRsvp(id, 'going')`. It strips only `bilt_claimed` and `sessionId` with `history.replaceState` in all cases, and keeps `flyer`, so the F4 deep link then opens the card. Run this in a `useEffect` gated on `loaded` with its own handled flag, because `confirmBiltCheckout` is async; the F4 deep-link code adjusts state during render and must stay that way. If the drop flyer has ended, F4 toasts and removes `flyer`, and this effect still strips its own params.
   - The card then shows "Going ✓". A failed call shows a toast, and the RSVP is unchanged.
 - [ ] **Step 4: Bilt Night Out (MCP personalization).**
   - App calls `loadBiltMemberContext()` once on mount. It never polls.
@@ -907,7 +908,7 @@ expiryCutoffs(now: Date): { web: string; user: string }
 - [ ] **Step 2:** Loading and empty states:
   - Loading: a pulsing "FLYER" wordmark.
   - Empty filters: "Nothing matches — try Starting soon".
-  - Load error: "Can't reach Flyer — retry" (uses `error`).
+  - Load error: "Can't reach Flyer — retry" (uses `error`). `refresh()` does not clear `error` or refetch `me`, users, or friends, so make retry rerun the initial load (or reload the page).
 - [ ] **Step 3: Verify** with Playwright screenshots at 0.5 s, 3 s, and 8 s, at both 390x844 and 375x667:
   - Motion is visible.
   - 20 or more pins.
@@ -917,7 +918,7 @@ expiryCutoffs(now: Date): { web: string; user: string }
 - [ ] **Step 4:** Run `npx tsc -b` and `npm run lint`, then commit: `git add src/components/FlyerMap.tsx src/App.tsx src/index.css` → "Polish intro flight, loading and empty states".
 
 ### Task N9: README with Tracks section  (S4 wave L, P0 for the Bilt section, depends on: N1, N7, B1)
-**Files:** Create `README.md`. Modify `docs/vault/overview.md` (key entry points, environments).
+**Files:** Modify `README.md` (it exists: update the env table to 11 vars, set the live URL https://flyer-nyc.netlify.app, remove stale TODOs, and replace the old "Bilt: rewards for showing up" line with the Bilt-first Tracks section below). Modify `docs/vault/overview.md` (key entry points, environments).
 
 - [ ] **Step 1:** Write the README sections:
   - **Pitch.**
@@ -969,6 +970,7 @@ expiryCutoffs(now: Date): { web: string; user: string }
 - [ ] **Step 2:** Trigger `POST https://<site>.netlify.app/api/ingest-now` with `-H "x-ingest-secret: $INGEST_SECRET"`. Note: run this and record the live-web video clip on **Saturday evening (6pm–11pm ET)** when NYC has active permits/events, not at 3am Sunday.
 - [ ] **Step 3:** Check the Netlify dashboard under Logs → Functions. Expected: `ingest-events` and `expire-flyers` show a "Scheduled" badge and a next run.
 - [ ] **Step 4:** Open the prod URL at 390x844. Web flyers and seed flyers both show.
+  - Before each rehearsal and the recording, on every demo device, run `localStorage.removeItem('flyer:local:v1')` (local mode) so old RSVPs and names do not show.
 - [ ] **Step 5:** Freeze at 4:00am. After that, only revert to the last good deploy (Deploys → Publish deploy).
 - [ ] **Step 6:** Record the video (3:00):
 
