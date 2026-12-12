@@ -179,10 +179,10 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | S | P1 | RF4 invitation and squad ∥ RF5 sponsored map → RF6 lead wiring | Done. Includes production automation and demo renewal |
 | | T | P1 | RF7 demo wallet → RF8 release checks | Done locally. Live rollback passed. Wallet publication pending |
 | | U | P3 | RF9 passport progress | Deferred per parallel session. Revisit only if time permits |
-| **[S6](./s6.md)** Sat 3–10pm | V | P1 | V1 stitcher → V2 card ∥ V3 habit strip | Done locally |
-| | W | P1 | W1 migration 0003 (local only) → W2 holds and demo webhooks → W3 seat UI and Partner Console | Planned. Production apply needs approval |
-| | X | P1 | X1 presence and bounce-back ∥ X2 demo presence ingestion → X3 Here Now and wallet split | Planned |
-| | Y | P1 | Y1 concurrency, race and mobile checks | Planned |
+| **[S6](./s6.md)** Sat 3–10pm | V | P1 | V1 stitcher → V2 card ∥ V3 habit strip | Done on feature branch |
+| | W | P1 | W1 migration 0003 (local only) → W2 holds and demo webhooks → W3 seat UI and Partner Console | Done on feature branch. 0003 not applied |
+| | X | P1 | X1 presence and bounce-back ∥ X2 demo presence ingestion → X3 Here Now and wallet split | Done on feature branch |
+| | Y | P1 | Y1 concurrency, race and mobile checks | Local checks passed. Live checks need 0003 |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Next, reserve Sat 10pm–Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 

@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | S6 writes go through service-role RPCs, and every S6 integration is a labeled simulation**
+  - **Reason:** Capacity, holds and presence must not be client-writable. Bilt webhook registration, POS and ride feeds do not exist for this project.
+  - **Tradeoff:** `bilt-webhook` assumes the Standard Webhooks format and is unverified. The B4 redirect check stays the source of truth, and both paths call idempotent `commit_drop_seat`. Venue codes have no rate limit yet. Local yield state resets on reload.
+  - **Source:** `supabase/migrations/0003_yield_and_presence.sql`, `netlify/functions/lib/{dropHolds,biltWebhook,neighborhoodOs}.ts`, plan/s6.md.
+
 - **2026-12-12 | Publish main independently of the demo catalog**
   - GitHub Actions serializes production releases to the existing Netlify site. Only the deploy step receives the Netlify token. Keep application settings on Netlify.
   - The approved seed extends 100 demo listings for at least 48 hours through Sunday evening ET. Daily renewal touches expired catalog rows and associated stop times only. Stable IDs preserve RSVPs. A new start creates a new referral occurrence. Three historical events stay in the past.
