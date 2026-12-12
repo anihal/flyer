@@ -2,6 +2,15 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-11 | A “Now” post appeared a minute away**
+  - The form used the submission time. The map still used the previous minute tick, so “Happening now” hid the new pin.
+  - Refresh `now` after creating a flyer in `src/state/useFlyerData.ts`.
+
+- **2026-12-11 | Expired pins disappeared without fading**
+  - The entrance animation overrode the exit animation. The 500 ms fallback still removed the marker, so the count looked correct.
+  - Keep the portal mounted through the fade. Give `.flyer-pin-drop.pin-out` precedence and override the inline delay in `src/index.css`.
+  - Listen for the `pin-out` animation ending when verifying this behavior.
+
 - **2026-12-11 | Map never fires `load` in a cloud sandbox**
   - **Problem:** In a cloud session, Playwright showed no basemap, and `styleLoaded` layers (walk circle, crawl route) never drew.
   - **Cause:** The sandbox proxy blocks `basemaps.cartocdn.com`, so the style request fails.
