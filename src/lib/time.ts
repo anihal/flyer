@@ -50,7 +50,7 @@ export function nightKey(d: Date): string {
   return `${night.getUTCFullYear()}-${pad2(night.getUTCMonth() + 1)}-${pad2(night.getUTCDate())}`
 }
 
-function formatClock(d: Date): string {
+export function formatClock(d: Date): string {
   const { hour, minute } = nyDateParts(d)
   const suffix = hour < 12 ? 'am' : 'pm'
   const hour12 = hour % 12 === 0 ? 12 : hour % 12

@@ -17,6 +17,7 @@ export interface FlyerMapProps {
   picked?: LngLat | null
   onPick?(p: LngLat): void
   walkRadiusM?: number
+  stopNumbers?: ReadonlyMap<string, number>
 }
 
 interface MarkerEntry {
@@ -32,6 +33,12 @@ const WALK_SOURCE = 'walk-circle'
 const YOU_SOURCE = 'you-dot'
 const CIRCLE_POINTS = 64
 const VOLT = '#d4ff3a'
+const HOT = '#ff3d7f'
+const ROUTE_SOURCE = 'crawl-route'
+const ROUTE_PAD = 60
+// Extra top room for the filter bar; the crawl panel covers this share of the bottom.
+const FILTER_BAR_PX = 140
+const PANEL_SHARE = 0.45
 const METERS_PER_DEG_LAT = 111_320
 // GPS jitter below this does not re-center the map.
 const RECENTER_MIN_M = 100
@@ -67,13 +74,26 @@ function ensureWalkLayers(map: maplibregl.Map): void {
   })
 }
 
+/** Adds the crawl route source and dashed line layer once per style. */
+function ensureRouteLayer(map: maplibregl.Map): void {
+  if (map.getSource(ROUTE_SOURCE)) return
+  map.addSource(ROUTE_SOURCE, { type: 'geojson', data: EMPTY_FC })
+  map.addLayer({
+    id: 'crawl-route-line',
+    type: 'line',
+    source: ROUTE_SOURCE,
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': HOT, 'line-width': 4, 'line-dasharray': [1.5, 1] },
+  })
+}
+
 function zIndexFor(f: Flyer, selectedId: string | null): string {
   if (f.id === selectedId) return '30'
   return f.boosted ? '20' : '10'
 }
 
 export default function FlyerMap(props: FlyerMapProps) {
-  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM } = props
+  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
@@ -168,6 +188,27 @@ export default function FlyerMap(props: FlyerMapProps) {
     you?.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } })
   }, [styleLoaded, walkRadiusM, origin.lng, origin.lat])
 
+  // Crawl route line. Empty data hides it when no crawl is open.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !styleLoaded) return
+    ensureRouteLayer(map)
+    const source = map.getSource<maplibregl.GeoJSONSource>(ROUTE_SOURCE)
+    if (!route || route.length < 2) {
+      source?.setData(EMPTY_FC)
+      return
+    }
+    const coords = route.map((p): [number, number] => [p.lng, p.lat])
+    source?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } })
+    const bounds = new maplibregl.LngLatBounds(coords[0], coords[0])
+    for (const c of coords) bounds.extend(c)
+    const panel = map.getContainer().clientHeight * PANEL_SHARE
+    map.fitBounds(bounds, {
+      padding: { top: ROUTE_PAD + FILTER_BAR_PX, left: ROUTE_PAD, right: ROUTE_PAD, bottom: ROUTE_PAD + panel },
+      duration: EASE_MS,
+    })
+  }, [styleLoaded, route])
+
   // Re-center when origin moves after creation (first GPS fix), ignoring small jitter.
   const easedOriginRef = useRef(origin)
   useEffect(() => {
@@ -203,6 +244,7 @@ export default function FlyerMap(props: FlyerMapProps) {
             index={i}
             selected={f.id === selectedId}
             goingCount={goingCounts.get(f.id) ?? 0}
+            stopNumber={stopNumbers?.get(f.id)}
             onSelect={onSelect}
           />,
           el,

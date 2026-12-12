@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import type { Crawl, CrawlStop, Flyer } from '../lib/types.ts'
+import { formatClock, isActive } from '../lib/time.ts'
+
+interface CrawlPanelProps {
+  crawl: Crawl
+  stops: CrawlStop[]
+  flyers: Flyer[]
+  now: Date
+  joined: boolean
+  onJoin(): Promise<void>
+  onSelectStop(id: string): void
+  onClose(): void
+}
+
+export function CrawlPanel({ crawl, stops, flyers, now, joined, onJoin, onSelectStop, onClose }: CrawlPanelProps) {
+  const [pending, setPending] = useState(false)
+  const byId = new Map(flyers.map((f) => [f.id, f]))
+  const sorted = [...stops].sort((a, b) => a.position - b.position)
+
+  async function join() {
+    setPending(true)
+    try {
+      await onJoin()
+    } catch (e) {
+      // The caller's onJoin shows the user-facing toast; log here so the error is not lost.
+      console.error('joinCrawl failed', e)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section
+      aria-label={crawl.title}
+      className="fixed inset-x-0 bottom-0 z-20 flex h-[45vh] animate-[sheet-up_220ms_ease-out] flex-col rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
+      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-xl leading-none"
+      >
+        ×
+      </button>
+
+      <h2 className="pr-12 font-display text-2xl leading-tight">{crawl.title}</h2>
+
+      <ol className="mt-3 min-h-0 flex-1 overflow-y-auto">
+        {sorted.map((s, i) => {
+          const f = byId.get(s.flyer_id)
+          const ended = !f || !isActive(f, now)
+          const etaIso = s.eta ?? f?.starts_at
+          return (
+            <li key={s.flyer_id}>
+              <button
+                type="button"
+                onClick={() => onSelectStop(s.flyer_id)}
+                disabled={ended}
+                className="flex min-h-11 w-full items-center gap-3 py-2 text-left"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-hot font-display text-sm text-paper">
+                  {i + 1}
+                </span>
+                <span className={`flex-1 font-display leading-tight ${ended ? 'text-ink/50 line-through' : ''}`}>
+                  {f?.title ?? 'Ended stop'}
+                </span>
+                {etaIso && <span className="text-sm text-ink/70">ETA {formatClock(new Date(etaIso))}</span>}
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+
+      <button
+        type="button"
+        onClick={join}
+        disabled={pending || joined}
+        className={`mt-3 min-h-11 w-full rounded-lg px-4 font-display ${
+          joined ? 'bg-volt text-ink' : 'bg-hot text-paper'
+        } ${pending ? 'opacity-60' : ''}`}
+      >
+        {joined ? "You're on the crawl ✓" : 'Join crawl'}
+      </button>
+    </section>
+  )
+}
