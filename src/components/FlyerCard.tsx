@@ -8,6 +8,17 @@ import { shareFlyer } from '../lib/share.ts'
 
 const TOAST_MS = 2000
 
+// source_url comes from scraped pages. Block javascript: and other non-web schemes.
+function safeHttpUrl(u: string | null): string | null {
+  if (!u) return null
+  try {
+    const p = new URL(u)
+    return p.protocol === 'http:' || p.protocol === 'https:' ? p.href : null
+  } catch {
+    return null
+  }
+}
+
 interface FlyerCardProps {
   flyer: Flyer
   now: Date
@@ -20,13 +31,20 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardPr
   const [toast, setToast] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
+  // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
 
   // A pending timer would set state after the card unmounts.
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -39,6 +57,7 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardPr
 
   async function onShare() {
     try {
+      // A user cancel resolves 'shared' inside shareFlyer, so it is swallowed there and shows no toast.
       const result = await shareFlyer(flyer)
       if (result === 'copied') showToast('Link copied')
     } catch {
@@ -50,68 +69,68 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardPr
   const meters = distanceMeters(origin, { lng: flyer.lng, lat: flyer.lat })
   const km = (meters / 1000).toFixed(1)
   const live = isHappeningNow(flyer, now)
+  const sourceHref = safeHttpUrl(flyer.source_url)
 
   return (
-    <section
-      aria-label={flyer.title}
-      className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
-      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
-    >
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-xl leading-none"
+    <>
+      <section
+        aria-label={flyer.title}
+        className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] animate-[sheet-up_220ms_ease-out] overflow-y-auto rounded-t-2xl bg-paper px-4 pt-4 text-ink shadow-2xl"
+        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
-        ×
-      </button>
-
-      {flyer.image_url && (
-        <img src={flyer.image_url} alt="" className="mb-3 h-40 w-full rounded-lg object-cover" />
-      )}
-
-      <h2 className="pr-12 font-display text-2xl leading-tight">{flyer.title}</h2>
-
-      <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
-        {live && (
-          <span className="flex items-center gap-1 text-hot">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-hot" />
-            LIVE
-          </span>
-        )}
-        <span>{formatWindow(flyer, now)}</span>
-      </p>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="rounded-full bg-ink px-3 py-1 font-hand text-paper">{flyer.vibe}</span>
-        {flyer.address && <span>{flyer.address}</span>}
-      </div>
-      <p className="mt-1 text-sm text-ink/70">
-        {walkMinutes(meters)} min walk · {km} km
-      </p>
-
-      {rsvpSlot && <div className="mt-3">{rsvpSlot}</div>}
-
-      <div className="mt-4 flex gap-3">
         <button
           type="button"
-          onClick={onShare}
-          className="min-h-11 flex-1 rounded-lg bg-ink px-4 font-display text-paper"
+          aria-label="Close"
+          onClick={onClose}
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-xl leading-none"
         >
-          Share
+          ×
         </button>
-        {flyer.source_url && (
-          <a
-            href={flyer.source_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-11 flex-1 items-center justify-center rounded-lg border-2 border-ink px-4 font-display"
-          >
-            Source ↗
-          </a>
-        )}
-      </div>
 
+        {flyer.image_url && <img src={flyer.image_url} alt="" className="mb-3 h-40 w-full rounded-lg object-cover" />}
+
+        <h2 className="pr-12 font-display text-2xl leading-tight">{flyer.title}</h2>
+
+        <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+          {live && (
+            <span className="flex items-center gap-1 text-hot">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-hot" />
+              LIVE
+            </span>
+          )}
+          <span>{formatWindow(flyer, now)}</span>
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="rounded-full bg-ink px-3 py-1 font-hand text-paper">{flyer.vibe}</span>
+          {flyer.address && <span>{flyer.address}</span>}
+        </div>
+        <p className="mt-1 text-sm text-ink/70">
+          {walkMinutes(meters)} min walk · {km} km
+        </p>
+
+        {rsvpSlot && <div className="mt-3">{rsvpSlot}</div>}
+
+        <div className="mt-4 flex gap-3">
+          <button
+            type="button"
+            onClick={onShare}
+            className="min-h-11 flex-1 rounded-lg bg-ink px-4 font-display text-paper"
+          >
+            Share
+          </button>
+          {sourceHref && (
+            <a
+              href={sourceHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 flex-1 items-center justify-center rounded-lg border-2 border-ink px-4 font-display"
+            >
+              Source ↗
+            </a>
+          )}
+        </div>
+      </section>
       {toast && (
         <div
           role="status"
@@ -120,6 +139,6 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClose }: FlyerCardPr
           {toast}
         </div>
       )}
-    </section>
+    </>
   )
 }

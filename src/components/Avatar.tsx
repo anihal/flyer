@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { User } from '../lib/types.ts'
 
 // Bright fills with dark ink text. They stay readable on the dark map UI.
@@ -25,9 +26,10 @@ interface AvatarProps {
 }
 
 export function Avatar({ user, size = 32 }: AvatarProps) {
+  const [broken, setBroken] = useState(false)
   const dim = { width: size, height: size }
-  if (user.avatar_url) {
-    return <img src={user.avatar_url} alt={user.name} style={dim} className="shrink-0 rounded-full object-cover" />
+  if (user.avatar_url && !broken) {
+    return <img src={user.avatar_url} alt={user.name} style={dim} onError={() => setBroken(true)} className="shrink-0 rounded-full object-cover" />
   }
   return (
     <span
