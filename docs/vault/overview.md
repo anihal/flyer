@@ -20,7 +20,7 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
 - **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes after publication.
 - **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. Set `STRING_API_KEY` to enable String. `STRING_API_URL` defaults to `https://request.usestring.ai`. String wins duplicate URLs.
-- **Bilt Checkout** — Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
+- **Bilt Checkout** — Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app checks the item and confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
 - **Bilt Member MCP (verified locally):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
@@ -28,12 +28,12 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - `src/App.tsx` — Map screen. Owns selection, deep link (`?flyer=`), filters, posting, map picking, crawl panel, banners, profile, and toasts.
 - `src/state/useFlyerData.ts` — Loads all data, refetches on backend events, ticks `now` every 60 s.
 - `src/state/useLocation.ts` — GPS origin with the Midtown fallback.
-- `src/components/FlyerMap.tsx`, `FlyerPin.tsx`, `FlyerCard.tsx`, `Avatar.tsx` — Map (walk circle, crawl route layers), pins, card.
+- `src/components/FlyerMap.tsx`, `FlyerPin.tsx`, `FlyerCard.tsx`, `Avatar.tsx` — Map, stacked pins with category icons, PinChooser and event card with neighborhood offers.
 - `src/components/{FilterBar,FriendsGoing,CrawlPanel,TonightBanner,ProfileSheet}.tsx` — Filters and count chip, RSVP, crawl mode, banners, profile streak and neighborhood stamps.
 - `src/components/PostFlyerSheet.tsx` — Posting form with NYC presets from `src/lib/postWindow.ts`, optional photo and map picker.
 - `supabase/migrations/0001_init.sql` — Initial tables, access policies, demo trigger, Realtime publication and image bucket. Applied on 2026-12-11.
 - `src/lib/bilt.ts` — `BiltMemberContext` parser (dev-only `localStorage['flyer.bilt']`) and the browser calls to `/api/bilt-checkout`.
-- `netlify/functions/bilt-checkout.mts` + `lib/biltCheckout.ts` — Server-side Bilt Checkout: `POST` creates a session, `GET ?sessionId=` returns `{ status }`.
+- `netlify/functions/bilt-checkout.mts` + `lib/biltCheckout.ts` — Server-side Bilt Checkout: `POST` creates a session, `GET ?sessionId=…&itemType=…&id=…` returns `{ status, matched }` for a matching purchase.
 - `src/lib/time.ts` — NYC night rule, active/now/soon checks, time labels.
 - `src/lib/{streak,filters,share,pinStyle}.ts` — Pure logic with `node --test` tests.
 - `src/lib/rewards.ts` — Counts distinct NYC nights by neighborhood. `App.tsx` passes only Going events that have started.
@@ -46,7 +46,7 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - `netlify/functions/lib/sources/nycPermits.ts` — NYC Open Data client, New York time conversion and GeoSearch lookups.
 - `netlify/functions/lib/normalize.ts` — Converts eligible events to web flyers.
 - `scripts/seed.ts` — Get approval before running `node --env-file=.env scripts/seed.ts`. Reruns move demo events to the current night.
-- `src/data/seed.ts` — Deterministic demo seed. `SEED_USER_IDS` must match the D7 trigger.
+- `src/data/seed.ts` — Original fixtures. `src/data/demoCatalog.ts` expands the local demo and future seed runs to 100 active listings and eight crawls. Production still uses the earlier seed. `SEED_USER_IDS` must match the D7 trigger.
 - `src/lib/geo.ts` — Map style URL, fallback location, distance math.
 - `src/lib/types.ts` — Shared types. They mirror the Postgres schema.
 - `scripts/ui-check.mjs` — Headless Chrome UI check when Playwright MCP is locked.

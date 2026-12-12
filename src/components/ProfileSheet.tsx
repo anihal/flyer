@@ -129,11 +129,11 @@ export function ProfileSheet({ me, streak, nightsOut, goingFlyers, upcoming, bil
             </p>
           )}
           {bilt.partners.length > 0 && (
-            <ul className="mt-2 divide-y divide-paper/10">
+            <ul aria-label="Bilt dining partners" className="mt-2 divide-y divide-paper/10 break-words">
               {bilt.partners.slice(0, 3).map((p) => (
                 <li key={`${p.name}:${p.url}`}>
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="block min-h-11 py-2">
-                    <span className="font-semibold underline">{p.name}</span>
+                    <span className="font-semibold underline">{p.name} ↗</span>
                     {p.offer && <span className="block text-sm text-volt">{p.offer}</span>}
                     {p.neighborhood && <span className="block text-xs text-paper/60">{p.neighborhood}</span>}
                   </a>

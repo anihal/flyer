@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../netlify/functions/lib/supabaseAdmin.ts'
-import { buildSeedData } from '../src/data/seed.ts'
+import { buildDemoData } from '../src/data/demoCatalog.ts'
 import type { User } from '../src/lib/types.ts'
 
 class SeedError extends Error {}
@@ -27,7 +27,7 @@ async function ensureAuthUser(client: SupabaseClient, { id, name }: User, number
 
 async function seed() {
   const client = getAdminClient()
-  const data = buildSeedData(new Date())
+  const data = buildDemoData(new Date())
   for (const [index, user] of data.users.entries()) {
     await ensureAuthUser(client, user, index + 1)
   }

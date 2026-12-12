@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BILT_DISCONNECTED, confirmBiltCheckout, loadBiltMemberContext, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
+import { BILT_DISCONNECTED, confirmBiltCheckout, confirmBiltPurchase, loadBiltMemberContext, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
 
 const partner = (n: number) => ({ name: `Spot ${n}`, neighborhood: 'Lower East Side', offer: '3x points', url: `https://www.bilt.com/rewards/merchant/${n}` })
 
@@ -59,4 +59,19 @@ test('confirmBiltCheckout is true only for COMPLETED', async () => {
   assert.equal(await confirmBiltCheckout('s1', reply(200, { status: 'COMPLETED' })), true)
   assert.equal(await confirmBiltCheckout('s1', reply(200, { status: 'OPEN' })), false)
   assert.equal(await confirmBiltCheckout('s1', reply(502, { status: 'COMPLETED' })), false)
+})
+
+test('confirmBiltPurchase sends the exact item and requires an explicit match and completion', async () => {
+  const confirm = (body: unknown, status = 200) => confirmBiltPurchase('s1', 'crawl', 'a&b', async (url) => {
+    assert.equal(url, '/api/bilt-checkout?sessionId=s1&itemType=crawl&id=a%26b')
+    return Response.json(body, { status })
+  })
+  assert.equal(await confirm({ status: 'COMPLETED', matched: true }), true)
+  assert.equal(await confirm({ status: 'COMPLETED' }), false)
+  assert.equal(await confirm({ status: 'COMPLETED', matched: false }), false)
+  assert.equal(await confirm({ status: 'COMPLETED', matched: 'true' }), false)
+  assert.equal(await confirm({ status: 'COMPLETED', matched: true }, 409), false)
+  for (const status of ['OPEN', 'CANCELLED', 'EXPIRED', 'REVERSED']) {
+    assert.equal(await confirm({ status, matched: true }), false)
+  }
 })

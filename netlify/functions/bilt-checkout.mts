@@ -26,7 +26,10 @@ export default async (req: Request): Promise<Response> => {
     return createBiltCheckout(body, readEnv(req))
   }
   if (req.method === 'GET') {
-    return getBiltCheckoutStatus(new URL(req.url).searchParams.get('sessionId') ?? '', readEnv(req))
+    const params = new URL(req.url).searchParams
+    return getBiltCheckoutStatus(params.get('sessionId') ?? '', readEnv(req), fetch, {
+      itemType: params.get('itemType'), id: params.get('id'),
+    })
   }
   return Response.json({ error: 'Method not allowed' }, { status: 405, headers: { allow: 'GET, POST' } })
 }

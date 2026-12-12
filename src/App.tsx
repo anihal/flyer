@@ -8,8 +8,9 @@ import { TonightBanner } from './components/TonightBanner.tsx'
 import { ProfileSheet } from './components/ProfileSheet.tsx'
 import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
+import { offersForFlyer } from './lib/partnerOffers.ts'
 import { isActive } from './lib/time.ts'
-import { confirmBiltCheckout, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
+import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp } from './lib/types.ts'
@@ -67,6 +68,7 @@ function stripBiltReturn(itemType: BiltItemType): void {
   const url = new URL(window.location.href)
   url.searchParams.delete('bilt_claimed')
   url.searchParams.delete('sessionId')
+  url.searchParams.delete('orderId')
   if (itemType === 'crawl') url.searchParams.delete('crawl')
   window.history.replaceState(null, '', url)
 }
@@ -113,6 +115,7 @@ export default function App() {
   const [banner, setBanner] = useState<Banner | null>(null)
   const [seenEvent, setSeenEvent] = useState<LastEvent | null>(null)
   const tonightShownRef = useRef(false)
+  const checkoutPending = useRef(false)
   const biltReturnHandledRef = useRef(false)
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
   const [bilt] = useState(loadBiltMemberContext)
@@ -138,7 +141,8 @@ export default function App() {
   const meId = data.me?.id ?? null
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
 
-  const crawl = data.crawls[0]
+  const [crawlId, setCrawlId] = useState<string | null>(null)
+  const crawl = data.crawls.find((c) => c.id === crawlId) ?? data.crawls[0]
   const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers, data.now), [crawl, data.stops, data.flyers, data.now])
   // Key the map route on stop ids, so the 60 s tick does not re-fit the map while the user pans.
   const routeKey = route.active.map((f) => f.id).join(',')
@@ -149,7 +153,8 @@ export default function App() {
   )
   const stopNumbers = useMemo(() => new Map(route.stops.map((s, i) => [s.flyer_id, i + 1])), [route.stops])
   const crawlJoined = route.active.length > 0 && route.active.every((f) => isGoing(data.rsvps, meId, f.id))
-  const selectedCrawlTitle = crawl && selected && route.stops.some((s) => s.flyer_id === selected.id) ? crawl.title : null
+  const selectedStop = selected && data.stops.find((s) => s.flyer_id === selected.id)
+  const selectedCrawlTitle = selectedStop && data.crawls.find((c) => c.id === selectedStop.crawl_id)?.title
 
   const upcoming = useMemo(
     () => data.flyers
@@ -195,14 +200,26 @@ export default function App() {
 
   // Leaves the app for Bilt's hosted page. Rethrows so the button re-enables.
   async function openBiltCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
+    if (checkoutPending.current) throw new Error('Checkout already opening')
+    checkoutPending.current = true
     try {
       const session = await startBiltCheckout({ itemType, id, title })
       window.location.assign(session.checkoutUrl)
     } catch (e) {
+      checkoutPending.current = false
       setToast('Bilt Checkout is unavailable right now')
       throw e
     }
   }
+
+  // Restore Checkout after navigating back from the hosted page.
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted && checkoutPending.current) window.location.reload()
+    }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [])
 
   // Async confirm, so this cannot adjust state during render like the F4 deep link does.
   const { loaded, setRsvp: saveRsvp, joinCrawl: saveJoinCrawl } = data
@@ -221,7 +238,10 @@ export default function App() {
     void (async () => {
       try {
         if (!id || !sessionId) throw new Error('Return URL is missing its id or sessionId')
-        if (!(await confirmBiltCheckout(sessionId))) throw new Error('Checkout not completed')
+        if (!(await confirmBiltPurchase(sessionId, itemType, id))) {
+          setToast('Could not confirm your Bilt Checkout')
+          return
+        }
         if (itemType === 'drop') {
           // F4 already toasts "That flyer has ended" for an ended drop.
           if (!flyersRef.current.some((f) => f.id === id)) return
@@ -229,6 +249,7 @@ export default function App() {
           setToast('Drop claimed. You are going')
         } else {
           await saveJoinCrawl(id)
+          setCrawlId(id)
           setCrawlOpen(true)
           setToast('Crawl Pass reserved')
         }
@@ -318,7 +339,14 @@ export default function App() {
           origin={origin}
           selectedId={selectedId}
           goingCounts={goingCounts}
-          onSelect={setSelectedId}
+          sheetKey={`${postMode}-${profileOpen}-${crawlOpen}`}
+          onSelect={(id) => {
+            if (id) {
+              setCrawlOpen(false)
+              setProfileOpen(false)
+            }
+            setSelectedId(id)
+          }}
           pickMode={postMode === 'pick'}
           onPick={(point) => {
             setPicked(point)
@@ -395,6 +423,7 @@ export default function App() {
       {selected && (
         <FlyerCard
           flyer={selected}
+          offers={offersForFlyer(selected, bilt)}
           now={data.now}
           origin={origin}
           onClose={() => setSelectedId(null)}
@@ -454,7 +483,10 @@ export default function App() {
       )}
       {crawlOpen && crawl && (
         <CrawlPanel
+          key={crawl.id}
           crawl={crawl}
+          crawls={data.crawls}
+          onChangeCrawl={setCrawlId}
           stops={route.stops}
           flyers={data.flyers}
           now={data.now}

@@ -2,10 +2,19 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Confirm the item on Bilt returns**
+  - Compare the authenticated session ID and original partner order with the requested type and ID. Bilt puts its own internal order ID in redirects.
+  - Require a positive match and COMPLETED status before RSVP changes. Retry an expired OPEN launch once before handoff using the original key.
+  - The session check does not establish guest identity across devices. See `netlify/functions/lib/biltCheckout.ts`.
+
+- **2026-12-12 | Group projected flyer bounds**
+  - Retain individual MapLibre markers and hide secondary pins behind a stack. Recompute groups after motion and size changes. Counts still refer to events.
+  - The chooser can reach distinct events at one address. See `src/components/FlyerMap.tsx`.
+
 - **2026-12-12 | Plan discovery and social features over existing data**
   - **Reason:** The approved [S5 extension](plan/s5-features.md) must run without keys and preserve the Bilt demo. Keep ranking separate from map filters and grouping.
   - **Tradeoff:** Partner offers use approximate event neighborhoods because the snapshot lacks coordinates. Recommendations use current Going rows and selected vibes. Friend activity shows current plans without a permanent history.
-  - **Tradeoff:** Optional saves share one publicly readable RSVP row with Going. Disclose visibility before saving. Defer private or independent bookmarks pending a separate design.
+  - **Tradeoff:** Approved private bookmarks live on the device. They remain independent of RSVP status and do not sync across devices. Friends use a separate sheet.
   - **Source:** [S5 contract](plan/index.md#s5-extension-contract-planned), `src/lib/bilt.ts`, `src/lib/rewards.ts`, `supabase/migrations/0001_init.sql`.
 
 - **2026-12-12 | Reuse RSVP history for neighborhood stamps**

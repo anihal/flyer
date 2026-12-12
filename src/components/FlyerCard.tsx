@@ -1,9 +1,12 @@
+import { VibeIcon } from './FlyerPin.tsx'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { BiltPartner } from '../lib/bilt.ts'
 import type { Flyer } from '../lib/types.ts'
 import type { LngLat } from '../lib/geo.ts'
 import { distanceMeters, walkMinutes } from '../lib/geo.ts'
 import { formatWindow, isHappeningNow } from '../lib/time.ts'
+import { neighborhoodFor } from '../lib/rewards.ts'
 import { shareFlyer } from '../lib/share.ts'
 
 const TOAST_MS = 2000
@@ -21,6 +24,7 @@ function safeHttpUrl(u: string | null): string | null {
 
 interface FlyerCardProps {
   flyer: Flyer
+  offers: BiltPartner[]
   now: Date
   origin: LngLat
   rsvpSlot?: ReactNode
@@ -28,7 +32,7 @@ interface FlyerCardProps {
   onClose(): void
 }
 
-export function FlyerCard({ flyer, now, origin, rsvpSlot, onClaimDrop, onClose }: FlyerCardProps) {
+export function FlyerCard({ flyer, offers, now, origin, rsvpSlot, onClaimDrop, onClose }: FlyerCardProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -105,6 +109,8 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClaimDrop, onClose }
 
         <h2 className="pr-12 font-display text-2xl leading-tight">{flyer.title}</h2>
 
+        {flyer.description && <p className="mt-2 text-sm leading-snug break-words">{flyer.description}</p>}
+
         <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
           {live && (
             <span className="flex items-center gap-1 text-hot">
@@ -116,7 +122,9 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClaimDrop, onClose }
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="rounded-full bg-ink px-3 py-1 font-hand text-paper">{flyer.vibe}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 font-hand text-paper">
+            <VibeIcon vibe={flyer.vibe} className="size-4" />{flyer.vibe}
+          </span>
           {flyer.address && <span>{flyer.address}</span>}
         </div>
         <p className="mt-1 text-sm text-ink/70">
@@ -155,6 +163,22 @@ export function FlyerCard({ flyer, now, origin, rsvpSlot, onClaimDrop, onClose }
             </a>
           )}
         </div>
+
+        {offers.length > 0 && (
+          <div className="mt-4 rounded-xl bg-ink p-3 text-paper break-words">
+            <h3 className="font-display text-lg">Bilt dining · {neighborhoodFor(flyer)}</h3>
+            <ul className="divide-y divide-paper/10">
+              {offers.map(({ name, offer, url }) => (
+                <li key={`${name}:${url}`}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="block min-h-11 py-2">
+                    <span className="font-semibold underline">{name} ↗</span>
+                    <span className="block text-sm text-volt">{offer}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
       {toast && (
         <div

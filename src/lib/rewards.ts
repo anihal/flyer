@@ -1,3 +1,4 @@
+import type { LngLat } from './geo.ts'
 import { nightKey } from './time.ts'
 import type { Flyer } from './types.ts'
 
@@ -13,18 +14,22 @@ const boxes = [
   { name: 'Flatiron', south: 40.738, north: 40.747, west: -73.992, east: -73.982 },
 ] as const
 
+export function neighborhoodFor({ lat, lng }: LngLat): string | null {
+  return boxes.find(({ south, north, west, east }) =>
+    lat >= south && lat < north && lng >= west && lng < east,
+  )?.name ?? null
+}
+
 export function neighborhoodBadges(goingFlyers: Pick<Flyer, 'starts_at' | 'lat' | 'lng'>[]) {
   const visits = new Map<string, Set<string>>()
   for (const { lat, lng, starts_at } of goingFlyers) {
-    const box = boxes.find(({ south, north, west, east }) =>
-      lat >= south && lat < north && lng >= west && lng < east,
-    )
-    if (!box) continue
+    const neighborhood = neighborhoodFor({ lat, lng })
+    if (!neighborhood) continue
     const start = new Date(starts_at)
     if (!Number.isFinite(start.getTime())) continue
-    const nights = visits.get(box.name) ?? new Set<string>()
+    const nights = visits.get(neighborhood) ?? new Set<string>()
     nights.add(nightKey(start))
-    visits.set(box.name, nights)
+    visits.set(neighborhood, nights)
   }
   return Array.from(visits, ([neighborhood, nights]) => ({ neighborhood, nights: nights.size }))
     .sort((a, b) => b.nights - a.nights)

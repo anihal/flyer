@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { Flyer } from '../lib/types.ts'
 import { MAP_STYLE_URL, distanceMeters, type LngLat } from '../lib/geo.ts'
+import { groupPins, pinTransform, type PinGroup } from '../lib/pinGroups.ts'
+import PinChooser from './PinChooser.tsx'
 import FlyerPin from './FlyerPin.tsx'
 
 // Vite cannot discover MapLibre's dynamically constructed worker filename in production.
@@ -18,6 +20,7 @@ export interface FlyerMapProps {
   onIntroReady(): void
   onSelect(id: string | null): void
   route?: LngLat[]
+  sheetKey?: string
   pickMode?: boolean
   picked?: LngLat | null
   onPick?(p: LngLat): void
@@ -96,6 +99,25 @@ function ensureRouteLayer(map: maplibregl.Map): void {
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': HOT, 'line-width': 4, 'line-dasharray': [1.5, 1] },
   })
+}
+
+// Project the resting bounds around the bottom anchor, ignoring entrance animation.
+function projectPin(map: maplibregl.Map, { flyer, el }: MarkerEntry, selected: boolean) {
+  const { x, y } = map.project([flyer.lng, flyer.lat])
+  const { rotation, scale } = pinTransform(flyer, selected)
+  const angle = rotation * Math.PI / 180
+  const width = el.offsetWidth * scale
+  const height = el.offsetHeight * scale
+  const halfWidth = width * Math.cos(angle) / 2
+  const tilt = width * Math.abs(Math.sin(angle)) / 2
+  const shift = height * Math.sin(angle)
+  return {
+    id: flyer.id,
+    left: x - halfWidth + Math.min(0, shift),
+    right: x + halfWidth + Math.max(0, shift),
+    top: y - height * Math.cos(angle) - tilt,
+    bottom: y + tilt,
+  }
 }
 
 function zIndexFor(f: Flyer, selectedId: string | null): string {
@@ -178,6 +200,14 @@ export default function FlyerMap(props: FlyerMapProps) {
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
   const [pinEls, setPinEls] = useState<MarkerEntry[]>([])
+  const [groups, setGroups] = useState<PinGroup[]>([])
+  const [chooser, setChooser] = useState<{
+    ids: string[]
+    trigger: HTMLElement
+    sheetKey?: string
+    selectedId: string | null
+  } | null>(null)
+  const closeChooser = useCallback(() => setChooser(null), [])
   const [styleLoaded, setStyleLoaded] = useState(false)
   const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [showPins, setShowPins] = useState(reduceMotion)
@@ -209,10 +239,12 @@ export default function FlyerMap(props: FlyerMapProps) {
     mapRef.current = map
     if (!reduceMotion) introRef.current = scheduleIntro(map, originRef.current, () => setShowPins(true))
     map.once('load', () => setStyleLoaded(true))
+    map.on('movestart', closeChooser)
     map.on('click', (e) => {
       // Pin clicks bubble through the map container before React sees them, so skip them here.
       const target = e.originalEvent.target
       if (target instanceof Element && target.closest(`.${MARKER_CLASS}`)) return
+      closeChooser()
       const { onSelect: select, onPick: pick, pickMode: picking } = clickRef.current
       if (picking) {
         pick?.({ lng: e.lngLat.lng, lat: e.lngLat.lat })
@@ -234,7 +266,7 @@ export default function FlyerMap(props: FlyerMapProps) {
       mapRef.current = null
       setStyleLoaded(false)
     }
-  }, [reduceMotion])
+  }, [reduceMotion, closeChooser])
 
   // Diff markers by id so existing pins keep their DOM and do not replay the drop-in.
   useEffect(() => {
@@ -277,6 +309,33 @@ export default function FlyerMap(props: FlyerMapProps) {
       el.classList.toggle('pointer-events-none', Boolean(pickMode))
     }
   }, [pickMode, pinEls])
+
+  useLayoutEffect(() => {
+    const map = mapRef.current
+    if (!map || !pinEls.length) return
+    function priority(f: Flyer) {
+      if (f.id === selectedId) return 0
+      if (stopNumbers?.has(f.id)) return 1
+      return f.boosted ? 2 : 3
+    }
+    const active = pinEls.filter((entry) => !entry.cancelExit)
+    active.sort(({ flyer: a }, { flyer: b }) => priority(a) - priority(b) || a.id.localeCompare(b.id))
+    const regroup = () => {
+      const next = groupPins(active.map((entry) => projectPin(map, entry, entry.flyer.id === selectedId)))
+      const primaryIds = new Set(next.map((group) => group.primaryId))
+      // Keep secondary pins laid out so their dimensions and countdowns stay current.
+      for (const { flyer, el } of active) el.style.visibility = primaryIds.has(flyer.id) ? '' : 'hidden'
+      setGroups(next)
+    }
+    regroup()
+    const observer = new ResizeObserver(regroup)
+    for (const { el } of active) observer.observe(el)
+    map.on('moveend', regroup)
+    return () => {
+      observer.disconnect()
+      map.off('moveend', regroup)
+    }
+  }, [pinEls, selectedId, stopNumbers])
 
   // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
   useEffect(() => {
@@ -350,10 +409,33 @@ export default function FlyerMap(props: FlyerMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
 
+  const byPrimary = new Map(groups.map((group) => [group.primaryId, group.ids]))
+  const group = chooser && byPrimary.get(chooser.ids[0])
+  const current = new Map(flyers.map((f) => [f.id, f]))
+  if (chooser && (
+    pickMode || chooser.sheetKey !== props.sheetKey || chooser.selectedId !== selectedId ||
+    group?.length !== chooser.ids.length || chooser.ids.some((id, i) => id !== group[i] || !current.has(id))
+  )) setChooser(null)
+
+  function select(id: string) {
+    closeChooser()
+    onSelect(id)
+  }
+
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
+      {chooser && (
+        <PinChooser
+          flyers={chooser.ids.flatMap((id) => current.get(id) ?? [])}
+          trigger={chooser.trigger}
+          stopNumbers={stopNumbers}
+          onClose={closeChooser}
+          onSelect={select}
+        />
+      )}
       {pinEls.map(({ flyer: f, el }, i) => {
+        const ids = byPrimary.get(f.id)
         return createPortal(
           <FlyerPin
             key={f.id}
@@ -363,7 +445,12 @@ export default function FlyerMap(props: FlyerMapProps) {
             selected={f.id === selectedId}
             goingCount={goingCounts.get(f.id) ?? 0}
             stopNumber={stopNumbers?.get(f.id)}
-            onSelect={onSelect}
+            groupCount={ids?.length}
+            onSelect={(id) => {
+              const trigger = el.querySelector('button')
+              if (!ids || ids.length < 2 || !trigger) return select(id)
+              setChooser({ ids, trigger, selectedId, sheetKey: props.sheetKey })
+            }}
           />,
           el,
           f.id,

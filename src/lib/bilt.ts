@@ -86,9 +86,18 @@ export async function startBiltCheckout(req: BiltCheckoutRequest, fetchFn: typeo
   return { sessionId: body.sessionId, checkoutUrl: body.checkoutUrl }
 }
 
-export async function confirmBiltCheckout(sessionId: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
-  const res = await fetchFn(`${API_PATH}?sessionId=${encodeURIComponent(sessionId)}`)
+export async function confirmBiltCheckout(
+  sessionId: string, fetchFn: typeof fetch = fetch, expected?: { itemType: BiltItemType; id: string },
+): Promise<boolean> {
+  const params = new URLSearchParams({ sessionId, ...expected })
+  const res = await fetchFn(`${API_PATH}?${params}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) })
   if (!res.ok) return false
-  const body = (await res.json()) as { status?: unknown }
-  return body.status === 'COMPLETED'
+  const body = (await res.json()) as { status?: unknown; matched?: unknown } | null
+  return body?.status === 'COMPLETED' && (!expected || body.matched === true)
+}
+
+export function confirmBiltPurchase(
+  sessionId: string, itemType: BiltItemType, id: string, fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  return confirmBiltCheckout(sessionId, fetchFn, { itemType, id })
 }

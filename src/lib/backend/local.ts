@@ -1,5 +1,6 @@
 // Local backend: seed data in a closure, with my own changes saved to localStorage.
-import { buildSeedData, DEMO_ME_ID } from '../../data/seed.ts'
+import { buildDemoData } from '../../data/demoCatalog.ts'
+import { DEMO_ME_ID } from '../../data/seed.ts'
 import { WALK_RADIUS_M } from '../filters.ts'
 import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
 import { isActive, nightKey } from '../time.ts'
@@ -100,7 +101,7 @@ function startActivity(tick: () => boolean): () => void {
 }
 
 export function createLocalBackend(now: Date = new Date()): Backend {
-  const seed = buildSeedData(now)
+  const seed = buildDemoData(now)
   const saved = readSaved()
   const flyers: Flyer[] = [...seed.flyers, ...(saved?.flyers ?? [])]
   const myFlyerIds = new Set((saved?.flyers ?? []).map((f) => f.id))
