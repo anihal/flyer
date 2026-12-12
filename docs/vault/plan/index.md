@@ -154,8 +154,8 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | **[S5](./s4-s5.md)** initial release | M | P0 | N10 steps 1–4 | Deployed with String. Paused for N–Q. |
 | **[S5 extension](./s5-features.md)** Sat | Preflight | P0 | T1a mocked Checkout session matching | Mismatch confirmed |
 | | N | P0 | B4 purchase check ∥ B3 offers ∥ F12 stacks and icons | Done locally with D10. Hosted payment pending |
-| | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Next, by Sat 6pm |
-| | P | P1 | F15 Friends sheet ∥ R2 private saves | Planned by Sat 10pm |
+| | O | P1 | F13 search and neighborhoods ∥ F14 recommendations | Done locally |
+| | P | P1 | F15 Friends sheet ∥ R2 private saves | Next, by Sat 10pm |
 | | Q | P0 | T1 integration and release checks | Planned by Sun 2am |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Freeze 4am, target submission 7:30am |
 

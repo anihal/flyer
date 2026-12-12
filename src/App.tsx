@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FlyerMap from './components/FlyerMap.tsx'
 import { FlyerCard } from './components/FlyerCard.tsx'
+import { DiscoveryControls } from './components/DiscoveryControls.tsx'
+import { ForYou } from './components/ForYou.tsx'
+import { EMPTY_DISCOVERY, narrowFlyers, neighborhoodsFor } from './lib/discovery.ts'
 import { FilterBar } from './components/FilterBar.tsx'
 import { FriendsGoing } from './components/FriendsGoing.tsx'
 import { CrawlPanel } from './components/CrawlPanel.tsx'
@@ -13,7 +16,7 @@ import { isActive } from './lib/time.ts'
 import { confirmBiltPurchase, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
 import type { LngLat } from './lib/geo.ts'
-import type { Crawl, CrawlStop, Flyer, Rsvp } from './lib/types.ts'
+import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
 import { WALK_RADIUS_M, applyFilters } from './lib/filters.ts'
 import type { FilterId } from './lib/filters.ts'
@@ -104,6 +107,10 @@ export default function App() {
   const onIntroReady = useCallback(() => setIntroReady(true), [])
   const loading = !data.error && (!data.loaded || !introReady)
   const { origin, source } = useLocation()
+  const [panel, setPanel] = useState<'search' | 'picks' | null>(null)
+  const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
+  const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
+  const searching = Boolean(discovery.text.trim() || discovery.neighborhood || discovery.vibes.size)
   const [filters, setFilters] = useState<ReadonlySet<FilterId>>(new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -133,14 +140,16 @@ export default function App() {
     [data.rsvps, data.friendIds],
   )
   const visible = useMemo(
-    () => applyFilters(data.flyers, filters, data.now, origin, neighborGoingIds),
-    [data.flyers, filters, data.now, origin, neighborGoingIds],
+    () => narrowFlyers(applyFilters(data.flyers, filters, data.now, origin, neighborGoingIds), discovery),
+    [data.flyers, filters, data.now, origin, neighborGoingIds, discovery],
   )
 
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
   const meId = data.me?.id ?? null
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
 
+  const [searchResults, setSearchResults] = useState<LngLat[]>([])
+  const mapOpen = postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && !panel
   const [crawlId, setCrawlId] = useState<string | null>(null)
   const crawl = data.crawls.find((c) => c.id === crawlId) ?? data.crawls[0]
   const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers, data.now), [crawl, data.stops, data.flyers, data.now])
@@ -171,6 +180,11 @@ export default function App() {
     window.addEventListener('keydown', cancelPick)
     return () => window.removeEventListener('keydown', cancelPick)
   }, [postMode])
+
+  function clearAll() {
+    setDiscovery(EMPTY_DISCOVERY)
+    setFilters(new Set())
+  }
 
   function toggleFilter(id: FilterId): void {
     setFilters((prev) => {
@@ -296,7 +310,7 @@ export default function App() {
       if (wasDismissed('tonight')) return
       const { flyers, now, origin: o } = tonightRef.current
       const k = applyFilters(flyers, new Set<FilterId>(['walk']), now, o).length
-      setBanner((cur) => cur ?? { key: 'tonight', message: `Tonight near you: ${k} things within a 15-min walk`, flyerId: null })
+      setBanner((cur) => cur ?? { key: 'tonight', message: `Tonight near you: ${k} ${k === 1 ? 'thing' : 'things'} within a 15-min walk`, flyerId: null })
     }, TONIGHT_BANNER_DELAY_MS)
     return () => window.clearTimeout(t)
   }, [data.loaded, data.error])
@@ -339,9 +353,11 @@ export default function App() {
           origin={origin}
           selectedId={selectedId}
           goingCounts={goingCounts}
-          sheetKey={`${postMode}-${profileOpen}-${crawlOpen}`}
+          sheetKey={`${postMode}-${profileOpen}-${crawlOpen}-${panel}`}
+          searchResults={searchResults}
           onSelect={(id) => {
             if (id) {
+              setPanel(null)
               setCrawlOpen(false)
               setProfileOpen(false)
             }
@@ -385,20 +401,21 @@ export default function App() {
           onOpenCrawls={() => {
             setSelectedId(null)
             setProfileOpen(false)
+            setPanel(null)
             setCrawlOpen(true)
           }}
         />
       )}
-      {postMode === 'closed' && data.me && visible.length === 0 && !profileOpen && !crawlOpen && !selected && (
+      {mapOpen && visible.length === 0 && (
         <div
           role="status"
           className="absolute inset-x-4 top-1/2 mx-auto flex w-fit max-w-[calc(100%-32px)] -translate-y-1/2 flex-col items-center rounded-2xl bg-ink/95 px-4 py-3 text-center shadow-lg"
         >
           <p className="font-display text-sm">
-            {filters.size === 0 ? 'No flyers nearby yet' : 'Nothing matches — try Starting soon'}
+            {!filters.size && !searching ? 'No flyers nearby yet' : 'No flyers match your filters'}
           </p>
-          {filters.size > 0 && (
-            <button type="button" className="mt-2 min-h-11 rounded-full bg-volt px-4 text-sm font-bold text-ink" onClick={() => setFilters(new Set())}>
+          {(filters.size > 0 || searching) && (
+            <button type="button" className="mt-2 min-h-11 rounded-full bg-volt px-4 text-sm font-bold text-ink" onClick={clearAll}>
               Clear filters
             </button>
           )}
@@ -411,6 +428,7 @@ export default function App() {
           onClick={() => {
             setSelectedId(null)
             setCrawlOpen(false)
+            setPanel(null)
             setProfileOpen(true)
           }}
           className="absolute right-4 rounded-full ring-2 ring-volt"
@@ -419,7 +437,7 @@ export default function App() {
           <Avatar user={data.me} size={32} />
         </button>
       )}
-      {postMode === 'closed' && banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
+      {mapOpen && banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
       {selected && (
         <FlyerCard
           flyer={selected}
@@ -444,7 +462,46 @@ export default function App() {
           }
         />
       )}
-      {postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && (
+      {panel === 'search' && (
+        <DiscoveryControls
+          query={discovery}
+          neighborhoods={neighborhoodsFor(data.flyers)}
+          count={visible.length}
+          onChange={setDiscovery}
+          onReset={clearAll}
+          onClose={() => {
+            if (searching && visible.length) setSearchResults(visible.map(({ lng, lat }) => ({ lng, lat })))
+            setPanel(null)
+          }}
+        />
+      )}
+      {panel === 'picks' && (
+        <ForYou
+          flyers={visible}
+          preferredVibes={preferredVibes}
+          onVibesChange={setPreferredVibes}
+          neighborGoingIds={neighborGoingIds}
+          origin={origin}
+          source={source}
+          onClose={() => setPanel(null)}
+          onSelect={setSelectedId}
+        />
+      )}
+      {mapOpen && (
+        <nav aria-label="Discover" className="absolute bottom-12 left-4 flex gap-1 rounded-full border border-paper/30 bg-ink p-1 text-xs font-bold shadow-xl">
+          <button type="button" onClick={() => setPanel('search')}
+            className={`flex min-h-11 items-center gap-1 rounded-full px-3 ${searching ? 'bg-volt text-ink' : 'text-paper'}`}>
+            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" fill="none">
+              <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+            </svg>
+            Search
+          </button>
+          <button type="button" onClick={() => setPanel('picks')} className="min-h-11 rounded-full px-3 text-volt">
+            <span aria-hidden="true">✦ </span>For You
+          </button>
+        </nav>
+      )}
+      {mapOpen && (
         <button
           type="button"
           aria-label="Post a flyer"
@@ -466,8 +523,8 @@ export default function App() {
             onClose={() => setPostMode('closed')}
             onSubmit={async (input, photo) => {
               const created = await data.createFlyer(input, photo)
-              if (!applyFilters([created], filters, new Date(), origin, neighborGoingIds).length) {
-                setFilters(new Set())
+              if (!narrowFlyers(applyFilters([created], filters, new Date(), origin, neighborGoingIds), discovery).length) {
+                clearAll()
               }
               setPostMode('closed')
               setSelectedId(created.id)

@@ -20,6 +20,7 @@ export interface FlyerMapProps {
   onIntroReady(): void
   onSelect(id: string | null): void
   route?: LngLat[]
+  searchResults?: LngLat[]
   sheetKey?: string
   pickMode?: boolean
   picked?: LngLat | null
@@ -336,6 +337,21 @@ export default function FlyerMap(props: FlyerMapProps) {
       map.off('moveend', regroup)
     }
   }, [pinEls, selectedId, stopNumbers])
+
+  // Fit once on search submission so subsequent panning and data refreshes stay under user control.
+  const { searchResults } = props
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !searchResults?.length) return
+    introRef.current?.finish()
+    const bounds = new maplibregl.LngLatBounds()
+    for (const point of searchResults) bounds.extend(point)
+    map.fitBounds(bounds, {
+      padding: { top: 215, bottom: 135, left: 66, right: 66 },
+      maxZoom: 16,
+      duration: EASE_MS,
+    })
+  }, [searchResults])
 
   // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
   useEffect(() => {

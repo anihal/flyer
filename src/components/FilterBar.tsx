@@ -59,7 +59,7 @@ export function FilterBar({ active, onToggle, count, source, hasCrawls, onOpenCr
 
   const n = ready ? (shown ?? count) : count
   const onlyNow = active.size === 1 && active.has('now')
-  const countText = onlyNow ? `${n} happening right now` : `${n} things happening near you`
+  const countText = onlyNow ? `${n} happening right now` : `${n} ${n === 1 ? 'thing' : 'things'} happening near you`
 
   return (
     <div
