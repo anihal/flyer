@@ -122,13 +122,13 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | Sprint (ET) | Wave | Priority | Tasks | Status |
 |---|---|---|---|---|
 | **[S0](./s0.md)** Fri 7–8pm | — | P0 | N1 (user steps) ∥ T0 | Done |
-| **[S1](./s1.md)** Fri 8pm–1am | A | P0 | D1, D4, F1, F3a ∥ B1 (Bilt Checkout function + MCP tool discovery; runs through wave B) | In Progress (D1, D4, F1, F3a done; B1 open) |
-| *(local map + card tonight; Bilt keys and MCP schemas validated early)* | B | P0/P1 | D2, D3 ∥ B1 (continued) | In Progress (D2, D3 done; B1 open) |
+| **[S1](./s1.md)** Fri 8pm–1am | A | P0 | D1, D4, F1, F3a ∥ B1 (Bilt Checkout function + MCP tool discovery; runs through wave B) | In Progress (D1, D4, F1, F3a done; B1 code done, step 7 live check open) |
+| *(local map + card tonight; Bilt keys and MCP schemas validated early)* | B | P0/P1 | D2, D3 ∥ B1 (continued) | In Progress (D2, D3 done; B1 code done, step 7 live check open) |
 | | C | P0 | D5 | Done |
 | | D | P0 | D6 | Done |
 | | E (serial) | P0 | F2 → F3 → F4 | Done |
-| **[S2](./s2.md)** Sat 9am–2pm | F | P0/P1 | F5 ∥ F6 → F9 ∥ F10. F9 waits for F6 (RSVPs) and F5 (both edit `FlyerMap.tsx`). Lead wires `App.tsx` serially. | Next |
-| *(full Bilt slice end to end first)* | G | P0 | **B2** (Drops + Checkout, Crawl Pass + Checkout, MCP personalization, Neighbors filter), verified in local and Netlify dev | Pending |
+| **[S2](./s2.md)** Sat 9am–2pm | F | P0/P1 | F5 ∥ F6 → F9 ∥ F10. F9 waits for F6 (RSVPs) and F5 (both edit `FlyerMap.tsx`). Lead wires `App.tsx` serially. | Done |
+| *(full Bilt slice end to end first)* | G | P0 | **B2** (Drops + Checkout, Crawl Pass + Checkout, MCP personalization, Neighbors filter), verified in local and Netlify dev | Next |
 | | H | P1 | D7 ∥ F7 → F8. F7 and F8 both edit `FlyerMap.tsx`. | Pending |
 | **[S3](./s3.md)** Sat 2–9pm | I | P1 | D9 (needs keys) ∥ N2 | Pending |
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Pending |
@@ -138,7 +138,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-11 21:30 ET. Run B1 steps 2–8 in parallel with wave F. B2 (wave G) needs B1.
+Status as of 2026-12-11 21:30 ET (updated 21:21 ET). B1 code and wave F are done. Next is B2 (wave G). Run B1 step 7 on a machine with the Bilt keys before B2 is verified.
 
 ---
 

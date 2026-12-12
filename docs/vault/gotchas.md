@@ -2,6 +2,26 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-11 | Map never fires `load` in a cloud sandbox**
+  - **Problem:** In a Claude Code cloud session, Playwright showed no basemap, and `styleLoaded` layers (walk circle, crawl route) never drew.
+  - **Cause:** The sandbox proxy blocks `basemaps.cartocdn.com`, so the style request fails.
+  - **Fix:** In the check script, `page.route(/basemaps\.cartocdn\.com/, ...)` and fulfill a blank style: `{"version":8,"sources":{},"layers":[{"id":"bg","type":"background"}]}`. Pins and layers then render. `scripts/ui-check.mjs` needs macOS Chrome, so use Playwright from `require('playwright')` there.
+
+- **2026-12-11 | Pins outside the viewport fail Playwright clicks**
+  - **Problem:** `locator('.flyer-marker button').first().click()` timed out with "element is outside of the viewport".
+  - **Cause:** Markers are placed by the map. Many sit off-screen, and Playwright cannot scroll a map.
+  - **Fix:** Find a button whose `getBoundingClientRect()` is inside the viewport, then `page.mouse.click(x, y)`.
+
+- **2026-12-11 | oxlint enforces `react-hooks/exhaustive-deps`**
+  - **Problem:** A reviewer claimed the rule was off and the `eslint-disable-next-line` on a keyed `useMemo` was noise. Removing it gave 2 warnings.
+  - **Cause:** oxlint maps `eslint-disable` comments to its own `react-hooks` plugin.
+  - **Fix:** Keep the directive with a reason comment (`src/App.tsx`, `routePoints`). Check reviewer claims with `npm run lint`.
+
+- **2026-12-11 | A non-JSON 2xx from Bilt escaped as a 500**
+  - **Problem:** Review found that `res.json()` on an HTML gateway page threw a `SyntaxError`, not the 502 path.
+  - **Cause:** Node's JSON `SyntaxError` quotes the raw body, so a log could also leak part of a Bilt response.
+  - **Fix:** Wrap the parse and throw `BiltUpstreamError` (`netlify/functions/lib/biltCheckout.ts`, `callBilt`). A test covers it.
+
 - **2026-12-11 | `tsc -b` fails on `import.meta.env` in geo.ts**
   - **Problem:** `npm run typecheck` reported TS2339 "Property 'env' does not exist on type 'ImportMeta'" in `src/lib/geo.ts`.
   - **Cause:** A test file imports `geo.ts`, so `tsconfig.node.json` checks it. That config has only Node types.
