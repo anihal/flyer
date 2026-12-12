@@ -7,7 +7,7 @@ Related notes: [[00-index]], [[Flyer]], [[overview]], [[gotchas]], [[decisions]]
 ## Canonical sources
 
 - [[Flyer]] is the canonical project brief. Other docs link to it. Do not copy it.
-- The build plan and sprints live in `docs/superpowers/plans/`. Do not copy them into the vault.
+- [[plan/index]] is the canonical build plan. Each sprint has one file in `plan/`. Read the index and only the active sprint file.
 - `README.md` is for judges. Keep it short and link to [[Flyer]] for detail.
 
 ## Session start
