@@ -79,7 +79,7 @@ test('demo user has 5 friends and 8 users exist', () => {
 })
 
 function streakAt(now: Date): number {
-  const d = buildSeedData(NOW)
+  const d = buildSeedData(now)
   const ended = new Map(d.flyers.filter((f) => !isActive(f, now)).map((f) => [f.id, f]))
   const keys = d.rsvps
     .filter((r) => r.user_id === DEMO_ME_ID && r.status === 'going' && ended.has(r.flyer_id))
