@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FocusEvent } from 'react'
+import type { BiltMemberContext } from '../lib/bilt.ts'
 import type { Flyer, User } from '../lib/types.ts'
 import { formatWindow } from '../lib/time.ts'
 import { Avatar } from './Avatar.tsx'
@@ -9,11 +10,12 @@ interface ProfileSheetProps {
   streak: number
   nightsOut: number
   upcoming: Flyer[]
+  bilt: BiltMemberContext
   onRename(name: string): Promise<void>
   onClose(): void
 }
 
-export function ProfileSheet({ me, streak, nightsOut, upcoming, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ me, streak, nightsOut, upcoming, bilt, onRename, onClose }: ProfileSheetProps) {
   // One clock read per open is enough for start-time labels.
   const [now] = useState(() => new Date())
 
@@ -93,6 +95,36 @@ export function ProfileSheet({ me, streak, nightsOut, upcoming, onRename, onClos
             </li>
           ))}
         </ul>
+      )}
+
+      {bilt.connected && (
+        <div className="mt-5 rounded-xl bg-ink p-3 text-paper">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-lg">Bilt</h3>
+            {bilt.tierName && <p className="text-sm text-volt">{bilt.tierName}</p>}
+          </div>
+          {bilt.pointsBalance !== null && (
+            <p className="font-display text-2xl">{bilt.pointsBalance.toLocaleString('en-US')} pts</p>
+          )}
+          {bilt.pointsToNextTier !== null && bilt.nextTierName && (
+            <p className="text-sm text-paper/70">
+              {bilt.pointsToNextTier.toLocaleString('en-US')} pts to {bilt.nextTierName}
+            </p>
+          )}
+          {bilt.partners.length > 0 && (
+            <ul className="mt-2 divide-y divide-paper/10">
+              {bilt.partners.slice(0, 3).map((p) => (
+                <li key={`${p.name}:${p.url}`}>
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="block min-h-11 py-2">
+                    <span className="font-semibold underline">{p.name}</span>
+                    {p.offer && <span className="block text-sm text-volt">{p.offer}</span>}
+                    {p.neighborhood && <span className="block text-xs text-paper/60">{p.neighborhood}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </section>
   )

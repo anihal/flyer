@@ -8,6 +8,8 @@ import { TonightBanner } from './components/TonightBanner.tsx'
 import { ProfileSheet } from './components/ProfileSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
 import { isActive } from './lib/time.ts'
+import { confirmBiltCheckout, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
+import type { BiltItemType } from './lib/bilt.ts'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Rsvp } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
@@ -51,6 +53,23 @@ function friendBanner(ev: LastEvent, users: { id: string; name: string }[], flye
   return { key, message, flyerId: flyer.id }
 }
 
+// Bilt sends the browser back with these params after a hosted checkout (plan B1).
+function readBiltReturn(): { itemType: BiltItemType; id: string | null; sessionId: string | null } | null {
+  const q = new URLSearchParams(window.location.search)
+  const claimed = q.get('bilt_claimed')
+  if (claimed !== 'drop' && claimed !== 'crawl') return null
+  return { itemType: claimed, id: q.get(claimed === 'drop' ? 'flyer' : 'crawl'), sessionId: q.get('sessionId') }
+}
+
+// Keep ?flyer= on a drop return, so the F4 deep link opens the card.
+function stripBiltReturn(itemType: BiltItemType): void {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('bilt_claimed')
+  url.searchParams.delete('sessionId')
+  if (itemType === 'crawl') url.searchParams.delete('crawl')
+  window.history.replaceState(null, '', url)
+}
+
 function isGoing(rsvps: Rsvp[], meId: string | null, flyerId: string): boolean {
   return rsvps.some((r) => r.flyer_id === flyerId && r.user_id === meId && r.status === 'going')
 }
@@ -88,6 +107,9 @@ export default function App() {
   const [banner, setBanner] = useState<Banner | null>(null)
   const [seenEvent, setSeenEvent] = useState<LastEvent | null>(null)
   const tonightShownRef = useRef(false)
+  const biltReturnHandledRef = useRef(false)
+  // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
+  const [bilt] = useState(loadBiltMemberContext)
 
   const goingCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -97,7 +119,14 @@ export default function App() {
     return counts
   }, [data.rsvps])
 
-  const visible = useMemo(() => applyFilters(data.flyers, filters, data.now, origin), [data.flyers, filters, data.now, origin])
+  const neighborGoingIds = useMemo(
+    () => new Set(data.rsvps.filter((r) => r.status === 'going' && data.friendIds.includes(r.user_id)).map((r) => r.flyer_id)),
+    [data.rsvps, data.friendIds],
+  )
+  const visible = useMemo(
+    () => applyFilters(data.flyers, filters, data.now, origin, neighborGoingIds),
+    [data.flyers, filters, data.now, origin, neighborGoingIds],
+  )
 
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
   const meId = data.me?.id ?? null
@@ -148,6 +177,52 @@ export default function App() {
       setToast('Could not join the crawl')
     }
   }
+
+  // Leaves the app for Bilt's hosted page. Rethrows so the button re-enables.
+  async function openBiltCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
+    try {
+      const session = await startBiltCheckout({ itemType, id, title })
+      window.location.assign(session.checkoutUrl)
+    } catch (e) {
+      setToast('Bilt Checkout is unavailable right now')
+      throw e
+    }
+  }
+
+  // Async confirm, so this cannot adjust state during render like the F4 deep link does.
+  const { loaded, setRsvp: saveRsvp, joinCrawl: saveJoinCrawl } = data
+  // Latest flyers for the async confirm, so a claim on a drop that ended does not RSVP or toast success.
+  const flyersRef = useRef(data.flyers)
+  useEffect(() => {
+    flyersRef.current = data.flyers
+  })
+  useEffect(() => {
+    if (!loaded || biltReturnHandledRef.current) return
+    biltReturnHandledRef.current = true
+    const ret = readBiltReturn()
+    if (!ret) return
+    stripBiltReturn(ret.itemType)
+    const { itemType, id, sessionId } = ret
+    void (async () => {
+      try {
+        if (!id || !sessionId) throw new Error('Return URL is missing its id or sessionId')
+        if (!(await confirmBiltCheckout(sessionId))) throw new Error('Checkout not completed')
+        if (itemType === 'drop') {
+          // F4 already toasts "That flyer has ended" for an ended drop.
+          if (!flyersRef.current.some((f) => f.id === id)) return
+          await saveRsvp(id, 'going')
+          setToast('Drop claimed. You are going')
+        } else {
+          await saveJoinCrawl(id)
+          setCrawlOpen(true)
+          setToast('Crawl Pass reserved')
+        }
+      } catch (e) {
+        console.error('Bilt Checkout confirm failed', e)
+        setToast('Could not confirm your Bilt Checkout')
+      }
+    })()
+  }, [loaded, saveRsvp, saveJoinCrawl])
 
   function dismissBanner(): void {
     if (banner) storeDismissal(banner.key)
@@ -269,13 +344,14 @@ export default function App() {
           <Avatar user={data.me} size={32} />
         </button>
       )}
-      {banner && <TonightBanner message={banner.message} onTap={tapBanner} onDismiss={dismissBanner} />}
+      {banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
       {selected && (
         <FlyerCard
           flyer={selected}
           now={data.now}
           origin={origin}
           onClose={() => setSelectedId(null)}
+          onClaimDrop={selectedGoing ? undefined : () => openBiltCheckout('drop', selected.id, selected.title)}
           rsvpSlot={
             <>
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
@@ -301,6 +377,7 @@ export default function App() {
           now={data.now}
           joined={crawlJoined}
           onJoin={() => joinCrawl(crawl.id)}
+          onReservePass={() => openBiltCheckout('crawl', crawl.id, crawl.title)}
           onSelectStop={(id) => {
             setCrawlOpen(false)
             setSelectedId(id)
@@ -314,6 +391,7 @@ export default function App() {
           streak={data.streak}
           nightsOut={data.nightsOut}
           upcoming={upcoming}
+          bilt={bilt}
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}
         />

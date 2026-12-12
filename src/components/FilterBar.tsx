@@ -14,6 +14,7 @@ const CHIPS: ReadonlyArray<{ id: FilterId; label: string }> = [
   { id: 'now', label: 'Happening now' },
   { id: 'soon', label: 'Starting soon' },
   { id: 'walk', label: 'Walking distance' },
+  { id: 'neighbors', label: 'Neighbors' },
 ]
 const COUNT_UP_MS = 600
 // Long enough that a quickly answered permission prompt never shows the note.
