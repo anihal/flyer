@@ -95,6 +95,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 
 ### Backend interface (`src/lib/backend/types.ts`)
 ```ts
+export type GoingVisit = Pick<Flyer, 'starts_at' | 'lat' | 'lng'>
 export type BackendEvent = { kind: 'rsvps' } | { kind: 'flyers' } | { kind: 'crawls' }
 export interface Backend {
   readonly mode: 'local' | 'supabase'
@@ -105,6 +106,7 @@ export interface Backend {
   listActiveFlyers(now: Date): Promise<Flyer[]>    // ends_at > now
   createFlyer(input: NewFlyer, photo?: File): Promise<Flyer>
   listRsvps(): Promise<Rsvp[]>                     // rsvps on active flyers + all of mine
+  listMyGoingVisits(): Promise<GoingVisit[]>      // starts_at, lat and lng on my Going flyers, including ended events
   listMyGoingNights(): Promise<string[]>           // nightKey of each flyer I am 'going' to, ended ones included
   setRsvp(flyerId: string, status: RsvpStatus | null): Promise<void>   // null removes
   listCrawls(): Promise<{ crawls: Crawl[]; stops: CrawlStop[] }>
@@ -133,12 +135,12 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | **[S3](./s3.md)** Sat 2–9pm | I | P1 | D9 (needs keys) ∥ N2 | Done (live verification passed in J) |
 | *(Supabase + live web)* | J | P1/P2 | D8 (seed Supabase) ∥ N3 ∥ N4 | Done (production seeded and verified) |
 | | K | P2 | N5 ∥ N6 → N7 → N8 *(test live ingest Sat 6–9pm ET and capture the live-web clip)* | Done (verified after midnight ET with approval) |
-| **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Next |
-| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Pending |
+| **[S4](./s4-s5.md)** Sat 9pm–2am | L | P1/P3 | F11 ∥ N9 ∥ R1 (stretch, cut first) | Done |
+| **[S5](./s4-s5.md)** Sun 2–8am | M | P0 | N10 (freeze 4am, video, submit 7:30am) | Next |
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-12. S3 is complete. Wave L is next. Wave K awaits deployment. B1 step 7 still needs live staging verification.
+Status as of 2026-12-12. S4 is complete. Wave M is next. Waves K and L await deployment. B1 step 7 still needs live staging verification.
 
 ---
 

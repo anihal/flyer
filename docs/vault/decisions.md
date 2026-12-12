@@ -2,6 +2,12 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-12 | Reuse RSVP history for neighborhood stamps**
+  - Both backends return start time and coordinates through `listMyGoingVisits()`. The streak and stamps share one history request.
+  - A Going RSVP counts toward a stamp once its event starts. This estimates attendance without tracking the user.
+  - Count each NYC night once per neighborhood. Use eight approximate seed areas. Award regular status on the second distinct night.
+  - Supabase expiry limits this history. No separate rewards table stores stamps.
+
 - **2026-12-12 | Use structured JSON and stable destination URLs for String**
   - [String extraction](https://docs.usestring.ai/fetch/structured-extraction) requires JSON format with `jsonSchema`. Markdown produces HTTP 400.
   - Use the final page URL for deduplication. The source registry puts String first when configured.
