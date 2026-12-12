@@ -63,3 +63,11 @@ export function recentRewards(rows: ReferralSummary[], now: Date) {
   }).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
   return { events, total: events.reduce((sum, event) => sum + event.total, 0) }
 }
+
+// S6 X1: points settle only for verified attendance. Pending is the rest of the RSVP-based total.
+export function settledSplit(row: { flyerId: string; guests: number; joinedByInvite: boolean; verifiedGuests?: number }, selfVerified: boolean) {
+  const total = eventPoints(row).total
+  const verifiedGuests = Math.min(row.verifiedGuests ?? 0, row.guests)
+  const settled = eventPoints({ flyerId: row.flyerId, guests: verifiedGuests, joinedByInvite: row.joinedByInvite && selfVerified }).total
+  return { settledPoints: settled, pendingPoints: total - settled, verifiedGuests }
+}
