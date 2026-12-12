@@ -1,6 +1,14 @@
 # Overview
 
-Status: S1 done (2026-12-11). The live local map runs on seed data with no keys. Supabase, posting, filters, and web ingestion are planned. Mark each line "(planned)" until its code lands.
+Status: S1 done (2026-12-11). The live local map runs on seed data with no keys. Next is B1 (Bilt Checkout function). The Bilt track is P0 and leads the demo (see the plan's priority order). Supabase, posting, filters, and web ingestion are planned. Mark each line "(planned)" until its code lands.
+
+## Local setup and build
+1. Run `npm install`.
+2. Copy `.env.example` to `.env`. Get the values from a teammate over a private channel. The app runs on seed data with no values set.
+3. Run `npm run dev` for the app only (http://localhost:5173). Run `npx netlify-cli dev` for the app plus functions (http://localhost:8888). Bilt Checkout needs the second one.
+4. Before each commit, run `npm run lint`, `npm run typecheck`, `npm run build`, and `npm test`. `AGENTS.md` has the full verification loop.
+5. For the Bilt Member MCP, sign in with your own Bilt account: `https://mcp.bilt.com/mcp`, then `/mcp` in your MCP client.
+6. Deploy with [[playbooks/deploy]]. Do not run `netlify env:import` where output is logged (see [[gotchas]]).
 
 ## Architecture
 - **Web app:** Vite + React + TypeScript + Tailwind, mobile-first. Full-screen MapLibre map with paper-flyer pins and a flyer card.
@@ -12,6 +20,8 @@ Status: S1 done (2026-12-11). The live local map runs on seed data with no keys.
 - **API (planned):** Netlify Functions, served at `/api/*`.
 - **Jobs (planned):** Netlify Scheduled Functions pull live web events and expire ended flyers.
 - **Ingestion (planned):** An event-source interface normalizes web events into flyers. String's API goes first when its key is set.
+- **Bilt Checkout (planned, B1/B2):** `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
+- **Bilt Member MCP (planned, B1/B2):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
 - `src/main.tsx` — React entry.
