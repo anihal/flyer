@@ -21,6 +21,7 @@ export interface FlyerMapProps {
   onIntroReady(): void
   onSelect(id: string | null): void
   route?: LngLat[]
+  nightPlan?: boolean
   searchResults?: LngLat[]
   sheetKey?: string
   pickMode?: boolean
@@ -91,7 +92,7 @@ function ensureWalkLayers(map: maplibregl.Map): void {
   })
 }
 
-/** Adds the crawl route source and dashed line layer once per style. */
+/** Adds the shared route source and dashed line layer once per style. */
 function ensureRouteLayer(map: maplibregl.Map): void {
   if (map.getSource(ROUTE_SOURCE)) return
   map.addSource(ROUTE_SOURCE, { type: 'geojson', data: EMPTY_FC })
@@ -105,9 +106,9 @@ function ensureRouteLayer(map: maplibregl.Map): void {
 }
 
 // Project the resting bounds around the bottom anchor, ignoring entrance animation.
-function projectPin(map: maplibregl.Map, { flyer, el }: MarkerEntry, selected: boolean) {
+function projectPin(map: maplibregl.Map, { flyer, el }: MarkerEntry, selected: boolean, compact = false) {
   const { x, y } = map.project([flyer.lng, flyer.lat])
-  const { rotation, scale } = pinTransform(flyer, selected)
+  const { rotation, scale } = compact ? { rotation: 0, scale: 1 } : pinTransform(flyer, selected)
   const angle = rotation * Math.PI / 180
   const width = el.offsetWidth * scale
   const height = el.offsetHeight * scale
@@ -198,7 +199,7 @@ function scheduleIntro(map: maplibregl.Map, initialOrigin: LngLat, showPins: () 
 }
 
 export default function FlyerMap(props: FlyerMapProps) {
-  const { flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers, onIntroReady } = props
+  const { nightPlan, flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers, onIntroReady } = props
   const desktop = useDesktop()
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -325,7 +326,7 @@ export default function FlyerMap(props: FlyerMapProps) {
     const active = pinEls.filter((entry) => !entry.cancelExit)
     active.sort(({ flyer: a }, { flyer: b }) => priority(a) - priority(b) || a.id.localeCompare(b.id))
     const regroup = () => {
-      const next = groupPins(active.map((entry) => projectPin(map, entry, entry.flyer.id === selectedId)))
+      const next = groupPins(active.map((entry) => projectPin(map, entry, entry.flyer.id === selectedId, nightPlan)))
       const primaryIds = new Set(next.map((group) => group.primaryId))
       // Keep secondary pins laid out so their dimensions and countdowns stay current.
       for (const { flyer, el } of active) el.style.visibility = primaryIds.has(flyer.id) ? '' : 'hidden'
@@ -339,7 +340,7 @@ export default function FlyerMap(props: FlyerMapProps) {
       observer.disconnect()
       map.off('moveend', regroup)
     }
-  }, [pinEls, selectedId, stopNumbers])
+  }, [pinEls, selectedId, stopNumbers, nightPlan])
 
   // Update the canvas before fitting the camera when the desktop rail appears or disappears.
   useLayoutEffect(() => {
@@ -377,29 +378,39 @@ export default function FlyerMap(props: FlyerMapProps) {
     you?.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } })
   }, [styleLoaded, walkRadiusM, origin.lng, origin.lat])
 
-  // Crawl route line. Empty data hides it when no crawl is open.
+  // A single stop still needs camera framing, but a line requires two points.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !styleLoaded) return
     ensureRouteLayer(map)
     const source = map.getSource<maplibregl.GeoJSONSource>(ROUTE_SOURCE)
-    if (!route || route.length < 2) {
+    if (!route?.length) {
       source?.setData(EMPTY_FC)
       return
     }
     const coords = route.map((p): [number, number] => [p.lng, p.lat])
-    source?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } })
+    source?.setData(coords.length === 1 ? EMPTY_FC : {
+      type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords },
+    })
     const bounds = new maplibregl.LngLatBounds(coords[0], coords[0])
     for (const c of coords) bounds.extend(c)
-    const panel = map.getContainer().clientHeight * PANEL_SHARE
     introRef.current?.finish()
-    map.fitBounds(bounds, {
-      padding: desktop ? DESKTOP_PADDING : {
-        top: ROUTE_PAD + FILTER_BAR_PX, left: ROUTE_PAD, right: ROUTE_PAD, bottom: ROUTE_PAD + panel,
-      },
-      duration: EASE_MS,
-    })
-  }, [styleLoaded, route, desktop])
+    const fitRoute = () => {
+      const height = map.getContainer().clientHeight
+      const panel = height * PANEL_SHARE
+      map.fitBounds(bounds, {
+        maxZoom: 16,
+        padding: desktop ? DESKTOP_PADDING : {
+          top: nightPlan ? Math.min(105, height * 0.22) : ROUTE_PAD + FILTER_BAR_PX,
+          left: ROUTE_PAD, right: ROUTE_PAD, bottom: panel + (nightPlan ? 24 : ROUTE_PAD),
+        },
+        duration: EASE_MS,
+      })
+    }
+    fitRoute()
+    map.on('resize', fitRoute)
+    return () => { map.off('resize', fitRoute) }
+  }, [styleLoaded, route, desktop, nightPlan])
 
   // Let the user place the pin without the intro moving the map under their finger.
   useEffect(() => {
@@ -426,13 +437,14 @@ export default function FlyerMap(props: FlyerMapProps) {
     if (!map || !selectedId) return
     const f = flyers.find((x) => x.id === selectedId)
     if (!f) return
-    const offsetY = desktop ? 0 : Math.max(SELECT_OFFSET_Y, MIN_PIN_Y - map.getContainer().clientHeight / 2)
+    const height = map.getContainer().clientHeight
+    const offsetY = desktop ? 0 : nightPlan ? -height * 0.26 : Math.max(SELECT_OFFSET_Y, MIN_PIN_Y - height / 2)
     const camera = introRef.current?.inProgress() ? INTRO_CAMERA : {}
     introRef.current?.finish()
     map.easeTo({ center: [f.lng, f.lat], ...camera, offset: [0, offsetY], duration: EASE_MS })
     // Re-centering on every flyers refresh would fight the user's panning.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, desktop])
+  }, [selectedId, desktop, nightPlan])
 
   const byPrimary = new Map(groups.map((group) => [group.primaryId, group.ids]))
   const group = chooser && byPrimary.get(chooser.ids[0])
@@ -482,6 +494,7 @@ export default function FlyerMap(props: FlyerMapProps) {
             index={i}
             selected={f.id === selectedId}
             goingCount={goingCounts.get(f.id) ?? 0}
+            compact={nightPlan}
             stopNumber={stopNumbers?.get(f.id)}
             groupCount={ids?.length}
             onSelect={(id) => {

@@ -54,12 +54,13 @@ export interface FlyerPinProps {
   index: number
   selected: boolean
   goingCount: number
+  compact?: boolean
   stopNumber?: number
   groupCount?: number
   onSelect(id: string): void
 }
 
-export default function FlyerPin({ flyer, now, index, selected, goingCount, stopNumber, groupCount = 1, onSelect }: FlyerPinProps) {
+export default function FlyerPin({ flyer, now, index, selected, goingCount, compact, stopNumber, groupCount = 1, onSelect }: FlyerPinProps) {
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
   const minutes = minutesUntilStart(flyer, now)
@@ -77,6 +78,24 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, stop
   const stacked = groupCount > 1
   const sponsored = isSponsoredFlyer(flyer.id)
   const label = stacked ? `Choose from ${groupCount} flyers including ${flyer.title}, ${flyer.vibe}` : `${flyer.title}, ${flyer.vibe}`
+
+  if (compact && stopNumber !== undefined) {
+    return (
+      <button
+        type="button"
+        aria-label={`Stop ${stopNumber}, ${label}`}
+        aria-haspopup={stacked ? 'dialog' : undefined}
+        onClick={event => {
+          event.stopPropagation()
+          onSelect(flyer.id)
+        }}
+        className={`relative grid size-11 place-items-center rounded-full border-[3px] border-paper font-display text-lg text-ink shadow-lg ${selected ? 'bg-volt' : 'bg-hot'}`}
+      >
+        {stopNumber}
+        {stacked && <span className="absolute -right-2 -top-2 rounded-full bg-volt px-1 text-xs">+{groupCount - 1}</span>}
+      </button>
+    )
+  }
 
   return (
     <button

@@ -16,6 +16,8 @@ interface ProfileSheetProps {
   streak: number
   nightsOut: number
   goingFlyers: Pick<Flyer, 'starts_at' | 'lat' | 'lng'>[]
+  planCount: number
+  onOpenPlan(): void
   upcoming: Flyer[]
   savedFlyers: Flyer[]
   memoryOnly: boolean
@@ -25,7 +27,7 @@ interface ProfileSheetProps {
   onClose(): void
 }
 
-export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyers, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyers, planCount, onOpenPlan, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
 
   // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
@@ -106,6 +108,14 @@ export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyer
         </ul>
       )}
 
+      <button
+        type="button"
+        onClick={onOpenPlan}
+        className="mt-4 flex min-h-11 w-full items-center justify-between rounded-lg bg-ink px-3 text-volt"
+      >
+        <span className="font-display">Tonight's plan</span>
+        <span>{planCount} {planCount === 1 ? 'event' : 'events'} →</span>
+      </button>
       <VinylClub membersOnly />
       <RewardsWallet rows={referrals} now={now} />
 

@@ -2,6 +2,10 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | Resizing a phone hid a route stop behind the itinerary**
+  - Crossing between phone sizes kept the same desktop breakpoint. The camera retained the previous sheet padding.
+  - Refit active routes on MapLibre resize. Check both markers after shrinking from 390×844 to 375×667.
+
 - **2026-12-12 | Concurrent tabs could create multiple payable Whop links**
   - Both requests could read an empty order history before either saved the new checkout.
   - Migration 0005 enforces one pending order per user. Return the saved checkout on conflict. Two simultaneous production requests returned the same URL.
