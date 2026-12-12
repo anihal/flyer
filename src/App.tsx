@@ -4,6 +4,7 @@ import { FlyerCard } from './components/FlyerCard.tsx'
 import { FilterBar } from './components/FilterBar.tsx'
 import { FriendsGoing } from './components/FriendsGoing.tsx'
 import { CrawlPanel } from './components/CrawlPanel.tsx'
+import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { TonightBanner } from './components/TonightBanner.tsx'
 import { ProfileSheet } from './components/ProfileSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
@@ -11,7 +12,7 @@ import { isActive } from './lib/time.ts'
 import { confirmBiltCheckout, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
 import type { LngLat } from './lib/geo.ts'
-import type { Crawl, CrawlStop, Flyer, Rsvp } from './lib/types.ts'
+import type { Crawl, CrawlStop, Flyer, NewFlyer, Rsvp } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
 import { WALK_RADIUS_M, applyFilters } from './lib/filters.ts'
 import type { FilterId } from './lib/filters.ts'
@@ -104,6 +105,9 @@ export default function App() {
   const [deepLinkHandled, setDeepLinkHandled] = useState(false)
   const [crawlOpen, setCrawlOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [postOpen, setPostOpen] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState<LngLat | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [seenEvent, setSeenEvent] = useState<LastEvent | null>(null)
   const tonightShownRef = useRef(false)
@@ -224,6 +228,22 @@ export default function App() {
     })()
   }, [loaded, saveRsvp, saveJoinCrawl])
 
+  function openPost(): void {
+    setSelectedId(null)
+    setCrawlOpen(false)
+    setProfileOpen(false)
+    setPicked(null)
+    setPicking(false)
+    setPostOpen(true)
+  }
+
+  // The sheet shows its own inline error, so let a failure reach it.
+  async function submitFlyer(input: NewFlyer, photo?: File): Promise<void> {
+    const created = await data.createFlyer(input, photo)
+    setPostOpen(false)
+    setSelectedId(created.id)
+  }
+
   function dismissBanner(): void {
     if (banner) storeDismissal(banner.key)
     setBanner(null)
@@ -234,6 +254,7 @@ export default function App() {
     if (banner.flyerId) {
       setCrawlOpen(false)
       setProfileOpen(false)
+      setPostOpen(false)
       setSelectedId(banner.flyerId)
     } else {
       setFilters((prev) => new Set([...prev, 'walk']))
@@ -306,6 +327,12 @@ export default function App() {
           walkRadiusM={filters.has('walk') ? WALK_RADIUS_M : undefined}
           route={crawlOpen ? routePoints : undefined}
           stopNumbers={crawlOpen ? stopNumbers : undefined}
+          pickMode={picking}
+          picked={picked}
+          onPick={(p) => {
+            setPicked(p)
+            setPicking(false)
+          }}
         />
       </div>
       <h1
@@ -326,6 +353,7 @@ export default function App() {
         onOpenCrawls={() => {
           setSelectedId(null)
           setProfileOpen(false)
+          setPostOpen(false)
           setCrawlOpen(true)
         }}
       />
@@ -336,6 +364,7 @@ export default function App() {
           onClick={() => {
             setSelectedId(null)
             setCrawlOpen(false)
+            setPostOpen(false)
             setProfileOpen(true)
           }}
           className="absolute right-4 rounded-full ring-2 ring-volt"
@@ -368,7 +397,37 @@ export default function App() {
           }
         />
       )}
-      {/* PostFlyerSheet */}
+      {!postOpen && !selected && !crawlOpen && !profileOpen && (
+        <button
+          type="button"
+          aria-label="Post a flyer"
+          onClick={openPost}
+          className="absolute right-4 flex h-14 w-14 items-center justify-center rounded-full bg-hot font-display text-3xl text-ink shadow-lg"
+          style={{ bottom: 'max(24px, env(safe-area-inset-bottom))' }}
+        >
+          +
+        </button>
+      )}
+      {picking && (
+        <p className="pointer-events-none absolute inset-x-0 mx-auto w-fit rounded-full bg-volt px-4 py-2 font-display text-sm text-ink shadow-lg" style={{ bottom: 'max(32px, env(safe-area-inset-bottom))' }}>
+          Tap where it's happening
+        </p>
+      )}
+      {/* Stays mounted while picking, so the sheet keeps its inputs. */}
+      {postOpen && (
+        <div className={picking ? 'hidden' : undefined}>
+          <PostFlyerSheet
+            origin={origin}
+            picked={picked}
+            onStartPick={() => setPicking(true)}
+            onSubmit={submitFlyer}
+            onClose={() => {
+              setPostOpen(false)
+              setPicking(false)
+            }}
+          />
+        </div>
+      )}
       {crawlOpen && crawl && (
         <CrawlPanel
           crawl={crawl}

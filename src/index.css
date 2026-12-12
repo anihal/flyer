@@ -52,3 +52,7 @@ body { background: var(--color-ink); color: var(--color-paper); -webkit-font-smo
     transition: none !important;
   }
 }
+
+/* Pick mode: taps go through pins to the map (FlyerMap). */
+.flyer-picking .flyer-marker { pointer-events: none; }
+.flyer-picking .maplibregl-canvas-container { cursor: crosshair; }

@@ -230,6 +230,13 @@ export default function FlyerMap(props: FlyerMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
 
+  // In pick mode, pins ignore taps so every tap reaches the map's click handler.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    el.classList.toggle('flyer-picking', Boolean(pickMode))
+  }, [pickMode])
+
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
