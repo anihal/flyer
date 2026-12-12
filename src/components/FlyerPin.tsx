@@ -9,10 +9,11 @@ export interface FlyerPinProps {
   index: number
   selected: boolean
   goingCount: number
+  stopNumber?: number
   onSelect(id: string): void
 }
 
-export default function FlyerPin({ flyer, now, index, selected, goingCount, onSelect }: FlyerPinProps) {
+export default function FlyerPin({ flyer, now, index, selected, goingCount, stopNumber, onSelect }: FlyerPinProps) {
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
   const minutes = minutesUntilStart(flyer, now)
@@ -60,6 +61,11 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, onSe
       {soon && (
         <span className="absolute -right-2 -top-4 whitespace-nowrap rounded-full bg-volt px-2 py-0.5 font-display text-[10px] text-ink shadow">
           in {minutes} min
+        </span>
+      )}
+      {stopNumber !== undefined && (
+        <span className="absolute -left-3 -top-3 flex h-6 w-6 items-center justify-center rounded-full bg-hot font-display text-xs text-paper shadow">
+          {stopNumber}
         </span>
       )}
       <span className="line-clamp-2 block font-display text-xs leading-tight">{flyer.title}</span>
