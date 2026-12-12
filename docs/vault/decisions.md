@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-11 | Bilt checkout return is confirmed in an effect, not during render**
+  - **Reason:** `confirmBiltCheckout` is async. The F4 deep link must keep adjusting state during render.
+  - **Tradeoff:** A ref guards the effect, so it runs once after `loaded`. It strips `bilt_claimed` and `sessionId` (and `crawl`) before the confirm. An ended drop skips the RSVP, because F4 already toasts. The claim button hides once I am going.
+  - **Source:** `src/App.tsx` (`readBiltReturn`, `stripBiltReturn`, the return effect).
+
 - **2026-12-11 | One bottom sheet at a time**
   - **Reason:** The flyer card, crawl panel, and profile are all `z-20` bottom sheets, so two at once overlap.
   - **Tradeoff:** Opening one closes the others in `App.tsx`. Tapping a crawl stop closes the panel and opens the card, so the route line hides while the card is open.
