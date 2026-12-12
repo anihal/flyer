@@ -34,7 +34,7 @@ export default async (req: Request): Promise<Response> => {
     const rpc = adminRpc()
     // Capacity-capped drops hold a seat for three minutes. Everything else is unchanged.
     if (!rpc || itemType !== 'drop' || typeof id !== 'string') return mint()
-    return withDropHold({ rpc, flyerId: id, userId: await userIdFromToken(bearer(req)), mint })
+    return withDropHold({ rpc, flyerId: id, resolveUser: () => userIdFromToken(bearer(req)), mint })
   }
   if (req.method === 'GET') {
     const params = new URL(req.url).searchParams
@@ -45,7 +45,11 @@ export default async (req: Request): Promise<Response> => {
     const rpc = adminRpc()
     if (rpc && res.ok && params.get('itemType') === 'drop') {
       const body = await res.clone().json() as { status?: unknown; matched?: unknown }
-      if (body.status === 'COMPLETED' && body.matched === true) await commitAfterConfirm(rpc, sessionId)
+      if (body.status === 'COMPLETED' && body.matched === true) {
+        // 'unknown' means an uncapped drop. Report the seat outcome so the client can show an oversold payment.
+        const seat = await commitAfterConfirm(rpc, sessionId)
+        if (seat && seat !== 'unknown') return Response.json({ ...body, seat }, { status: res.status })
+      }
     }
     return res
   }

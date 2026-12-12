@@ -158,12 +158,12 @@ function yieldApi(client: SupabaseClient, me: Backend['me']) {
         perkLabel: input.perkLabel, capacity: input.capacity, vibe: input.vibe, lat: input.lat, lng: input.lng,
         startsAt: new Date(now).toISOString(), endsAt: new Date(now + input.minutes * 60_000).toISOString(),
       }
-      const body = await postHook({ type: 'yield.drop.created', data }, { 'x-ingest-secret': partnerKey ?? '' })
+      const body = await postHook({ type: 'yield.drop.created', data }, { 'x-partner-key': partnerKey ?? '' })
       if (typeof body?.flyerId !== 'string') throw new Error('Partner Console: drop was not published')
       return body.flyerId
     },
     async venueCode(flyerId, partnerKey) {
-      const body = await postHook({ type: 'venue.code.issue', flyerId }, { 'x-ingest-secret': partnerKey ?? '' })
+      const body = await postHook({ type: 'venue.code.issue', flyerId }, { 'x-partner-key': partnerKey ?? '' })
       return typeof body?.code === 'string' ? body.code : null
     },
     async checkIn(flyerId, code) {

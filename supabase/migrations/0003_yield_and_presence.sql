@@ -48,10 +48,11 @@ alter table private.neighborhood_links enable row level security;
 revoke all on public.drop_inventory, public.presence_proofs from public, anon, authenticated;
 revoke all on private.drop_holds, private.neighborhood_links from public, anon, authenticated;
 grant select on public.drop_inventory to anon, authenticated;
-grant select (user_id, flyer_id, method, verified_at, revoked_at) on public.presence_proofs to anon, authenticated;
+-- Presence says who is physically where, so only signed-in app users can read it.
+grant select (user_id, flyer_id, method, verified_at, revoked_at) on public.presence_proofs to authenticated;
 grant select, insert, update, delete on public.drop_inventory, public.presence_proofs to service_role;
 create policy read_drop_inventory on public.drop_inventory for select to anon, authenticated using (true);
-create policy read_presence on public.presence_proofs for select to anon, authenticated using (true);
+create policy read_presence on public.presence_proofs for select to authenticated using (true);
 alter publication supabase_realtime add table public.drop_inventory, public.presence_proofs;
 
 -- Releases expired holds. Callers lock the inventory row first when they need a fresh count.
@@ -94,11 +95,12 @@ begin
   if not found then return null; end if;
   if not exists (select 1 from public.flyers where id = p_flyer_id and ends_at > clock_timestamp()) then return null; end if;
   perform private.reap_drop_holds(p_flyer_id);
-  -- A repeat tap reuses the person's live hold instead of taking a second seat.
-  select id into hold from private.drop_holds where flyer_id = p_flyer_id and user_id = p_user_id and status = 'held';
+  -- A repeat tap replaces the person's live hold, so one person never holds two seats.
+  -- An older session that is paid anyway still commits through the released path.
+  update private.drop_holds set status = 'released'
+  where flyer_id = p_flyer_id and user_id = p_user_id and status = 'held';
   if found then
-    update private.drop_holds set expires_at = clock_timestamp() + interval '3 minutes', bilt_session_id = null where id = hold;
-    return hold;
+    update public.drop_inventory set reserved_count = greatest(reserved_count - 1, 0) where flyer_id = p_flyer_id;
   end if;
   select * into inv from public.drop_inventory where flyer_id = p_flyer_id;
   if inv.claimed_count + inv.reserved_count >= inv.capacity then return null; end if;
@@ -172,6 +174,13 @@ begin
   if h.status = 'completed' then return 'completed'; end if;
   if h.status = 'reversed' then return 'reversed'; end if;
   if h.status = 'released' then
+    -- A newer hold by the same person gives its seat to this paid session.
+    update private.drop_holds set status = 'released'
+    where flyer_id = h.flyer_id and user_id = h.user_id and status = 'held';
+    if found then
+      update public.drop_inventory set reserved_count = greatest(reserved_count - 1, 0) where flyer_id = h.flyer_id;
+      select * into inv from public.drop_inventory where flyer_id = h.flyer_id;
+    end if;
     if inv.claimed_count + inv.reserved_count >= inv.capacity then return 'oversold'; end if;
     update public.drop_inventory set reserved_count = reserved_count + 1 where flyer_id = h.flyer_id;
   end if;

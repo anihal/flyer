@@ -12,19 +12,21 @@ function missingSchema(error: RpcResult['error']): boolean {
 
 export interface HoldDeps {
   rpc: Rpc
-  userId: string | null
+  resolveUser(): Promise<string | null>
   flyerId: string
   mint(): Promise<Response>
 }
 
 // Reserves a seat, mints the session, then binds the session to the hold. Releases the hold on any failure.
-export async function withDropHold({ rpc, userId, flyerId, mint }: HoldDeps): Promise<Response> {
+export async function withDropHold({ rpc, resolveUser, flyerId, mint }: HoldDeps): Promise<Response> {
   const probe = await rpc('drop_has_inventory', { p_flyer_id: flyerId })
   if (probe.error) {
     if (!missingSchema(probe.error)) console.error('bilt-checkout: inventory check failed')
     return mint()
   }
   if (probe.data !== true) return mint()
+  // Only capped drops pay for the auth lookup.
+  const userId = await resolveUser()
   if (!userId) return Response.json({ error: 'Sign in to claim a capped drop' }, { status: 401 })
 
   const reserved = await rpc('reserve_drop_seat', { p_flyer_id: flyerId, p_user_id: userId })
@@ -43,7 +45,12 @@ export async function withDropHold({ rpc, userId, flyerId, mint }: HoldDeps): Pr
     await rpc('release_drop_hold', { p_hold_id: holdId })
     return res
   }
-  const body = await res.clone().json() as { sessionId?: unknown }
+  let body: { sessionId?: unknown } = {}
+  try {
+    body = await res.clone().json() as { sessionId?: unknown }
+  } catch {
+    // Falls through to release below.
+  }
   const attached = typeof body.sessionId === 'string'
     ? await rpc('attach_drop_session', { p_hold_id: holdId, p_session_id: body.sessionId })
     : null
@@ -55,7 +62,9 @@ export async function withDropHold({ rpc, userId, flyerId, mint }: HoldDeps): Pr
 }
 
 // Called after B4 confirms a matched COMPLETED drop session. Idempotent with the webhook path.
-export async function commitAfterConfirm(rpc: Rpc, sessionId: string): Promise<void> {
-  const { error } = await rpc('commit_drop_seat', { p_session_id: sessionId })
+// Returns the seat outcome ('completed', 'oversold', 'reversed', 'unknown'), or null when unavailable.
+export async function commitAfterConfirm(rpc: Rpc, sessionId: string): Promise<string | null> {
+  const { data, error } = await rpc('commit_drop_seat', { p_session_id: sessionId })
   if (error && !missingSchema(error)) console.error('bilt-checkout: seat commit failed')
+  return !error && typeof data === 'string' ? data : null
 }

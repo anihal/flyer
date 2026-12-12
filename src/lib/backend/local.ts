@@ -148,6 +148,10 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     if (!next) return false
     rsvps = [...rsvps.filter((r) => !(r.user_id === next.user_id && r.flyer_id === next.flyer_id)), next]
     emit({ kind: 'rsvps' })
+    // S6 demo: a friend heading to a live event also checks in, so Here Now nudges appear locally.
+    const at = new Date()
+    const flyer = flyers.find((f) => f.id === next.flyer_id)
+    if (flyer && Date.parse(flyer.starts_at) <= at.getTime() && recordPresence(yieldState, next.user_id, flyer, 'pos_spend', at) === 'verified') yieldChanged()
     return true
   }
 

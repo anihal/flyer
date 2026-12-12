@@ -4,7 +4,7 @@ import { checkVenueCode, handleOsHook, hmacHex, parseDrop, venueCode } from './n
 
 const now = new Date('2026-12-12T20:00:00Z')
 const FLYER = '11111111-2222-4333-8444-555555555555'
-const secrets = { os: 'os-secret', ingest: 'ingest', venue: 'venue-secret' }
+const secrets = { os: 'os-secret', partner: 'partner', venue: 'venue-secret' }
 const drop = {
   triggerId: 't-1', title: 'Flash Supper', merchantName: 'Test Kitchen', perkLabel: 'Free dessert', vibe: 'food',
   lat: 40.72, lng: -73.99, capacity: 12, startsAt: '2026-12-12T23:00:00Z', endsAt: '2026-12-13T01:00:00Z',
@@ -29,13 +29,15 @@ test('rejects unsigned operator events with 401', async () => {
   assert.equal(d.calls.length, 0)
 })
 
-test('upserts a signed yield drop, and the ingest secret also works for the Partner Console', async () => {
+test('upserts a signed yield drop, and the partner key also works for the Partner Console', async () => {
   const d = deps({ upsert_merchant_drop: FLYER })
   const res = await handleOsHook(signed({ type: 'yield.drop.created', data: drop }), d)
   assert.deepEqual(await res.json(), { flyerId: FLYER })
   assert.equal(d.calls[0][1].p_capacity, 12)
-  const console = new Request('http://x', { method: 'POST', body: JSON.stringify({ type: 'yield.drop.updated', data: drop }), headers: { 'x-ingest-secret': 'ingest' } })
+  const console = new Request('http://x', { method: 'POST', body: JSON.stringify({ type: 'yield.drop.updated', data: drop }), headers: { 'x-partner-key': 'partner' } })
   assert.equal((await handleOsHook(console, d)).status, 200)
+  const fake = new Request('http://x', { method: 'POST', body: JSON.stringify({ type: 'presence.pos.verified', data: {} }), headers: { 'x-partner-key': 'partner' } })
+  assert.equal((await handleOsHook(fake, d)).status, 401)
 })
 
 test('validates drops', () => {

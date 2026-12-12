@@ -421,18 +421,19 @@ export default function App() {
     if (next) setBanner(next)
   }
 
-  // S6 Here Now squad nudge: a friend's visit was just verified.
-  const verifiedFriend = yieldData.friendVerified
-  if (verifiedFriend) {
-    yieldData.clearFriendVerified()
-    const friend = data.users.find((u) => u.id === verifiedFriend.user_id)
-    const flyer = data.flyers.find((f) => f.id === verifiedFriend.flyer_id)
-    const key = `here:${verifiedFriend.user_id}:${verifiedFriend.flyer_id}`
-    if (friend && flyer && !wasDismissed(key)) {
-      const here = [...verifiedUserIds(presence, flyer.id)].filter((id) => data.friendIds.includes(id)).length
+  // S6 Here Now squad nudge, adjusted during render like the friend banner above.
+  // It waits until the friend and flyer are loaded, then clears the event so it runs once.
+  const { friendVerified, clearFriendVerified } = yieldData
+  const nudgeFriend = friendVerified && data.users.find((u) => u.id === friendVerified.user_id)
+  const nudgeFlyer = friendVerified && data.flyers.find((f) => f.id === friendVerified.flyer_id)
+  if (friendVerified && nudgeFriend && nudgeFlyer) {
+    clearFriendVerified()
+    const key = `here:${friendVerified.user_id}:${friendVerified.flyer_id}`
+    if (!wasDismissed(key)) {
+      const here = [...verifiedUserIds(presence, nudgeFlyer.id)].filter((id) => data.friendIds.includes(id)).length
       const need = Math.max(0, 3 - here)
       const tail = need === 0 ? 'the squad bonus is unlocked' : `${need} more verified ${need === 1 ? 'friend unlocks' : 'friends unlock'} the squad bonus`
-      setBanner({ key, message: `${friend.name} is at ${flyer.title} right now · ${tail}`, flyerId: flyer.id })
+      setBanner({ key, message: `${nudgeFriend.name} is at ${nudgeFlyer.title} right now · ${tail}`, flyerId: nudgeFlyer.id })
     }
   }
 
