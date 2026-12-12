@@ -114,7 +114,7 @@ export function useFlyerData(): FlyerData {
     setStops(c.stops)
   }, [backend])
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (isCancelled: () => boolean) => {
     const [m, u, fr, f, r, nights, c] = await Promise.all([
       backend.me(),
       backend.listUsers(),
@@ -124,7 +124,7 @@ export function useFlyerData(): FlyerData {
       backend.listMyGoingNights(),
       backend.listCrawls(),
     ])
-    if (!aliveRef.current) return
+    if (isCancelled()) return
     friendIdsRef.current = fr
     flyersRef.current = f
     rsvpsRef.current = r
@@ -139,24 +139,37 @@ export function useFlyerData(): FlyerData {
   }, [backend])
 
   useEffect(() => {
+    // Local flag per effect run, so a StrictMode first run cannot apply its load.
+    let cancelled = false
     aliveRef.current = true
-    loadAll()
-      .catch((e: unknown) => {
-        if (aliveRef.current) setError(errorMessage(e))
-      })
-      .finally(() => {
-        if (!aliveRef.current) return
-        loadedRef.current = true
-        setLoaded(true)
-      })
+    // Events that arrive before the first load ends set this flag, then one refetch runs.
+    let missedEvent = false
+    const initialLoad = async (): Promise<void> => {
+      try {
+        await loadAll(() => cancelled)
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e))
+      }
+      if (cancelled) return
+      loadedRef.current = true
+      setLoaded(true)
+      if (!missedEvent) return
+      Promise.all([fetchRsvps(), fetchFlyers(), fetchCrawls()]).catch(logRefetchError)
+    }
+    initialLoad().catch(logRefetchError)
     const onEvent = (e: BackendEvent): void => {
-      if (!loadedRef.current) return
+      if (cancelled) return
+      if (!loadedRef.current) {
+        missedEvent = true
+        return
+      }
       const run = e.kind === 'rsvps' ? fetchRsvps : e.kind === 'flyers' ? fetchFlyers : fetchCrawls
       run().catch(logRefetchError)
     }
     const unsubscribe = backend.subscribe(onEvent)
     const timer = setInterval(() => setNow(new Date()), TICK_MS)
     return () => {
+      cancelled = true
       aliveRef.current = false
       loadedRef.current = false
       unsubscribe()
@@ -168,29 +181,39 @@ export function useFlyerData(): FlyerData {
     await Promise.all([fetchRsvps(), fetchFlyers(), fetchCrawls()])
   }, [fetchRsvps, fetchFlyers, fetchCrawls])
 
+  const replaceMine = useCallback((isMine: (r: Rsvp) => boolean, rows: Rsvp[]) => {
+    const next = [...rsvpsRef.current.filter((r) => !isMine(r)), ...rows]
+    rsvpsRef.current = next
+    if (aliveRef.current) setRsvps(next)
+  }, [])
+
   const setRsvp = useCallback(
     async (flyerId: string, status: RsvpStatus | null) => {
       const myId = me?.id
       if (!myId) throw new Error('Not signed in')
-      const prev = rsvpsRef.current
-      const others = prev.filter((r) => !(r.user_id === myId && r.flyer_id === flyerId))
-      const mine: Rsvp[] = status
+      const prevRow = rsvpsRef.current.find((r) => r.user_id === myId && r.flyer_id === flyerId)
+      const isMine = (r: Rsvp): boolean => r.user_id === myId && r.flyer_id === flyerId
+      const optimistic: Rsvp[] = status
         ? [{ user_id: myId, flyer_id: flyerId, status, created_at: new Date().toISOString() }]
         : []
-      // Optimistic row. The friend diff is skipped because only my row changes.
-      rsvpsRef.current = [...others, ...mine]
-      setRsvps(rsvpsRef.current)
+      // The friend diff is skipped because only my row changes.
+      replaceMine(isMine, optimistic)
       try {
         await backend.setRsvp(flyerId, status)
+      } catch (e) {
+        // Restore only this row, so other pending or fetched rows stay.
+        replaceMine(isMine, prevRow ? [prevRow] : [])
+        throw e
+      }
+      try {
         const nights = await backend.listMyGoingNights()
         if (aliveRef.current) setGoingNights(nights)
       } catch (e) {
-        rsvpsRef.current = prev
-        if (aliveRef.current) setRsvps(prev)
-        throw e
+        // The RSVP is saved. A failed streak refresh must not undo it; the next event refetches.
+        console.error('Streak refresh failed', e)
       }
     },
-    [backend, me],
+    [backend, me, replaceMine],
   )
 
   const createFlyer = useCallback(
