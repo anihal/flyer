@@ -20,7 +20,7 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
 - **2026-12-11 | Playwright MCP says "Browser is already in use"**
   - **Problem:** Every Playwright MCP call failed, so the UI check could not run.
   - **Cause:** Another session holds the shared Playwright Chrome profile.
-  - **Fix:** Close the other session. Otherwise run headless Chrome with a temp profile and drive it over CDP (`--remote-debugging-port`) with Node's built-in `WebSocket`.
+  - **Fix:** Close the other session. Otherwise start `npm run dev` and run `node scripts/ui-check.mjs .playwright-mcp 390 844`. It drives headless Chrome over CDP with a temp profile.
 
 - **2026-12-11 | Share test shows no toast in headless Chrome**
   - **Problem:** Clicking Share showed no "Link copied" toast.
