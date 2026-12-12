@@ -221,10 +221,10 @@ export default function App() {
 
   if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
   const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
-  const { rows, reload } = useReferrals(profileOpen ? 'profile' : selectedId, data.rsvps)
+  const { rows, pending: rewardsPending, reload } = useReferrals(profileOpen ? 'profile' : selectedId, data.rsvps)
   const invitePanel = selected && (
     <CardInvite key={selected.id + selected.starts_at} flyer={selected} incoming={incoming}
-      summary={rows === null ? null : rows.find(row => row.flyerId === selected.id && Date.parse(row.startsAt) === Date.parse(selected.starts_at))}
+      summary={rows === null ? null : rows?.find(row => row.flyerId === selected.id && Date.parse(row.startsAt) === Date.parse(selected.starts_at))}
       going={selectedGoing} reload={reload} refresh={data.refresh} />
   )
 
@@ -669,6 +669,8 @@ export default function App() {
       )}
       {profileOpen && data.me && (
         <ProfileSheet
+          referrals={rewardsPending ? undefined : rows}
+          now={data.now}
           me={data.me}
           streak={data.streak}
           nightsOut={data.nightsOut}
