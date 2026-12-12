@@ -1,3 +1,5 @@
+import type { ReferralSummary } from './types.ts'
+
 // Invite & Earn demo points (approved 2026-12-12). They have no cash value and never touch Bilt balances.
 
 // The eight invented sponsor events in src/data/demoCatalog.ts. Never infer sponsorship from titles or boosted.
@@ -50,4 +52,14 @@ export function eventPoints(summary: { flyerId: string; guests: number; joinedBy
 export function referralRewards(flyerId: string, guests: number, joinedByInvite: boolean) {
   const { host, guest, total } = eventPoints({ flyerId, guests, joinedByInvite })
   return { rate: perPerson(isSponsored(flyerId)), ...squad(guests), hostPoints: host, guestPoints: guest, total }
+}
+
+export function recentRewards(rows: ReferralSummary[], now: Date) {
+  const cutoff = now.getTime() - 7 * 86_400_000
+  const events = rows.flatMap(row => {
+    if (Date.parse(row.endsAt) <= cutoff) return []
+    const score = referralRewards(row.flyerId, row.guests, row.joinedByInvite)
+    return score.total ? [{ ...row, ...score }] : []
+  }).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+  return { events, total: events.reduce((sum, event) => sum + event.total, 0) }
 }

@@ -2,6 +2,10 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templates/gotcha.md`.
 
+- **2026-12-12 | Recent activity collapsed after unrelated RSVPs**
+  - Replacing the wallet with loading text on every refresh unmounted its open disclosure.
+  - Show loading on entry. Keep the previous result during background refreshes. Test with a delayed summary after another RSVP.
+
 - **2026-12-12 | A canceled RSVP carried across a reseed could earn referral credit**
   - Reseeding moves the start time while keeping the same flyer ID. A cancellation could mark only the old occurrence and leave the new one eligible.
   - Record the current occurrence on departure if both parents remain. Test cancellation, replay and deletion cascades in `supabase/tests/referrals.sql`.
