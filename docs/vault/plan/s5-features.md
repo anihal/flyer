@@ -168,16 +168,20 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 ### Task T1 — Verify the release candidate (S5 Q, P0)
 
+**Local results** · Candidate `1c547bb` includes B3, B4, F12–F15, R2 and the D10 catalog. Previous production build `b3d2470` lacks purchase matching.
+Lint, typecheck, build, 160 tests and 48 focused checks passed. Chrome at both mobile sizes passed selection, search, picks, Friends, saving, posting and sharing.
+All 12 mocked Drop and Crawl outcomes passed. Hosted staging, live cross-client testing and the expanded Supabase seed remain pending. Keep M paused.
+
 **Depends on** P exit or documented cuts. Lead runs serially. No concurrent N10 deploy.
 
 **Files** · `docs/vault/plan/{index,s5-features}.md`, `docs/vault/sessions/YYYY-MM-DD.md` using the actual date. Keep screenshots in ignored `.playwright-mcp/`.
 
 **Interfaces** · Exercise both existing backend modes, the disconnected Bilt fallback and the hosted session return contract. No new endpoints.
 
-- [ ] Run `node --test src/lib/{bilt,filters,share,streak}.test.ts netlify/functions/lib/biltCheckout.test.ts` and the full Verify loop. Record the candidate commit and included tasks.
-- [ ] Rehearse without keys on both screen sizes. Check labels, intro, group selection, search, picks, friend updates, RSVP, posting, sharing and any included saves.
-- [ ] Simulate OPEN, COMPLETED, canceled and unavailable Checkout for both items. Check that only confirmed success updates Going. Test an unrelated session against the selected item.
-- [ ] Flag any session mismatch that grants an RSVP as a release blocker. Escalate for a separate fix before claiming payment integrity. Keep the previous release’s known limitation visible. Never infer success from redirect parameters alone.
+- [x] Run `node --test src/lib/{bilt,filters,share,streak}.test.ts netlify/functions/lib/biltCheckout.test.ts` and the full Verify loop. Record the candidate commit and included tasks.
+- [x] Rehearse without keys on both screen sizes. Check labels, intro, group selection, search, picks, friend updates, RSVP, posting, sharing and any included saves.
+- [x] Simulate OPEN, COMPLETED, canceled and unavailable Checkout for both items. Check that only confirmed success updates Going. Test an unrelated session against the selected item.
+- [x] Flag any session mismatch that grants an RSVP as a release blocker. Escalate for a separate fix before claiming payment integrity. Keep the previous release’s known limitation visible. Never infer success from redirect parameters alone.
 - [ ] When Bilt grants page access, repeat both approved guest tests using staging test data. Verify the Drop RSVP and each Crawl stop. Record blocked tests separately from simulated results.
 - [ ] Check approved Supabase sessions for cross-client updates, rollback and duplicate counts. If access is unavailable, document the gap. Never reseed for QA without approval.
 - [ ] Record risks and a rollback candidate. Hold any failing release. Hand the verified candidate to [N10](./s4-s5.md#s5--ship) for final deployment and smoke tests.
