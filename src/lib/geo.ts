@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 export type LngLat = { lng: number; lat: number }
 
 // Fallback when geolocation is denied. Approximate Midtown point.
