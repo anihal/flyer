@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BILT_DISCONNECTED, confirmBiltCheckout, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
+import { BILT_DISCONNECTED, addDemoPaid, confirmBiltCheckout, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, loadDemoPaid, parseBiltMemberContext, startBiltCheckout } from './bilt.ts'
 
 const partner = (n: number) => ({ name: `Spot ${n}`, neighborhood: 'Lower East Side', offer: '3x points', url: `https://www.bilt.com/rewards/merchant/${n}` })
 
@@ -97,4 +97,23 @@ test('demoCheckoutEnabled works without storage and when storage throws', () => 
   const blocked = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => {} }
   assert.equal(demoCheckoutEnabled('?checkout=demo', blocked), true)
   assert.equal(demoCheckoutEnabled('', blocked), false)
+})
+
+test('addDemoPaid records covered events and loadDemoPaid reads them back', () => {
+  const tab = memoryStorage()
+  assert.deepEqual(loadDemoPaid(tab), {})
+  const afterDrop = addDemoPaid({}, ['f1'], 'drop', tab)
+  const afterCrawl = addDemoPaid(afterDrop, ['s1', 's2', 's3'], 'crawl', tab)
+  assert.deepEqual(afterCrawl, { f1: 'drop', s1: 'crawl', s2: 'crawl', s3: 'crawl' })
+  assert.deepEqual(loadDemoPaid(tab), afterCrawl)
+})
+
+test('loadDemoPaid ignores bad values and survives bad JSON or no storage', () => {
+  const tab = memoryStorage()
+  tab.setItem('flyer.demoPaid', JSON.stringify({ a: 'drop', b: 'vip', c: 1 }))
+  assert.deepEqual(loadDemoPaid(tab), { a: 'drop' })
+  tab.setItem('flyer.demoPaid', '{oops')
+  assert.deepEqual(loadDemoPaid(tab), {})
+  assert.deepEqual(loadDemoPaid(undefined), {})
+  assert.deepEqual(addDemoPaid({}, ['x'], 'drop', undefined), { x: 'drop' })
 })

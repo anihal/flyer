@@ -7,6 +7,7 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - `?checkout=demo` turns it on for this tab, and `?checkout=live` turns it off. The real redirect stays the default. The demo makes no `/api/bilt-checkout` call.
   - DemoCheckoutSheet says "Demo · No real payment", in Flyer styling with no Bilt branding. "Back to Flyer" runs the same claim steps as a confirmed return (`applyBiltClaim`) without the server check.
   - Claims are free RSVPs and crawl joins, so skipping the check grants nothing extra. See `src/lib/bilt.ts`, `src/components/DemoCheckoutSheet.tsx`, `src/App.tsx`.
+  - A demo purchase records the events it covers in sessionStorage (`flyer.demoPaid`): the Drop's event, or every stop of the Crawl Pass. Those cards show "Paid · Demo" while I am going. Real returns record nothing yet.
 
 - **2026-12-12 | Tonight’s plan routes events by start time**
   - Combine manually saved events with the user's active Going RSVPs. Keep each event once and prefer its saved dining pairing.

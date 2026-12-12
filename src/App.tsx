@@ -29,7 +29,7 @@ import { nightStops } from './lib/nightPlan.ts'
 import { useNightPlan } from './state/useNightPlan.ts'
 import { offersForFlyer } from './lib/partnerOffers.ts'
 import { isActive } from './lib/time.ts'
-import { confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, startBiltCheckout } from './lib/bilt.ts'
+import { addDemoPaid, confirmBiltPurchase, demoCheckoutEnabled, loadBiltMemberContext, loadDemoPaid, startBiltCheckout } from './lib/bilt.ts'
 import type { BiltItemType } from './lib/bilt.ts'
 import { DemoCheckoutSheet } from './components/DemoCheckoutSheet.tsx'
 import type { LngLat } from './lib/geo.ts'
@@ -208,6 +208,7 @@ export default function App() {
   // Simulated checkout for the demo (?checkout=demo). Read once on mount.
   const [demoCheckoutMode] = useState(() => demoCheckoutEnabled(window.location.search))
   const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
+  const [demoPaid, setDemoPaid] = useState(loadDemoPaid)
   // Settles the claim button's promise when the demo success sheet closes.
   const demoSettle = useRef<{ resolve(): void; reject(e: Error): void } | null>(null)
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
@@ -387,6 +388,10 @@ export default function App() {
     if (!current) return
     try {
       await applyBiltClaim(current.itemType, current.id, true)
+      const covered = current.itemType === 'drop'
+        ? [current.id]
+        : data.stops.filter((s) => s.crawl_id === current.id).map((s) => s.flyer_id)
+      setDemoPaid(addDemoPaid(demoPaid, covered, current.itemType))
       settle?.resolve()
     } catch (e) {
       setToast('Could not save your demo checkout')
@@ -694,6 +699,11 @@ export default function App() {
             <>
             {incoming && invitePanel}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
+            {selectedGoing && demoPaid[selected.id] && (
+              <p className="mb-2 w-fit rounded-lg bg-hot px-2 py-1 text-xs font-semibold uppercase tracking-wide text-paper">
+                Paid · Demo · {demoPaid[selected.id] === 'drop' ? 'Bilt Drop' : 'Crawl Pass'}
+              </p>
+            )}
             <FriendsGoing
               key={selected.id}
               flyerId={selected.id}
