@@ -68,6 +68,48 @@ function events(now: Date): Flyer[] {
       description: 'Fictional demo · Share wood-fired pies and a winter salad.',
       address: 'Berry St & N 9th St', lat: 40.7204, lng: -73.9575,
     },
+    {
+      ...base, id: id(24), title: 'Blue Ink Studio', vibe: 'art', created_by: id(14),
+      description: 'Fictional demo · Pull a two-color screen print of the East River skyline.',
+      address: 'Kent Ave & Metropolitan Ave', lat: 40.7173, lng: -73.9641,
+      starts_at: at(18, 30), ends_at: at(20),
+    },
+    {
+      ...base, id: id(25), title: 'Needle Drop Market', vibe: 'shopping', created_by: id(15),
+      description: 'Fictional demo · Dig through crates of disco singles and try them on headphones.',
+      address: 'Bedford Ave & N 12th St', lat: 40.7219, lng: -73.9538,
+      starts_at: at(19), ends_at: at(20, 30),
+    },
+    {
+      ...base, id: id(26), title: 'The Five Minute Club', vibe: 'comedy', created_by: id(16),
+      description: 'Fictional demo · Six comics try five minutes of new material each.',
+      address: 'Driggs Ave & Grand St', lat: 40.7134, lng: -73.958,
+      starts_at: at(19, 45), ends_at: at(20, 40),
+    },
+    {
+      ...base, id: id(27), title: 'Velvet Keys', vibe: 'music', created_by: id(17),
+      description: 'Fictional demo · A piano trio takes requests from the room.',
+      address: 'Wythe Ave & N 12th St', lat: 40.7235, lng: -73.9573,
+      starts_at: at(24, 30), ends_at: at(27),
+    },
+    {
+      ...base, id: id(28), title: 'Quarter Play', vibe: 'popup', created_by: id(18),
+      description: 'Fictional demo · Pair up for a pinball tournament on vintage machines.',
+      address: 'Union Ave & Metropolitan Ave', lat: 40.7145, lng: -73.9517,
+      starts_at: at(24, 45), ends_at: at(25, 45),
+    },
+    {
+      ...base, id: id(29), title: 'Night Shift Noodles', vibe: 'food', created_by: id(19),
+      description: 'Fictional demo · Grab a counter seat for hand-pulled noodles in chili oil.',
+      address: 'Wythe Ave & Grand St', lat: 40.7162, lng: -73.9636,
+      starts_at: at(24, 25), ends_at: at(27, 30),
+    },
+    {
+      ...base, id: id(30), title: 'Prism Dance Floor', vibe: 'party', created_by: ALEX_ID,
+      description: 'Fictional demo · Dance to garage and UK funky under spinning mirror balls.',
+      address: 'Roebling St & N 9th St', lat: 40.7187, lng: -73.9531,
+      starts_at: at(25), ends_at: at(28),
+    },
   ]
   const shows = [
     [-3, 'Side A'], [-2, 'Deep Cuts'], [-1, 'Neon Current'],

@@ -186,7 +186,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | **[S7](./s7.md)** Optional | Z | P3 | WH1 promoter validation → WH2 checkout API → WH3 webhook and membership → WH4 demo | Live checkout and test webhook passed. Paid access, interview and rehearsal open |
 | | AA | Later | WH5 account recovery → WH6 tickets, VIP and organizer onboarding | Deferred until after submission |
 | **[S8](./s8.md)** Demo prep | AB | P0 | DM1 accounts → DM2 cast and fixtures | Guest and email access implemented. Connected account lifecycle unverified |
-| | AC | P0 | DM3 Bilt booking → DM4 dinner and afterparty | Verified locally |
+| | AC | P0 | DM3 Bilt booking → DM4 dinner and afterparty | Venue map and full list verified locally |
 | | AD | P0 | DM5 targeted invites and one accepted referral | Verified in rehearsal |
 | | AE | P0 | DM6 host portfolio → DM7 Whop offer | Verified locally. DJ offer preview only |
 | | AF | P0 | DM8 reset and three-minute rehearsal | Live walkthrough starts at 7 pm ET with an automatic Alex reply |

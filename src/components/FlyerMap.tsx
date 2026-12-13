@@ -21,6 +21,7 @@ export interface FlyerMapProps {
   onIntroReady(): void
   onSelect(id: string | null): void
   route?: LngLat[]
+  nearby?: boolean
   nightPlan?: boolean
   searchResults?: LngLat[]
   sheetKey?: string
@@ -199,7 +200,7 @@ function scheduleIntro(map: maplibregl.Map, initialOrigin: LngLat, showPins: () 
 }
 
 export default function FlyerMap(props: FlyerMapProps) {
-  const { nightPlan, flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers, onIntroReady } = props
+  const { nearby, nightPlan, flyers, now, origin, selectedId, goingCounts, onSelect, pickMode, onPick, walkRadiusM, route, stopNumbers, onIntroReady } = props
   const desktop = useDesktop()
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -326,7 +327,7 @@ export default function FlyerMap(props: FlyerMapProps) {
     const active = pinEls.filter((entry) => !entry.cancelExit)
     active.sort(({ flyer: a }, { flyer: b }) => priority(a) - priority(b) || a.id.localeCompare(b.id))
     const regroup = () => {
-      const next = groupPins(active.map((entry) => projectPin(map, entry, entry.flyer.id === selectedId, nightPlan)))
+      const next = groupPins(active.map((entry) => projectPin(map, entry, entry.flyer.id === selectedId, nightPlan || nearby)))
       const primaryIds = new Set(next.map((group) => group.primaryId))
       // Keep secondary pins laid out so their dimensions and countdowns stay current.
       for (const { flyer, el } of active) el.style.visibility = primaryIds.has(flyer.id) ? '' : 'hidden'
@@ -340,7 +341,7 @@ export default function FlyerMap(props: FlyerMapProps) {
       observer.disconnect()
       map.off('moveend', regroup)
     }
-  }, [pinEls, selectedId, stopNumbers, nightPlan])
+  }, [pinEls, selectedId, stopNumbers, nightPlan, nearby])
 
   // Update the canvas before fitting the camera when the desktop rail appears or disappears.
   useLayoutEffect(() => {
@@ -348,18 +349,31 @@ export default function FlyerMap(props: FlyerMapProps) {
   }, [desktop])
 
   const searchResults = selectedId || route || pickMode ? undefined : props.searchResults
+  // A clock tick can refresh the same venue results. Keep the user's pan and zoom.
+  const extent = new maplibregl.LngLatBounds()
+  for (const point of searchResults ?? []) extent.extend(point)
+  const [west, south, east, north] = extent.isEmpty() ? [] : extent.toArray().flat()
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !searchResults?.length) return
+    if (!map || west === undefined) return
     introRef.current?.finish()
-    const bounds = new maplibregl.LngLatBounds()
-    for (const point of searchResults) bounds.extend(point)
-    map.fitBounds(bounds, {
-      padding: desktop ? DESKTOP_PADDING : { top: 215, bottom: 135, left: 66, right: 66 },
-      maxZoom: 16,
-      duration: EASE_MS,
-    })
-  }, [searchResults, desktop])
+    const bounds = new maplibregl.LngLatBounds([west, south, east, north])
+    const fit = () => {
+      const height = map.getContainer().clientHeight
+      map.fitBounds(bounds, {
+        padding: desktop ? DESKTOP_PADDING : nearby
+          ? { top: Math.min(98, height * 0.23), bottom: height * 0.45 + 18, left: 32, right: 32 }
+          : { top: 215, bottom: 135, left: 66, right: 66 },
+        ...(nearby && { pitch: 0 }),
+        maxZoom: 16,
+        duration: EASE_MS,
+      })
+    }
+    fit()
+    if (!nearby) return
+    map.on('resize', fit)
+    return () => { map.off('resize', fit) }
+  }, [west, south, east, north, desktop, nearby])
 
   // Walk circle and "you" dot. Empty data hides them when the walk filter is off.
   useEffect(() => {
@@ -427,10 +441,10 @@ export default function FlyerMap(props: FlyerMapProps) {
     const next = { lng: origin.lng, lat: origin.lat }
     if (distanceMeters(easedOriginRef.current, next) < RECENTER_MIN_M) return
     easedOriginRef.current = next
-    if (selectedId || route || pickMode) return
+    if (selectedId || route || pickMode || nearby) return
     if (introRef.current) introRef.current.recenter(next)
     else map.easeTo({ center: next, duration: EASE_MS })
-  }, [origin.lng, origin.lat, selectedId, route, pickMode])
+  }, [origin.lng, origin.lat, selectedId, route, pickMode, nearby])
 
   useEffect(() => {
     const map = mapRef.current
@@ -494,7 +508,8 @@ export default function FlyerMap(props: FlyerMapProps) {
             index={i}
             selected={f.id === selectedId}
             goingCount={goingCounts.get(f.id) ?? 0}
-            compact={nightPlan}
+            nearby={nearby}
+            compact={nightPlan || nearby}
             stopNumber={stopNumbers?.get(f.id)}
             groupCount={ids?.length}
             onSelect={(id) => {
