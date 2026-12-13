@@ -5,7 +5,7 @@ import { DEMO_ME_ID } from '../../data/seed.ts'
 import { WALK_RADIUS_M } from '../filters.ts'
 import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
 import { localInvites } from '../localInvites.ts'
-import { nightPlanKey } from '../nightPlan.ts'
+import { dinnerKey, nightPlanKey } from '../nightPlan.ts'
 import { savedKey } from '../saved.ts'
 import { isActive, nightKey } from '../time.ts'
 import type { Flyer, NewFlyer, Rsvp, RsvpStatus, User } from '../types.ts'
@@ -23,6 +23,7 @@ export function resetDemoNight() {
     for (const id of [TONY_ID, DJ_ID]) {
       localStorage.removeItem(demoKey(id))
       localStorage.removeItem(savedKey('local', id))
+      localStorage.removeItem(dinnerKey('local', id))
       localStorage.removeItem(nightPlanKey('local', id))
       localStorage.removeItem(`flyer:invites:v1:${id}`)
       localStorage.removeItem(`flyer.demoPaid:${id}`)

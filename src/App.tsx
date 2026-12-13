@@ -23,6 +23,7 @@ import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
 import { stitchNightOut } from './lib/nightStitcher.ts'
 import { demoPartnersFor } from './data/demoPartners.ts'
+import { NearbyNight } from './components/NearbyNight.tsx'
 import { NightStitcherCard } from './components/NightStitcherCard.tsx'
 import { NightPlanPanel } from './components/NightPlanPanel.tsx'
 import { nightStops } from './lib/nightPlan.ts'
@@ -247,11 +248,11 @@ export default function App() {
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
   const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
 
-  const nightPlan = useNightPlan(getBackend().mode, meId, data.now)
+  const nightPlan = useNightPlan(getBackend().mode, meId, data.now, data.flyers)
   const inPlan = panel === 'night'
   const stops = useMemo(
-    () => nightStops(nightPlan.plan, data.flyers, data.rsvps, data.users, data.friendIds, meId, data.now),
-    [nightPlan.plan, data.flyers, data.rsvps, data.users, data.friendIds, meId, data.now],
+    () => nightStops(nightPlan.plan, data.flyers, data.rsvps, data.users, data.friendIds, meId, data.now, nightPlan.dinnerIds),
+    [nightPlan.plan, data.flyers, data.rsvps, data.users, data.friendIds, meId, data.now, nightPlan.dinnerIds],
   )
   const planFlyers = useMemo(() => stops.map(stop => stop.flyer), [stops])
   const selectedOffers = selected ? offersForFlyer(selected, bilt) : []
@@ -398,7 +399,7 @@ export default function App() {
     setDemoCheckout(null)
     if (!current) return
     try {
-      await applyBiltClaim(current.itemType, current.id, true)
+      if (!await applyBiltClaim(current.itemType, current.id, true)) return settle?.resolve()
       const covered = current.itemType === 'drop'
         ? [current.id]
         : data.stops.filter((s) => s.crawl_id === current.id).map((s) => s.flyer_id)
@@ -428,22 +429,23 @@ export default function App() {
     flyersRef.current = data.flyers
   })
   // Shared by a confirmed Bilt return and a completed simulated checkout.
-  const applyBiltClaim = useCallback(async (itemType: BiltItemType, id: string, simulated: boolean): Promise<void> => {
+  const applyBiltClaim = useCallback(async (itemType: BiltItemType, id: string, simulated: boolean): Promise<boolean> => {
     const done = simulated ? 'Payment successful. ' : ''
     if (itemType === 'drop') {
       // On a real return F4 already toasts "That flyer has ended" for an ended drop.
-      if (!flyersRef.current.some((f) => f.id === id)) {
+      if (!flyersRef.current.some((f) => f.id === id && isActive(f, new Date()))) {
         if (simulated) setToast('That one just ended')
-        return
+        return false
       }
       await saveRsvp(id, 'going')
       setToast(`${done}Drop claimed. You are going`)
-      return
+      return true
     }
     await saveJoinCrawl(id)
     setCrawlId(id)
     setCrawlOpen(true)
     setToast(`${done}Crawl Pass reserved`)
+    return true
   }, [saveRsvp, saveJoinCrawl])
   useEffect(() => {
     if (!loaded || biltReturnHandledRef.current) return
@@ -694,7 +696,7 @@ export default function App() {
           key={selected.id}
           flyer={selected}
           offers={selectedOffers}
-          nightSlot={stitched && (
+          nightSlot={!rehearsal && stitched && (
             <NightStitcherCard night={stitched} planned={nightPlan.isPlanned(selected.id)} going={selectedGoing}
               onAction={selectedGoing ? openPlan : () => nightPlan.togglePlan(stitched, selected.ends_at)} />
           )}
@@ -711,6 +713,14 @@ export default function App() {
             {incoming && invitePanel}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
             {selectedGoing && demoPaid[selected.id] && <PassTicket {...demoPaid[selected.id]} />}
+            {nightPlan.dinnerIds.includes(selected.id) && (
+              <button type="button" className="mb-2 min-h-11 w-full rounded-lg bg-ink font-bold text-volt"
+                onClick={() => nightPlan.toggleDinner(selected)}>Remove dinner from my night</button>
+            )}
+            {selectedGoing && selected.boosted && (
+              <NearbyNight memoryOnly={nightPlan.dinnerMemoryOnly} anchor={selected} flyers={data.flyers} now={data.now} dinnerIds={nightPlan.dinnerIds}
+                rsvps={data.rsvps} friendIds={data.friendIds} onDinner={nightPlan.toggleDinner} onSelect={showFlyer} onPlan={openPlan} />
+            )}
             <FriendsGoing
               key={selected.id}
               flyerId={selected.id}
@@ -729,7 +739,7 @@ export default function App() {
       {inPlan && !selected && (
         <NightPlanPanel
           stops={stops.map(stop => {
-            if (stop.night) return stop
+            if (rehearsal || stop.night || nightPlan.dinnerIds.includes(stop.flyer.id)) return stop
             const offers = offersForFlyer(stop.flyer, bilt)
             const night = stitchNightOut(stop.flyer, offers.length ? offers : demoPartnersFor(stop.flyer), data.now, origin)
             return { ...stop, night }

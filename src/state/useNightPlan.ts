@@ -1,32 +1,48 @@
 import { useMemo, useState } from 'react'
-import { activePlan, nightPlanKey, parseNightPlan, togglePlannedNight } from '../lib/nightPlan.ts'
-import type { PlannedNight } from '../lib/nightPlan.ts'
+import {
+  activeDinnerIds, activePlan, dinnerKey, nightPlanKey, parseDinners, parseNightPlan, togglePlannedNight, toggleSavedDinner,
+} from '../lib/nightPlan.ts'
 import type { StitchedNight } from '../lib/nightStitcher.ts'
+import type { Flyer } from '../lib/types.ts'
 
-function load(key: string | null): { key: string | null; plan: PlannedNight[]; memoryOnly: boolean } {
-  try {
-    return { key, plan: parseNightPlan(key ? localStorage.getItem(key) : null), memoryOnly: false }
-  } catch {
-    return { key, plan: [], memoryOnly: true }
-  }
-}
-
-export function useNightPlan(mode: 'local' | 'supabase', userId: string | null, now: Date) {
-  const key = userId && nightPlanKey(mode, userId)
-  const [state, setState] = useState(() => load(key))
-  if (key !== state.key) setState(load(key))
-  const plan = useMemo(() => activePlan(state.plan, now), [state.plan, now])
-
-  function togglePlan(night: StitchedNight, endsAt: string) {
-    if (!key) return
-    const next = togglePlannedNight(state.plan, night, endsAt, now)
+function useSavedRows<T>(key: string | null, parse: (raw: string | null) => T[]) {
+  function load() {
     try {
-      localStorage.setItem(key, JSON.stringify(next))
-      setState({ key, plan: next, memoryOnly: false })
+      return { key, rows: parse(key ? localStorage.getItem(key) : null), memoryOnly: false }
     } catch {
-      setState({ key, plan: next, memoryOnly: true })
+      return { key, rows: [], memoryOnly: true }
     }
   }
 
-  return { plan, togglePlan, isPlanned: (flyerId: string) => plan.some((n) => n.flyerId === flyerId) }
+  const [state, setState] = useState(load)
+  if (key !== state.key) setState(load())
+
+  function save(rows: T[]) {
+    if (!key) return
+    try {
+      localStorage.setItem(key, JSON.stringify(rows))
+      setState({ key, rows, memoryOnly: false })
+    } catch {
+      setState({ key, rows, memoryOnly: true })
+    }
+  }
+
+  return [state.rows, save, state.memoryOnly] as const
+}
+
+export function useNightPlan(mode: 'local' | 'supabase', userId: string | null, now: Date, flyers: readonly Flyer[]) {
+  const [saved, savePlan] = useSavedRows(userId && nightPlanKey(mode, userId), parseNightPlan)
+  const [dinners, saveDinners, dinnerMemoryOnly] = useSavedRows(userId && dinnerKey(mode, userId), parseDinners)
+  const plan = useMemo(() => activePlan(saved, now), [saved, now])
+  const dinnerIds = useMemo(() => activeDinnerIds(dinners, flyers, now), [dinners, flyers, now])
+
+  function togglePlan(night: StitchedNight, endsAt: string) {
+    savePlan(togglePlannedNight(saved, night, endsAt, now))
+  }
+
+  function toggleDinner(flyer: Flyer) {
+    saveDinners(toggleSavedDinner(dinners, flyer, now))
+  }
+
+  return { plan, togglePlan, dinnerMemoryOnly, dinnerIds, toggleDinner, isPlanned: (flyerId: string) => plan.some((n) => n.flyerId === flyerId) }
 }

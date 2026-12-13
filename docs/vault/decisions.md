@@ -171,3 +171,6 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - **Reason:** `get_loyalty_user` gives points and tier. `omnisearch` (DINING, neighborhood) gives Bilt partner venues with earn offers and merchant links. Nothing else is needed for the banner and profile.
   - **Tradeoff:** The MCP has no member home-neighborhood field, so the demo passes the neighborhood by name. Only mapped fields go to `localStorage['flyer.bilt']`, never `loyaltyId` or raw responses.
   - **Source:** Plan Task B1 Step 6; live MCP calls on 2026-12-11.
+
+- **2026-12-12 | Dinner is a private stop**
+  - Store each dinner by user, backend and flyer occurrence. Merge with RSVP stops for the map. Saving never reserves a table.
