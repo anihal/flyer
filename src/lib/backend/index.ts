@@ -35,6 +35,16 @@ function demoPersona(): DemoPersona | undefined {
 
 let cached: Backend | null = null
 
+// Keep one Supabase client across login and logout. Never pass its token to rehearsal features.
+export function selectSessionBackend(base: Backend, persona?: DemoPersona): Backend {
+  if (!base.auth || !persona) return base
+  return { ...createLocalBackend(rehearsalStart(new Date()), persona), auth: base.auth }
+}
+
+export function setSessionBackend(backend: Backend) {
+  cached = backend
+}
+
 export function getBackend(): Backend {
   if (cached) return cached
   const persona = demoPersona()

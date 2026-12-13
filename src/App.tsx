@@ -5,7 +5,7 @@ import { InvitePanel } from './components/InvitePanel.tsx'
 import { useReferrals } from './state/useReferrals.ts'
 import { parseInviteLink, stripInviteParam } from './lib/inviteLinks.ts'
 import { isSponsored } from './lib/referralRewards.ts'
-import { getBackend } from './lib/backend/index.ts'
+import { getBackend, selectSessionBackend, setSessionBackend } from './lib/backend/index.ts'
 import type { ReferralSummary } from './lib/types.ts'
 import FlyerMap from './components/FlyerMap.tsx'
 import { FlyerCard } from './components/FlyerCard.tsx'
@@ -196,13 +196,32 @@ export default function App() {
   const [revision, setRevision] = useState(0)
   const [authOpen, setAuthOpen] = useState(false)
   const [resume, setResume] = useState<LoginTarget>()
-  const auth = getBackend().auth
+  const [base] = useState(getBackend)
+  const auth = base.auth
+  const [ready, setReady] = useState(!auth)
+  const [sessionError, setSessionError] = useState(false)
+  useEffect(() => {
+    if (!auth) return
+    let cancelled = false
+    void auth.persona().then(persona => {
+      if (cancelled) return
+      setSessionBackend(selectSessionBackend(base, persona))
+      setReady(true)
+    }).catch(() => {
+      if (!cancelled) setSessionError(true)
+    })
+    return () => { cancelled = true }
+  }, [auth, base, revision])
   // Remount private views and subscriptions together. Keep the selected flyer in the URL.
   useEffect(() => auth?.onChange(() => {
     if (!authOpen) setResume(undefined)
     setAuthOpen(false)
+    setReady(false)
+    setSessionError(false)
     setRevision(n => n + 1)
   }), [auth, authOpen])
+  if (sessionError) return <button onClick={() => window.location.reload()}>Couldn’t load your account. Retry</button>
+  if (!ready) return null
   return (
     <>
       <FlyerSession key={revision} invite={invite} setInvite={setInvite} resume={resume} onLogin={intent => {
@@ -549,6 +568,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
     const ret = readBiltReturn()
     if (!ret) return
     stripBiltReturn(ret.itemType)
+    if (rehearsal) return
     const { itemType, id, sessionId } = ret
     void (async () => {
       try {
@@ -563,7 +583,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
         setToast('Could not confirm your Bilt Checkout')
       }
     })()
-  }, [loaded, applyBiltClaim])
+  }, [loaded, applyBiltClaim, rehearsal])
 
   function dismissBanner(): void {
     if (banner) storeDismissal(banner.key)
@@ -752,6 +772,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
             onToggle={toggleFilter}
             count={visible.length}
             source={source}
+            signedInDemo={!!backend.auth && !!rehearsal}
             hasCrawls={crawl !== undefined}
             onOpenCrawls={() => {
               setSelectedId(null)

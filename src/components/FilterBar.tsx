@@ -6,6 +6,7 @@ export interface FilterBarProps {
   onToggle(id: FilterId): void
   count: number
   source: 'gps' | 'fallback' | 'demo'
+  signedInDemo?: boolean
   hasCrawls: boolean
   onOpenCrawls(): void
 }
@@ -26,7 +27,7 @@ const CHIP_BASE = 'min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold sha
 const CHIP_ON = 'bg-volt text-ink'
 const CHIP_OFF = 'border border-paper/30 bg-ink/85 text-paper'
 
-export function FilterBar({ active, onToggle, count, source, hasCrawls, onOpenCrawls }: FilterBarProps) {
+export function FilterBar({ active, onToggle, count, source, signedInDemo, hasCrawls, onOpenCrawls }: FilterBarProps) {
   // Number shown during the first-load count-up; null once it has finished.
   const [shown, setShown] = useState<number | null>(0)
   const [noteDelayPassed, setNoteDelayPassed] = useState(false)
@@ -93,7 +94,8 @@ export function FilterBar({ active, onToggle, count, source, hasCrawls, onOpenCr
         <p role="status" className="rounded-full bg-paper px-3 py-1 font-display text-xs text-ink shadow">
           {countText}
         </p>
-        {source === 'demo' && <a href="/?demo=off" className="pointer-events-auto rounded-full bg-ink px-3 py-1 text-xs text-volt">7pm ET · Exit demo</a>}
+        {signedInDemo && <span className="rounded-full bg-ink px-3 py-1 text-xs text-volt">7pm ET</span>}
+        {source === 'demo' && !signedInDemo && <a href="/?demo=off" className="pointer-events-auto rounded-full bg-ink px-3 py-1 text-xs text-volt">7pm ET · Exit demo</a>}
         {source === 'fallback' && noteDelayPassed && (
           <p className="rounded-full bg-ink/85 px-3 py-1 text-xs text-paper/80 shadow lg:px-0">Using Midtown — location off</p>
         )}
