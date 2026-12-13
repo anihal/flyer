@@ -15,7 +15,7 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **Backend interface:** The app reads all data through `Backend` (`src/lib/backend/types.ts`). `getBackend()` selects Supabase when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Otherwise it selects local data.
 - **Local backend:** Seed data rebuilt from `now` on each load. It persists only my flyers, RSVPs, name, and the save `night` in `localStorage` under `flyer:local:v1`. A friend RSVPs every 20 s to keep the map alive.
 - **Data** — Flyer production has migrations 0001 and 0002. Wave J seeded production and verified the local app against it. Tables: `users`, `flyers`, `rsvps`, `friendships`, `crawls`, `crawl_stops`.
-- **Auth** — Guests browse without signup. Email signup and login unlock writes. Existing Supabase sessions, including anonymous ones, persist. Signed-in demo links use browser storage and a fixed 7 pm ET clock.
+- **Auth** — Guests browse without signup. Email signup and login unlock writes. Existing Supabase sessions, including anonymous ones, persist. Two admin-tagged Supabase accounts use normal login and logout with browser-local scripted activity and a fixed 7 pm ET clock. The legacy links select the same fixtures without changing Supabase sessions.
 - **Realtime** — The publication includes `rsvps`, `flyers` and `crawl_stops`. One channel listens to all three tables.
 - **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
 - **Vinyl Club NYC** — `GET /api/whop-club` verifies access. POST starts or reopens a live $5 subscription. `POST /api/whop-webhook` associates signed payments with private orders.

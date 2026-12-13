@@ -26,6 +26,12 @@ function accounts(client: SupabaseClient, invalidate: () => void) {
   })
 
   return {
+    async persona() {
+      const { session } = unwrap('auth', await client.auth.getSession())
+      // Only the admin-assigned label selects fictional data. It grants no live permissions.
+      const role: unknown = session?.user.app_metadata?.flyer_persona
+      return role === 'tony' || role === 'dj' ? role : undefined
+    },
     async isGuest() {
       const { session } = unwrap('auth', await client.auth.getSession())
       return !session

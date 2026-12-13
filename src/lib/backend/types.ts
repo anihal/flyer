@@ -13,6 +13,7 @@ export interface Backend {
   readonly rehearsalAt?: number
   readonly mode: 'local' | 'supabase'
   auth?: {
+    persona(): Promise<'tony' | 'dj' | undefined>
     isGuest(): Promise<boolean>
     isAnonymous(): Promise<boolean>
     signIn(email: string, password: string): Promise<void>

@@ -84,7 +84,6 @@ export function AuthSheet({ auth, onClose }: { auth: NonNullable<Backend['auth']
       >
         {mode === 'login' ? 'Create account' : 'Back to sign in'}
       </button>
-      <a href="/?demo=login" className="block min-h-11 py-3 text-center text-sm font-bold underline">Open demo login</a>
     </dialog>
   )
 }

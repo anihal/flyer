@@ -185,3 +185,7 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
 ## S8 live presentation
 
 Keep existing Supabase identities when introducing guest browsing and email login. Only the demo backend supplies a fixed 7 pm ET timestamp for the current NYC event night. Both tabs use this for discovery and scheduling while the public map follows real time.
+
+## S8 production login
+
+Supabase Auth owns both presentation sessions. The admin-managed app_metadata.flyer_persona tag selects a local scenario after session resolution. It grants no permissions. Keep user-editable fields out of selection. The rehearsal backend exposes sign-out but no live payment token, and ignores hosted checkout returns. Use one browser profile across the two logins for shared fictional attendance.
