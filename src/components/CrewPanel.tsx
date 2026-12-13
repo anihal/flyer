@@ -37,7 +37,7 @@ export function CrewPanel({ friends, rows, onInvite, onAnswer }: CrewPanelProps)
   return (
     <section aria-label="Invite your crew" className="mt-3 space-y-2 rounded-xl bg-ink p-3 text-sm text-paper">
       <h3 className="font-display text-base text-volt">Invite your crew</h3>
-      <p className="text-xs text-paper/80">Flyer demo only · Nobody gets a message.</p>
+      <p className="text-xs text-paper/80">Demo replies only · No messages sent.</p>
       <p role="status" className="font-semibold">
         {invited.length} invited · {accepted} accepted · <span className="text-volt">{hostPoints(accepted, false)} demo points</span>
       </p>
@@ -86,7 +86,7 @@ export function CrewPanel({ friends, rows, onInvite, onAnswer }: CrewPanelProps)
       </fieldset>
       {invited.length > 0 && (
         <details className="border-t border-paper/20">
-          <summary className="cursor-pointer py-3 font-semibold">Rehearsal · Simulate replies</summary>
+          <summary className="cursor-pointer py-3 font-semibold">Demo reply controls</summary>
           <p className="mb-1 text-xs text-paper/80">Canceling removes their points and closes the invite for this event.</p>
           {invited.map(({ id, name }) => (
             <div key={id} className="flex items-center gap-2 py-1">

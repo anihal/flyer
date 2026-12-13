@@ -85,7 +85,6 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
     }
   }
 
-  // On success the handler usually leaves the page, so claiming may stay true. The handler shows its own error toast.
   async function onClaim() {
     if (!onClaimDrop) return
     setClaiming(true)
@@ -93,6 +92,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
       await onClaimDrop()
     } catch (err) {
       console.error('Bilt drop claim failed', err)
+    } finally {
       setClaiming(false)
     }
   }

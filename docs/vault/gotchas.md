@@ -136,3 +136,7 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
 - **2026-12-12 | Production badge blocked Back to Flyer after mock checkout**
   - The success sheet used fixed padding. Use the same `--sheet-bottom` clearance as event cards and scroll short screens.
   - Test the full sequence with the Netlify badge present, including a real pointer click on Back to Flyer.
+
+## Demo replies and card dismissal
+
+Closing the afterparty card unmounts its controls. Schedule Alex’s simulated reply from Tony’s pending crew invites in App so closing the card does not cancel it.

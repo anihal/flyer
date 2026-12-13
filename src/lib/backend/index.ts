@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { rehearsalStart } from '../demoClock.ts'
 import type { Backend } from './types.ts'
 import { createLocalBackend, resetDemoNight, type DemoPersona } from './local.ts'
 import { createSupabaseBackend } from './supabase.ts'
@@ -38,7 +39,7 @@ export function getBackend(): Backend {
   if (cached) return cached
   const persona = demoPersona()
   if (persona) {
-    cached = createLocalBackend(new Date(), persona)
+    cached = createLocalBackend(rehearsalStart(new Date()), persona)
     return cached
   }
   const url = import.meta.env?.VITE_SUPABASE_URL

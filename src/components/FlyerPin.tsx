@@ -1,3 +1,4 @@
+import { getBackend } from '../lib/backend/index.ts'
 import { useEffect, useState } from 'react'
 import type { Flyer, Vibe } from '../lib/types.ts'
 import { pinTransform } from '../lib/pinGroups.ts'
@@ -29,7 +30,7 @@ const MAX_MMSS_MIN = 99
 
 // mm:ss up to 99 minutes, then a short "1h 05m". Clamped at 00:00 once the drop ends.
 function formatRemaining(endsAt: string): string {
-  const totalSec = Math.max(0, Math.floor((Date.parse(endsAt) - Date.now()) / 1000))
+  const totalSec = Math.max(0, Math.floor((Date.parse(endsAt) - (getBackend().rehearsalAt ?? Date.now())) / 1000))
   if (Number.isNaN(totalSec)) return '00:00'
   const min = Math.floor(totalSec / 60)
   if (min > MAX_MMSS_MIN) return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`
@@ -41,6 +42,7 @@ function DropCountdown({ endsAt }: { endsAt: string }) {
   const [label, setLabel] = useState(() => formatRemaining(endsAt))
 
   useEffect(() => {
+    if (getBackend().rehearsal) return
     const id = window.setInterval(() => setLabel(formatRemaining(endsAt)), 1000)
     return () => window.clearInterval(id)
   }, [endsAt])

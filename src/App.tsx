@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AuthSheet } from './components/AuthSheet.tsx'
+import { nowFor } from './lib/demoClock.ts'
 import { InvitePanel } from './components/InvitePanel.tsx'
 import { useReferrals } from './state/useReferrals.ts'
 import { parseInviteLink, stripInviteParam } from './lib/inviteLinks.ts'
@@ -27,7 +29,7 @@ import { CrewPanel } from './components/CrewPanel.tsx'
 import { HostingPanel } from './components/HostingPanel.tsx'
 import { ClubPreview } from './components/ClubPreview.tsx'
 import { offersClub, setClubOffer } from './lib/demoClub.ts'
-import { BAR_ID, DJ_ID } from './data/demoNight.ts'
+import { ALEX_ID, BAR_ID, DJ_ID, PAULIE_ID } from './data/demoNight.ts'
 import { NearbyNight } from './components/NearbyNight.tsx'
 import { NightStitcherCard } from './components/NightStitcherCard.tsx'
 import { NightPlanPanel } from './components/NightPlanPanel.tsx'
@@ -144,7 +146,7 @@ function CardInvite({ flyer, incoming, summary, going, reload, refresh }: {
   const [refreshFailed, setRefreshFailed] = useState(false)
 
   async function act(action: 'invite' | 'accept' | 'add' | 'undo') {
-    if (pending || Date.parse(flyer.ends_at) <= Date.now()) return
+    if (pending || Date.parse(flyer.ends_at) <= nowFor(backend).getTime()) return
     setPending(true)
     setError(null)
     const unavailable = 'Invite unavailable. You can still RSVP normally.'
@@ -182,19 +184,50 @@ function CardInvite({ flyer, incoming, summary, going, reload, refresh }: {
     onSimulate={backend.mode === 'local' && !(backend.crew && flyer.id === BAR_ID) ? action => act(action) : undefined} />
 }
 
+type LoginTarget = 'post' | 'friends' | { crawlId: string }
+
 export default function App() {
   const [invite, setInvite] = useState(() => parseInviteLink(new URL(window.location.href)))
   useEffect(() => {
     const clean = stripInviteParam(window.location.href)
     if (clean !== window.location.href) window.history.replaceState(null, '', clean)
   }, [])
+  const [revision, setRevision] = useState(0)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [resume, setResume] = useState<LoginTarget>()
+  const auth = getBackend().auth
+  // Remount private views and subscriptions together. Keep the selected flyer in the URL.
+  useEffect(() => auth?.onChange(() => {
+    if (!authOpen) setResume(undefined)
+    setAuthOpen(false)
+    setRevision(n => n + 1)
+  }), [auth, authOpen])
+  return (
+    <>
+      <FlyerSession key={revision} invite={invite} setInvite={setInvite} resume={resume} onLogin={intent => {
+        setResume(intent)
+        setAuthOpen(true)
+      }} />
+      {auth && authOpen && <AuthSheet auth={auth} onClose={() => { setAuthOpen(false); setResume(undefined) }} />}
+    </>
+  )
+}
+
+function FlyerSession({ onLogin, invite, setInvite, resume }: {
+  resume?: LoginTarget
+  onLogin(intent?: LoginTarget): void
+  invite: ReturnType<typeof parseInviteLink>
+  setInvite(value: null): void
+}) {
   const data = useFlyerData()
+  const guest = data.me?.id === ''
   const [introReady, setIntroReady] = useState(false)
   const onIntroReady = useCallback(() => setIntroReady(true), [])
   const loading = !data.error && (!data.loaded || !introReady)
-  const rehearsal = getBackend().rehearsal
+  const backend = getBackend()
+  const rehearsal = backend.rehearsal
   const { origin, source } = useLocation(rehearsal)
-  const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | 'night' | null>(null)
+  const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | 'night' | null>(resume === 'friends' ? 'friends' : null)
   const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
   const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
   const hasSponsors = data.flyers.some(f => isSponsored(f.id) && isActive(f, data.now))
@@ -204,9 +237,9 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [deepLinkHandled, setDeepLinkHandled] = useState(false)
-  const [crawlOpen, setCrawlOpen] = useState(false)
+  const [crawlOpen, setCrawlOpen] = useState(typeof resume === 'object')
   const [profileOpen, setProfileOpen] = useState(false)
-  const [postMode, setPostMode] = useState<'closed' | 'form' | 'pick'>('closed')
+  const [postMode, setPostMode] = useState<'closed' | 'form' | 'pick'>(resume === 'post' ? 'form' : 'closed')
   const [editing, setEditing] = useState<Flyer>()
   const [hosted, setHosted] = useState<Flyer[] | null>([])
   useEffect(() => {
@@ -235,7 +268,7 @@ export default function App() {
   // Payment-success flow by default while Bilt staging is locked. ?checkout=live restores the redirect. Read once on mount.
   const [demoCheckoutMode] = useState(() => rehearsal || demoCheckoutEnabled(window.location.search))
   const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
-  const owner = rehearsal ? data.me?.id : undefined
+  const owner = rehearsal || backend.auth ? data.me?.id : undefined
   const [passes, setPasses] = useState(() => ({ owner, paid: loadDemoPaid(undefined, owner) }))
   if (passes.owner !== owner) setPasses({ owner, paid: loadDemoPaid(undefined, owner) })
   const demoPaid = passes.paid
@@ -282,13 +315,31 @@ export default function App() {
   const selectedOffers = selected ? offersForFlyer(selected, bilt) : []
   const stitched = selected && stitchNightOut(selected, selectedOffers.length ? selectedOffers : demoPartnersFor(selected), data.now, origin)
 
-  if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
+  useEffect(() => {
+    if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
+  }, [deepLinkHandled, invite, selectedId, setInvite])
   const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
   const { rows, pending: rewardsPending, reload } = useReferrals(profileOpen ? 'profile' : selectedId, data.rsvps)
-  const crew = selected?.id === BAR_ID && selectedGoing ? getBackend().crew : undefined
-  const crewFriends = crew ? data.users.filter(user => data.friendIds.includes(user.id)
+  const crew = backend.crew
+  const showCrew = crew && selected?.id === BAR_ID && selectedGoing
+  // Only Tony's local rehearsal has a crew. Show the pending state before Alex replies.
+  const waitingForAlex = crew?.list().filter(row => row.status === 'pending').map(row => row.userId)
+  const demoReply = waitingForAlex?.includes(ALEX_ID) && waitingForAlex.includes(PAULIE_ID)
+    && isGoing(data.rsvps, meId, BAR_ID)
+  useEffect(() => {
+    if (!crew || !demoReply) return
+    const timer = window.setTimeout(() => {
+      try {
+        crew.answer(ALEX_ID, true)
+      } catch {
+        setToast('Could not save the demo reply')
+      }
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [crew, demoReply])
+  const crewFriends = showCrew ? data.users.filter(user => data.friendIds.includes(user.id)
     && crew.eligible.includes(user.id)) : []
-  const invitePanel = selected && (
+  const invitePanel = !guest && selected && (
     <CardInvite key={selected.id + selected.starts_at} flyer={selected} incoming={incoming}
       summary={rows === null ? null : rows?.find(row => row.flyerId === selected.id && Date.parse(row.startsAt) === Date.parse(selected.starts_at))}
       going={selectedGoing} reload={reload} refresh={data.refresh} />
@@ -307,7 +358,7 @@ export default function App() {
     listTrigger.current = null
   }, [mapOpen])
 
-  const [crawlId, setCrawlId] = useState<string | null>(null)
+  const [crawlId, setCrawlId] = useState<string | null>(typeof resume === 'object' ? resume.crawlId : null)
   const crawl = data.crawls.find((c) => c.id === crawlId) ?? data.crawls[0]
   const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers, data.now), [crawl, data.stops, data.flyers, data.now])
   // Only refit when the itinerary changes, so RSVP updates and the minute tick preserve panning.
@@ -353,7 +404,7 @@ export default function App() {
     setPanel(null)
     setProfileOpen(false)
     setCrawlOpen(false)
-    if (!flyer || !isActive(flyer, new Date())) {
+    if (!flyer || !isActive(flyer, nowFor(backend))) {
       setToast('That one just ended')
       return
     }
@@ -396,6 +447,7 @@ export default function App() {
 
   // Leaves the app for Bilt's hosted page. Rethrows so the button re-enables.
   async function openBiltCheckout(itemType: BiltItemType, id: string, title: string): Promise<void> {
+    if (guest) return onLogin(itemType === 'crawl' ? { crawlId: id } : undefined)
     if (checkoutPending.current) throw new Error('Checkout already opening')
     checkoutPending.current = true
     if (demoCheckoutMode) return openDemoCheckout(itemType, id, title)
@@ -460,7 +512,7 @@ export default function App() {
     const done = simulated ? 'Payment successful. ' : ''
     if (itemType === 'drop') {
       // On a real return F4 already toasts "That flyer has ended" for an ended drop.
-      if (!flyersRef.current.some((f) => f.id === id && isActive(f, new Date()))) {
+      if (!flyersRef.current.some((f) => f.id === id && isActive(f, nowFor(backend)))) {
         if (simulated) setToast('That one just ended')
         return false
       }
@@ -473,7 +525,7 @@ export default function App() {
     setCrawlOpen(true)
     setToast(`${done}Crawl Pass reserved`)
     return true
-  }, [saveRsvp, saveJoinCrawl])
+  }, [backend, saveRsvp, saveJoinCrawl])
   useEffect(() => {
     if (!loaded || biltReturnHandledRef.current) return
     biltReturnHandledRef.current = true
@@ -608,6 +660,7 @@ export default function App() {
             aria-label="Post a flyer"
             className="absolute bottom-12 right-5 grid size-14 place-items-center rounded-full bg-hot font-display text-4xl text-ink shadow-lg lg:static lg:flex lg:h-10 lg:w-32 lg:justify-center lg:gap-1 lg:text-sm"
             onClick={() => {
+              if (guest) return onLogin('post')
               startHosting()
             }}
           >
@@ -617,17 +670,18 @@ export default function App() {
         {postMode === 'closed' && data.me && (
           <button
             type="button"
-            aria-label="Profile"
+            aria-label={guest ? 'Log in' : 'Profile'}
             onClick={() => {
               setSelectedId(null)
               setCrawlOpen(false)
               setPanel(null)
+              if (guest) return onLogin()
               setProfileOpen(true)
             }}
             className="absolute right-4 lg:static rounded-full ring-2 ring-volt"
             style={{ top: 'max(16px, env(safe-area-inset-top))' }}
           >
-            <Avatar user={data.me} size={32} />
+            {guest ? <span className="block rounded-full bg-ink px-4 py-2 font-display text-volt">Log in</span> : <Avatar user={data.me} size={32} />}
           </button>
         )}
       </header>
@@ -655,7 +709,7 @@ export default function App() {
             <button type="button" onClick={() => setPanel('picks')} className="min-h-11 whitespace-nowrap rounded-full px-2.5 text-volt">
               <span aria-hidden="true">✦ </span>For You
             </button>
-            <button type="button" onClick={() => setPanel('friends')} className="flex min-h-11 items-center gap-1 rounded-full px-2.5">
+            <button type="button" onClick={() => guest ? onLogin('friends') : setPanel('friends')} className="flex min-h-11 items-center gap-1 rounded-full px-2.5">
               <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
                 <circle cx="9" cy="8" r="4" /><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6" />
               </svg>
@@ -724,10 +778,10 @@ export default function App() {
           offers={selectedOffers}
           nightSlot={!rehearsal && stitched && (
             <NightStitcherCard night={stitched} planned={nightPlan.isPlanned(selected.id)} going={selectedGoing}
-              onAction={selectedGoing ? openPlan : () => nightPlan.togglePlan(stitched, selected.ends_at)} />
+              onAction={guest ? () => onLogin() : selectedGoing ? openPlan : () => nightPlan.togglePlan(stitched, selected.ends_at)} />
           )}
           saved={savedFlyers.some((f) => f.id === selected.id)}
-          onToggleSaved={() => toggleSaved(selected)}
+          onToggleSaved={guest ? () => onLogin() : () => toggleSaved(selected)}
           memoryOnly={memoryOnly}
           now={data.now}
           origin={origin}
@@ -736,7 +790,9 @@ export default function App() {
           inviteSlot={incoming ? undefined : invitePanel}
           rsvpSlot={
             <>
-            {incoming && invitePanel}
+            {incoming && (guest
+              ? <button type="button" className="mb-3 min-h-11 w-full rounded-lg bg-ink font-display text-volt" onClick={() => onLogin()}>Log in to accept invite</button>
+              : invitePanel)}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
             {selectedGoing && demoPaid[selected.id] && <PassTicket {...demoPaid[selected.id]} />}
             {nightPlan.dinnerIds.includes(selected.id) && (
@@ -756,10 +812,10 @@ export default function App() {
               showFriendCount={rehearsal}
               hideRsvp={rehearsal && selected.boosted && !selectedGoing}
               meId={meId}
-              onToggle={() => toggleGoing(selected.id, selectedGoing)}
+              onToggle={() => guest ? onLogin() : toggleGoing(selected.id, selectedGoing)}
             />
             {rehearsal && offersClub(selected, data.now) && <ClubPreview owner={selected.created_by === meId} />}
-            {crew && <CrewPanel friends={crewFriends} rows={crew.list()}
+            {showCrew && <CrewPanel friends={crewFriends} rows={crew.list()}
               onInvite={async ids => { crew.invite(ids); await data.refresh() }}
               onAnswer={async (id, accept) => { crew.answer(id, accept); await data.refresh(); reload() }} />}
             </>
@@ -818,6 +874,7 @@ export default function App() {
       {postMode !== 'closed' && (
         <div hidden={postMode === 'pick'}>
           <PostFlyerSheet
+            rehearsalAt={backend.rehearsalAt}
             initial={editing}
             canOfferClub={rehearsal && meId === DJ_ID}
             clubEnabled={editing && offersClub(editing, data.now)}
@@ -843,7 +900,7 @@ export default function App() {
                 setProfileOpen(true)
                 return
               }
-              if (!narrowFlyers(applyFilters([created], filters, new Date(), origin, neighborGoingIds, biltIds, paidIds), discovery).length) {
+              if (!narrowFlyers(applyFilters([created], filters, nowFor(backend), origin, neighborGoingIds, biltIds, paidIds), discovery).length) {
                 clearAll()
               }
               setPostMode('closed')
@@ -868,7 +925,7 @@ export default function App() {
           flyers={data.flyers}
           now={data.now}
           joined={crawlJoined}
-          onJoin={() => joinCrawl(crawl.id)}
+          onJoin={async () => guest ? onLogin({ crawlId: crawl.id }) : joinCrawl(crawl.id)}
           onReservePass={() => openBiltCheckout('crawl', crawl.id, crawl.title)}
           onSelectStop={showFlyer}
           onClose={() => setCrawlOpen(false)}
@@ -895,6 +952,16 @@ export default function App() {
           onSelectSaved={showFlyer}
           goingFlyers={data.visits.filter(visit => Date.parse(visit.starts_at) <= data.now.getTime())}
           bilt={bilt}
+          onLogout={backend.auth && (async () => {
+            try {
+              if (await backend.auth?.isAnonymous() && !window.confirm(
+                'This guest profile has no login. Logging out permanently loses access to its bookings, membership and history. Log out anyway?',
+              )) return
+              await backend.auth?.signOut()
+            } catch {
+              setToast('Could not log out. Try again.')
+            }
+          })}
           onRename={data.setDisplayName}
           onClose={() => setProfileOpen(false)}
         />

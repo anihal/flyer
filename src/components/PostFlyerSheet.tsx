@@ -7,6 +7,7 @@ import { VIBES } from '../lib/types.ts'
 import type { Flyer, NewFlyer, Vibe } from '../lib/types.ts'
 
 interface PostFlyerSheetProps {
+  rehearsalAt?: number
   origin: LngLat
   picked: LngLat | null
   initial?: Flyer
@@ -25,14 +26,14 @@ const LEGEND = 'mb-1.5 text-xs font-bold uppercase tracking-wider text-ink/70'
 const FIELD = 'min-h-11 min-w-0 w-full rounded-lg border border-ink/25 px-3 text-base'
 
 export function PostFlyerSheet({
-  origin, picked, initial, canOfferClub, clubEnabled, onStartPick, onSubmit, onClose,
+  rehearsalAt, origin, picked, initial, canOfferClub, clubEnabled, onStartPick, onSubmit, onClose,
 }: PostFlyerSheetProps) {
   const heading = initial ? 'Edit flyer' : 'Post a flyer'
   const [address, setAddress] = useState(initial?.address ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [offerClub, setOfferClub] = useState(!!clubEnabled)
   const [exact, setExact] = useState(!!initial)
-  const [dates] = useState(() => initial ?? windowFromPresets('now', 2, new Date()))
+  const [dates] = useState(() => initial ?? windowFromPresets('now', 2, new Date(rehearsalAt ?? Date.now())))
   const [from, setFrom] = useState(() => nyInput(dates.starts_at))
   const [to, setTo] = useState(() => nyInput(dates.ends_at))
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -63,7 +64,7 @@ export function PostFlyerSheet({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (disabled) return
-    const schedule = exact ? exactSchedule(from, to, new Date(), initial) : windowFromPresets(start, duration, new Date())
+    const schedule = exact ? exactSchedule(from, to, new Date(rehearsalAt ?? Date.now()), initial) : windowFromPresets(start, duration, new Date(rehearsalAt ?? Date.now()))
     if (typeof schedule === 'string') {
       setError(schedule)
       return

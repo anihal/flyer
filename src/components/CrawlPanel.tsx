@@ -50,6 +50,7 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
     } catch (e) {
       // The caller's onReservePass shows the user-facing toast; log here so the error is not lost.
       console.error('Crawl Pass checkout failed', e)
+    } finally {
       setReserving(false)
     }
   }

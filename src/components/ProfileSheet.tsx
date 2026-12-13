@@ -24,11 +24,12 @@ interface ProfileSheetProps {
   memoryOnly: boolean
   onSelectSaved(id: string): void
   bilt: BiltMemberContext
+  onLogout?(): Promise<void>
   onRename(name: string): Promise<void>
   onClose(): void
 }
 
-export function ProfileSheet({ hosting, referrals, now, me, streak, nightsOut, goingFlyers, planCount, onOpenPlan, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ hosting, referrals, now, me, streak, nightsOut, goingFlyers, planCount, onOpenPlan, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onLogout, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
 
   // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
@@ -166,6 +167,7 @@ export function ProfileSheet({ hosting, referrals, now, me, streak, nightsOut, g
           )}
         </div>
       )}
+      {onLogout && <button type="button" onClick={onLogout} className="mt-4 min-h-11 w-full rounded-full border border-ink/30 font-display">Log out</button>}
     </section>
   )
 }
