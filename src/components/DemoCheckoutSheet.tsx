@@ -17,7 +17,8 @@ export function DemoCheckoutSheet({ itemType, itemId, title, onContinue }: DemoC
         role="dialog"
         aria-modal="true"
         aria-labelledby="demo-checkout-title"
-        className="w-full max-w-md animate-[sheet-up_220ms_ease-out] rounded-t-2xl bg-paper p-4 text-ink shadow-2xl sm:rounded-2xl"
+        style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
+        className="max-h-dvh w-full max-w-md overflow-y-auto animate-[sheet-up_220ms_ease-out] rounded-t-2xl bg-paper p-4 text-ink shadow-2xl sm:rounded-2xl"
       >
         <h2 id="demo-checkout-title" className="font-display text-2xl">Payment successful ✓</h2>
         <p className="mt-1 text-sm text-ink/70">
