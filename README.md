@@ -4,7 +4,7 @@ Find NYC events on a live map, see which friends are going and build a walkable 
 
 [Open Flyer](https://flyer-nyc.netlify.app) · [Project overview](docs/vault/overview.md) · [Architecture decisions](docs/vault/decisions.md)
 
-**Video** — Link coming soon.
+[**Video**](https://drive.google.com/file/d/1-rRFvAAciD-fd5wmXOd5Oz4wmYVRnwAA/view?usp=sharing)
 
 ## Team
 
