@@ -189,7 +189,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | AC | P0 | DM3 Bilt booking → DM4 dinner and afterparty | Verified locally |
 | | AD | P0 | DM5 targeted invites and one accepted referral | Verified in rehearsal |
 | | AE | P0 | DM6 host portfolio → DM7 Whop offer | Verified locally. DJ offer preview only |
-| | AF | P0 | DM8 reset and three-minute rehearsal | Two clean local runs |
+| | AF | P0 | DM8 reset and three-minute rehearsal | Two clean local runs and live smoke passed at fd96166 |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Local checks, live session matching and cross-client checks passed. Connected failed-write rollback and hosted Checkout pending |
 | **[S5](./s4-s5.md)** Sun 2–8am | M resumes | P0 | N10 repeat release checks, then steps 5–8 | Preparation underway. Final build and submission on hold |
 
