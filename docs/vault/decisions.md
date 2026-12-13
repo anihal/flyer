@@ -174,3 +174,6 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
 - **2026-12-12 | Dinner is a private stop**
   - Store each dinner by user, backend and flyer occurrence. Merge with RSVP stops for the map. Saving never reserves a table.
+
+- **2026-12-12 | Named demo invitations**
+  - Store Tony’s invitations per bar occurrence. Derive accepted RSVPs and reward summaries from the same records. No external messages are sent.

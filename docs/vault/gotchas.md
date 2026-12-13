@@ -129,3 +129,6 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
 - **2026-12-12 | Production badge intercepted mobile taps**
   - Netlify injects a fixed iframe on the public site. At 390×844 its hit area covered the sponsor search submit button and part of the invitation action.
   - Reserve bottom padding for sheets when the badge exists. Verify on the published URL with real clicks, including Show 8 flyers.
+
+- **2026-12-12 | Reopening the bar after midnight lost the crew**
+  - Active RSVP reads omit the ended set. Use the rehearsal’s original eligible attendees for the invite list.
