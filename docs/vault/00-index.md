@@ -10,6 +10,7 @@ Agent memory for coding agents. Read [[using]] first. This is not a team wiki.
 - [[decisions]] — Architecture decision log
 
 ## Active Playbooks
+- [[playbooks/rehearse]]
 - [[playbooks/deploy]]
 - [[playbooks/migrations]]
 
