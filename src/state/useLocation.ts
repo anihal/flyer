@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react'
 import { FALLBACK_LOCATION, distanceMeters } from '../lib/geo.ts'
 import type { LngLat } from '../lib/geo.ts'
 
-type LocationState = { origin: LngLat; source: 'gps' | 'fallback' }
+type LocationState = { origin: LngLat; source: 'gps' | 'fallback' | 'demo' }
 
 // Moves under this distance are GPS jitter. Ignoring them avoids refetching nearby events.
 const MIN_MOVE_METERS = 25
 
-export function useLocation(): LocationState {
-  const [state, setState] = useState<LocationState>({ origin: FALLBACK_LOCATION, source: 'fallback' })
+export function useLocation(rehearsal = false): LocationState {
+  const [state, setState] = useState<LocationState>(rehearsal
+    ? { origin: { lng: -73.959, lat: 40.718 }, source: 'demo' }
+    : { origin: FALLBACK_LOCATION, source: 'fallback' })
 
   useEffect(() => {
+    if (rehearsal) return
     if (!('geolocation' in navigator) || !navigator.geolocation) {
       console.info('Geolocation unavailable, using fallback location')
       return
@@ -34,7 +37,7 @@ export function useLocation(): LocationState {
     )
 
     return () => navigator.geolocation.clearWatch(watchId)
-  }, [])
+  }, [rehearsal])
 
   return state
 }

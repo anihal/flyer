@@ -133,8 +133,11 @@ export function demoCheckoutEnabled(search: string, storage: DemoStorage | undef
   }
 }
 
-// Passes bought in this tab, by the events they cover: one Drop event, or every stop of a Crawl Pass.
-const PAID_KEY = 'flyer.demoPaid'
+// Passes scoped to the current account, by the events they cover: one Drop event, or every stop of a Crawl Pass.
+function passStorage(owner: string) {
+  const key = owner ? `flyer.demoPaid:${owner}` : 'flyer.demoPaid'
+  return { key, storage: owner && typeof localStorage !== 'undefined' ? localStorage : tabStorage() }
+}
 const MAX_PAID = 200
 export interface DemoPass { itemType: BiltItemType; itemId: string; title: string }
 export type DemoPaid = Readonly<Record<string, DemoPass>>
@@ -148,9 +151,10 @@ function parsePass(raw: unknown): DemoPass | null {
   return id && name ? { itemType, itemId: id, title: name } : null
 }
 
-export function loadDemoPaid(storage: DemoStorage | undefined = tabStorage()): DemoPaid {
+export function loadDemoPaid(storage?: DemoStorage, owner = ''): DemoPaid {
   try {
-    const raw: unknown = JSON.parse(storage?.getItem(PAID_KEY) ?? '{}')
+    const target = passStorage(owner)
+    const raw: unknown = JSON.parse((storage ?? target.storage)?.getItem(target.key) ?? '{}')
     if (typeof raw !== 'object' || raw === null) return {}
     const entries = Object.entries(raw).slice(0, MAX_PAID).map(([k, v]) => [k, parsePass(v)] as const)
     return Object.fromEntries(entries.filter((e): e is readonly [string, DemoPass] => e[1] !== null))
@@ -161,12 +165,14 @@ export function loadDemoPaid(storage: DemoStorage | undefined = tabStorage()): D
 }
 
 export function addDemoPaid(
-  paid: DemoPaid, flyerIds: string[], pass: DemoPass, storage: DemoStorage | undefined = tabStorage(),
+  paid: DemoPaid, flyerIds: string[], pass: DemoPass, storage?: DemoStorage, owner = '',
 ): DemoPaid {
   const added = Object.fromEntries(flyerIds.map((id) => [id, pass]))
   const next: DemoPaid = Object.fromEntries(Object.entries({ ...paid, ...added }).slice(-MAX_PAID))
   try {
-    storage?.setItem(PAID_KEY, JSON.stringify(next))
+    const target = passStorage(owner)
+    const store = storage ?? target.storage
+    store?.setItem(target.key, JSON.stringify(next))
   } catch {
     // Blocked storage: keep the passes for this visit only.
   }
