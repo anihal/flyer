@@ -56,13 +56,14 @@ export interface FlyerPinProps {
   index: number
   selected: boolean
   goingCount: number
+  nearby?: boolean
   compact?: boolean
   stopNumber?: number
   groupCount?: number
   onSelect(id: string): void
 }
 
-export default function FlyerPin({ flyer, now, index, selected, goingCount, compact, stopNumber, groupCount = 1, onSelect }: FlyerPinProps) {
+export default function FlyerPin({ flyer, now, index, selected, goingCount, nearby, compact, stopNumber, groupCount = 1, onSelect }: FlyerPinProps) {
   const live = isHappeningNow(flyer, now)
   const soon = isStartingSoon(flyer, now)
   const minutes = minutesUntilStart(flyer, now)
@@ -85,15 +86,15 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, comp
     return (
       <button
         type="button"
-        aria-label={`Stop ${stopNumber}, ${label}`}
+        aria-label={stopNumber === 0 ? `Venue, ${label}` : `Stop ${stopNumber}, ${label}`}
         aria-haspopup={stacked ? 'dialog' : undefined}
         onClick={event => {
           event.stopPropagation()
           onSelect(flyer.id)
         }}
-        className={`relative grid size-11 place-items-center rounded-full border-[3px] border-paper font-display text-lg text-ink shadow-lg ${selected ? 'bg-volt' : 'bg-hot'}`}
+        className={`relative grid ${nearby ? 'size-8 border-2 text-sm' : 'size-11 border-[3px] text-lg'} place-items-center rounded-full border-paper font-display text-ink shadow-lg ${selected || stopNumber === 0 ? 'bg-volt' : 'bg-hot'}`}
       >
-        {stopNumber}
+        {stopNumber === 0 ? '★' : stopNumber}
         {stacked && <span className="absolute -right-2 -top-2 rounded-full bg-volt px-1 text-xs">+{groupCount - 1}</span>}
       </button>
     )

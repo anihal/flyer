@@ -55,7 +55,7 @@ export default function PinChooser({ flyers, trigger, stopNumbers, onSelect, onC
                     <VibeIcon vibe={flyer.vibe} />{flyer.vibe}
                   </span>
                 </span>
-                {stop !== undefined && <span className="shrink-0 font-display text-xs text-volt">Stop {stop}</span>}
+                {stop !== undefined && <span className="shrink-0 font-display text-xs text-volt">{stop === 0 ? 'Venue' : `Stop ${stop}`}</span>}
               </button>
             </li>
           )

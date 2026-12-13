@@ -30,7 +30,8 @@ import { HostingPanel } from './components/HostingPanel.tsx'
 import { ClubPreview } from './components/ClubPreview.tsx'
 import { offersClub, setClubOffer } from './lib/demoClub.ts'
 import { ALEX_ID, BAR_ID, DJ_ID, PAULIE_ID } from './data/demoNight.ts'
-import { NearbyNight } from './components/NearbyNight.tsx'
+import { nearbyEvents } from './lib/nearbyNight.ts'
+import { NearbyNight, NearbyButtons } from './components/NearbyNight.tsx'
 import { NightStitcherCard } from './components/NightStitcherCard.tsx'
 import { NightPlanPanel } from './components/NightPlanPanel.tsx'
 import { nightStops } from './lib/nightPlan.ts'
@@ -300,6 +301,21 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
     [data.flyers, filters, data.now, origin, neighborGoingIds, biltIds, paidIds, discovery],
   )
 
+  const [nearby, setNearby] = useState<{ id: string, tab: 'before' | 'after' } | null>(null)
+  const venue = nearby && data.flyers.find(f => f.id === nearby.id)
+  const area = useMemo(() => {
+    if (!venue || !nearby) return null
+    const choices = nearbyEvents(venue, data.flyers, data.now)[nearby.tab]
+    const pins = [venue, ...choices.map(stop => stop.flyer)]
+    return { choices, pins, numbers: new Map(pins.map((f, index) => [f.id, index])) }
+  }, [venue, nearby, data.flyers, data.now])
+
+  function browseNearby(id: string, tab: 'before' | 'after') {
+    setPanel(null)
+    setSelectedId(null)
+    setNearby({ id, tab })
+  }
+
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
   const meId = data.me?.id ?? null
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
@@ -350,7 +366,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
     setSearchResults([])
   }
   const desktop = useDesktop()
-  const mapOpen = postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && !panel
+  const mapOpen = postMode === 'closed' && data.me && !selected && !crawlOpen && !profileOpen && !panel && !area
   const listTrigger = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
     if (!mapOpen || !listTrigger.current) return
@@ -394,6 +410,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
   }, [postMode])
 
   function openPlan() {
+    setNearby(null)
     setSelectedId(null)
     setProfileOpen(false)
     setPanel('night')
@@ -620,19 +637,21 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
       <div className="absolute inset-0 isolate lg:left-(--rail)" inert={postMode === 'form'}>
         <FlyerMap
           onIntroReady={onIntroReady}
-          flyers={inPlan ? planFlyers : visible}
+          flyers={area?.pins ?? (inPlan ? planFlyers : visible)}
           now={data.now}
           origin={origin}
           selectedId={selectedId}
           goingCounts={goingCounts}
           sheetKey={`${postMode}-${profileOpen}-${crawlOpen}-${panel}`}
-          searchResults={searchResults}
+          nearby={!!area}
+          searchResults={area?.pins ?? searchResults}
           onSelect={(id) => {
             if (id && !inPlan) {
               setPanel(null)
               setCrawlOpen(false)
               setProfileOpen(false)
             }
+            if (id === venue?.id) setNearby(null)
             setSelectedId(id)
           }}
           pickMode={postMode === 'pick'}
@@ -640,10 +659,10 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
             setPicked(point)
             setPostMode('form')
           }}
-          walkRadiusM={!inPlan && filters.has('walk') ? WALK_RADIUS_M : undefined}
+          walkRadiusM={!area && !inPlan && filters.has('walk') ? WALK_RADIUS_M : undefined}
           nightPlan={inPlan}
           route={crawlOpen || (inPlan && !selected) ? routePoints : undefined}
-          stopNumbers={crawlOpen || inPlan ? stopNumbers : undefined}
+          stopNumbers={area?.numbers ?? (crawlOpen || inPlan ? stopNumbers : undefined)}
         />
       </div>
       <header className="contents lg:absolute lg:left-0 lg:top-0 lg:flex lg:h-[72px] lg:w-(--rail) lg:items-center lg:gap-5 lg:pl-4 lg:pr-6">
@@ -675,6 +694,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
               setSelectedId(null)
               setCrawlOpen(false)
               setPanel(null)
+              setNearby(null)
               if (guest) return onLogin()
               setProfileOpen(true)
             }}
@@ -726,7 +746,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
             Tonight's plan <span>{stops.length} →</span>
           </button>
         )}
-        {postMode === 'closed' && !inPlan && data.loaded && !data.error && (
+        {postMode === 'closed' && !area && !inPlan && data.loaded && !data.error && (
           <FilterBar
             active={filters}
             onToggle={toggleFilter}
@@ -771,6 +791,13 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
         )}
       </div>
       {mapOpen && banner && <TonightBanner message={banner.message} bilt={bilt} onTap={tapBanner} onDismiss={dismissBanner} />}
+      {nearby && venue && area && !selected && (
+        <NearbyNight anchor={venue} tab={nearby.tab} choices={area.choices}
+          memoryOnly={nightPlan.dinnerMemoryOnly} dinnerIds={nightPlan.dinnerIds}
+          rsvps={data.rsvps} friendIds={data.friendIds} onDinner={nightPlan.toggleDinner}
+          onSelect={setSelectedId} onPlan={openPlan} onBrowse={tab => browseNearby(venue.id, tab)}
+          onBack={() => { setNearby(null); setSelectedId(venue.id) }} />
+      )}
       {selected && (
         <FlyerCard
           key={selected.id}
@@ -784,7 +811,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
           onToggleSaved={guest ? () => onLogin() : () => toggleSaved(selected)}
           memoryOnly={memoryOnly}
           now={data.now}
-          origin={origin}
+          origin={venue ?? origin}
           onClose={() => setSelectedId(null)}
           onClaimDrop={selectedGoing ? undefined : () => openBiltCheckout('drop', selected.id, selected.title)}
           inviteSlot={incoming ? undefined : invitePanel}
@@ -795,13 +822,16 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
               : invitePanel)}
             {selectedCrawlTitle && <p className="mb-2 font-hand text-hot">Part of {selectedCrawlTitle}</p>}
             {selectedGoing && demoPaid[selected.id] && <PassTicket {...demoPaid[selected.id]} />}
+            {nearby?.tab === 'before' && selected.vibe === 'food' && !nightPlan.dinnerIds.includes(selected.id) && (
+              <button type="button" className="min-h-11 rounded-lg bg-volt px-3 font-bold"
+                onClick={() => nightPlan.toggleDinner(selected)}>Add to my night</button>
+            )}
             {nightPlan.dinnerIds.includes(selected.id) && (
               <button type="button" className="mb-2 min-h-11 w-full rounded-lg bg-ink font-bold text-volt"
                 onClick={() => nightPlan.toggleDinner(selected)}>Remove dinner from my night</button>
             )}
             {selectedGoing && selected.boosted && (
-              <NearbyNight memoryOnly={nightPlan.dinnerMemoryOnly} anchor={selected} flyers={data.flyers} now={data.now} dinnerIds={nightPlan.dinnerIds}
-                rsvps={data.rsvps} friendIds={data.friendIds} onDinner={nightPlan.toggleDinner} onSelect={showFlyer} onPlan={openPlan} />
+              <NearbyButtons onBrowse={tab => browseNearby(selected.id, tab)} onPlan={openPlan} />
             )}
             <FriendsGoing
               key={selected.id}

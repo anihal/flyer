@@ -5,12 +5,12 @@ import type { Flyer } from './types.ts'
 
 type Stop = { flyer: Flyer, minutes: number }
 
-export function nearbyNight(anchor: Flyer, flyers: Flyer[], now: Date) {
-  const dinner: Stop[] = []
+export function nearbyEvents(anchor: Flyer, flyers: Flyer[], now: Date) {
+  const before: Stop[] = []
   const after: Stop[] = []
   const start = Date.parse(anchor.starts_at)
   const end = Date.parse(anchor.ends_at)
-  if (!(start < end && end > now.getTime())) return { dinner, after }
+  if (!(start < end && end > now.getTime())) return { before, after }
   const night = nightKey(new Date(start))
 
   for (const flyer of flyers) {
@@ -23,12 +23,17 @@ export function nearbyNight(anchor: Flyer, flyers: Flyer[], now: Date) {
 
     const minutes = walkMinutes(meters)
     const walk = minutes * 60_000
-    if (flyer.vibe === 'food' && to + walk <= start) dinner.push({ flyer, minutes })
+    if (to + walk <= start) before.push({ flyer, minutes })
     if (from >= end + walk) after.push({ flyer, minutes })
   }
 
   // For equal walks, minimize the gap between events.
-  dinner.sort((a, b) => a.minutes - b.minutes || Date.parse(b.flyer.ends_at) - Date.parse(a.flyer.ends_at))
+  before.sort((a, b) => a.minutes - b.minutes || Date.parse(b.flyer.ends_at) - Date.parse(a.flyer.ends_at))
   after.sort((a, b) => a.minutes - b.minutes || Date.parse(a.flyer.starts_at) - Date.parse(b.flyer.starts_at))
-  return { dinner, after }
+  return { before, after }
+}
+
+export function nearbyNight(anchor: Flyer, flyers: Flyer[], now: Date) {
+  const { before, after } = nearbyEvents(anchor, flyers, now)
+  return { dinner: before.filter(({ flyer }) => flyer.vibe === 'food'), after }
 }

@@ -140,3 +140,7 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
 ## Demo replies and card dismissal
 
 Closing the afterparty card unmounts its controls. Schedule Alex’s simulated reply from Tony’s pending crew invites in App so closing the card does not cancel it.
+
+## Venue map fit
+
+A pitched map grouped the closest bar with the venue on a 375×667 phone. Fit nearby pins top-down above the 45dvh panel. Refit on resize or a change in bounds so clock updates preserve manual panning.
