@@ -45,7 +45,7 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - **Tradeoff:** The user approved writing, testing and applying a referral migration. It remains unapplied. Two private tables isolate codes and cancellation history from public RSVP rows.
   - Keep wallet calculations in Flyer. Avoid real point issuance, Bilt identifiers and payment changes. Local simulations never reach Supabase.
   - Anonymous identities limit abuse prevention. A new account can look like another guest. Never describe these demo rewards as redeemable.
-  - **Source:** [Referral contract](plan/index.md#referral-contract-planned) and [scope and proposed rates](plan/s5-referrals.md).
+  - **Source:** [Referral contract](plan/index.md#referral-contract) and [scope and proposed rates](plan/s5-referrals.md).
 
 - **2026-12-12 | Confirm the item on Bilt returns**
   - Compare the authenticated session ID and original partner order with the requested type and ID. Bilt puts its own internal order ID in redirects.

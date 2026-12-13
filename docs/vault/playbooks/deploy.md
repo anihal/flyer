@@ -17,4 +17,4 @@ Push tested code to main. `.github/workflows/deploy.yml` installs from the lockf
 5. Run `npx netlify-cli deploy --build --context production` for a draft URL. Verify street labels, the worker response and pins before publishing.
 6. Run `npx netlify-cli deploy --build --prod` to publish.
 7. Set Site configuration → Access & security → Visitor access to public. The team default returns 401 with a Netlify login page.
-8. Check the scheduled functions in the Netlify dashboard: Logs → Functions.
+8. Open **Logs → Functions** in the Netlify dashboard. Verify hourly `ingest-events`, `expire-flyers` every 15 minutes and daily `renew-demo` at 05:00 UTC.

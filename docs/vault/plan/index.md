@@ -6,7 +6,7 @@
 
 **Architecture:** A Vite + React SPA renders a MapLibre map with paper-flyer pins. It reads data through one `Backend` interface. A local backend serves seed data with no keys. A Supabase backend adds auth, realtime RSVPs, and photo storage. Netlify Functions ingest live NYC web events through an `EventSource` interface, so String's API can replace the first source. Scheduled functions expire old flyers.
 
-**Tech Stack:** TypeScript, Vite 8, React 19, Tailwind 4, MapLibre GL 6, Supabase (Postgres, anonymous auth, realtime, Storage), Netlify Functions v2 + Scheduled Functions, Node 22 built-in test runner.
+**Tech Stack:** TypeScript, Vite 8, React 19, Tailwind 4, MapLibre GL 6, Supabase (Postgres, email authentication, realtime, Storage), Netlify Functions v2 + Scheduled Functions, Node 22 built-in test runner.
 
 **Spec:** [docs/vault/Flyer.md](../Flyer.md) (product brief) and the build request in this session (stack, data model, MVP features 1–8, work order). Shared contract: this plan's "Contract" section.
 
@@ -69,7 +69,7 @@ Names below are binding for every task. Each task's **Interfaces** block repeats
 - **Starting soon:** starts within 60 minutes. Seed "soon" flyers start 15–55 min after `now`.
 - **Join crawl:** sets 'going' RSVPs on every stop. No extra table.
 - **Web dedupe:** `flyers.source_url` has a plain `UNIQUE` constraint plus `CHECK ((source = 'web') = (source_url is not null))`. A partial index breaks supabase-js `onConflict`.
-- **Deployed demo social graph:** an `after insert on users` trigger befriends existing seed users and copies the demo user's past 'going' RSVPs, so a fresh anonymous visitor sees friends and a 3-night streak. The trigger skips when `new.id` is a seed user and ignores missing seed rows so it never fails before or during seeding.
+- **Deployed demo social graph:** an `after insert on users` trigger befriends existing seed users and copies the demo user's past 'going' RSVPs, so a newly registered user sees friends and a 3-night streak. The trigger skips when `new.id` is a seed user and ignores missing seed rows so it never fails before or during seeding.
 - **Live web sources:** NYC Open Data "NYC Permitted Event Information" (Socrata `tvpp-9vvx`), geocoded with NYC Planning GeoSearch v2. Both are key-free. The String source (usestring.ai) goes first when `STRING_API_KEY` is set. Sources run concurrently with a 20 s per-source wall-clock budget to stay under Netlify's 30 s limit.
 - **Seed graph trigger:** approved by the user (2026-12-11).
 - **Seeding Supabase:** run `scripts/seed.ts` in S3 wave J right after D9 (with user approval) so auth, RLS, and trigger behavior are verified before S4, not at 2am Sunday.
@@ -132,7 +132,7 @@ export type GoingVisit = Pick<Flyer, 'starts_at' | 'lat' | 'lng'>
 export type BackendEvent = { kind: 'rsvps' } | { kind: 'flyers' } | { kind: 'crawls' }
 export interface Backend {
   readonly mode: 'local' | 'supabase'
-  me(): Promise<User>                              // supabase: anonymous sign-in on first call
+  me(): Promise<User>                              // supabase: guests browse until they sign in
   setDisplayName(name: string): Promise<User>
   listUsers(): Promise<User[]>
   listFriendIds(): Promise<string[]>
@@ -197,7 +197,7 @@ D10 expands local data after F12. Wave S seeded the [expanded catalog](./s5-feat
 
 Wave letters K and L moved: S3 now ends with wave K, S4 is wave L, and S5 is wave M.
 
-Status as of 2026-12-12. Production enables String alongside NYC permits. Member OAuth and local personalization passed. Both guest sessions opened, but the staging password prompt blocked payment and live returns. The user owns the video and plans more features before Devpost submission.
+Status as of 2026-12-13. Production enables String alongside NYC permits. Member OAuth and local personalization passed. Both guest sessions opened, but the staging password prompt blocked payment and live returns. The team has completed the video.
 
 ---
 

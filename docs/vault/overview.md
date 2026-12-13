@@ -1,11 +1,11 @@
 # Overview
 
-Waves K and L merged into main. S4 wave L added the opening map flight, neighborhood stamps and judge setup instructions. See [[plan/index]] for task status. Wave J verified the app against Supabase. Wave K added ingestion and expiry. Production enables NYC permits and String. Netlify lists both schedules.
+Flyer combines a live NYC event map, social planning and creator tools. Production imports NYC permits and String results. See the [demo walkthrough](playbooks/rehearse.md) and [[plan/index]] for release status.
 
 ## Local setup and build
 1. Use Node 22.18+ and run `npm install`.
 2. Copy `.env.example` to `.env`. Get the values from a teammate over a private channel. The app runs on seed data with no values set.
-3. Run `npm run dev` for the app only (http://localhost:5173). Run `npx netlify-cli dev` for the app plus functions (http://localhost:8888). Bilt Checkout needs the second one.
+3. Run `npm run dev` for the app only (http://localhost:5173). Run `npx netlify-cli dev` for the app plus functions (http://localhost:8888). Live Bilt staging Checkout needs Netlify Functions.
 4. Before each commit, run `npm run lint`, `npm run typecheck`, `npm run build`, and `npm test`. `AGENTS.md` has the full verification loop.
 5. Follow the [local Bilt demo](../../README.md#run-the-bilt-demo-locally) to load a sanitized member snapshot on port 8888.
 6. Deploy with [[playbooks/deploy]]. Do not run `netlify env:import` where output is logged (see [[gotchas]]).
@@ -14,15 +14,15 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - **Web app:** Vite + React + TypeScript + Tailwind, mobile-first. Full-screen MapLibre map with paper-flyer pins and a flyer card.
 - **Backend interface:** The app reads all data through `Backend` (`src/lib/backend/types.ts`). `getBackend()` selects Supabase when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Otherwise it selects local data.
 - **Local backend:** Seed data rebuilt from `now` on each load. It persists only my flyers, RSVPs, name, and the save `night` in `localStorage` under `flyer:local:v1`. A friend RSVPs every 20 s to keep the map alive.
-- **Data** — Flyer production has migrations 0001 and 0002. Wave J seeded production and verified the local app against it. Tables: `users`, `flyers`, `rsvps`, `friendships`, `crawls`, `crawl_stops`.
+- **Data** — Flyer production has migrations 0001, 0002, 0004 and 0005. Wave J seeded production and verified the local app against it. Core tables include `users`, `flyers`, `rsvps`, `friendships`, `crawls` and `crawl_stops`.
 - **Auth** — Guests browse without signup. Email signup and login unlock writes. Existing Supabase sessions, including anonymous ones, persist. Two admin-tagged Supabase accounts use normal login and logout with browser-local scripted activity and a fixed 7 pm ET clock. The legacy links select the same fixtures without changing Supabase sessions.
 - **Realtime** — The publication includes `rsvps`, `flyers` and `crawl_stops`. One channel listens to all three tables.
 - **API:** Netlify Functions v2 with `config.path`. The app uses `/api/bilt-checkout`. Manual ingestion uses `POST /api/ingest-now` with `x-ingest-secret` matching `INGEST_SECRET`.
-- **Vinyl Club NYC** — `GET /api/whop-club` verifies access. POST starts or reopens a live $5 subscription. `POST /api/whop-webhook` associates signed payments with private orders.
-  - Netlify production uses `WHOP_API_KEY` and `WHOP_WEBHOOK_SECRET`. Never expose these in Vite. Migrations 0004 and 0005 are live. 0003 remains pending.
+- **Vinyl Club NYC** — Sign in with a regular Supabase account to see the offer. `GET /api/whop-club` verifies access. POST opens or reopens checkout for a live $5 subscription every 30 days. `POST /api/whop-webhook` associates signed payments with private orders.
+  - Netlify production uses `WHOP_API_KEY` and `WHOP_WEBHOOK_SECRET`. Never expose these in Vite. Migration 0004 creates `whop_orders`. Migration 0005 limits each user to one pending order.
 - **Jobs** — Netlify runs ingestion hourly and checks expiry every 15 minutes. `renew-demo` runs daily at 05:00 UTC.
 - **Ingestion** — NYC permits use GeoSearch for coordinates. Normalization filters events by location and time. Set `STRING_API_KEY` to enable String. `STRING_API_URL` defaults to `https://request.usestring.ai`. String wins duplicate URLs.
-- **Bilt Checkout** — Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app checks the item and confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
+- **Bilt Checkout** — Flyer simulates payment by default. Outside rehearsal, `?checkout=live` enables the staging redirect in that tab. Both guest sessions opened in staging. A separate staging password prompt blocked payment and live returns. `/api/bilt-checkout` creates a staging session server-side and returns Bilt's hosted checkout URL. The app checks the item and confirms `COMPLETED` after the redirect before it sets an RSVP or joins a crawl. The client secret stays server-side.
 - **Bilt Member MCP (verified locally):** Production MCP with localhost-only OAuth, so it runs in local demo mode. `get_loyalty_user` and `omnisearch` feed a sanitized `BiltMemberContext` through `localStorage['flyer.bilt']` in dev builds only.
 
 ## Key entry points
@@ -47,7 +47,7 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 - `src/lib/backend/index.ts` — Selects `local.ts` or `supabase.ts`. The Supabase backend uploads photos to `flyer-images`.
 - `netlify/functions/lib/supabaseAdmin.ts` — Server-only client using `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - `netlify/functions/lib/sources/types.ts` — Shared `RawEvent` and `EventSource` interfaces.
-- `netlify/functions/{ingest-events,expire-flyers,ingest-now}.mts` — Scheduled jobs and protected manual ingestion.
+- `netlify/functions/{ingest-events,expire-flyers,renew-demo,ingest-now}.mts` — Scheduled jobs and protected manual ingestion.
 - `netlify/functions/lib/jobs.ts` — Concurrent source reads, deduplication by URL and seven-day expiry cutoffs.
 - `netlify/functions/lib/sources/{index,string}.ts` — Source registry and optional String search and extraction.
 - `netlify/functions/lib/sources/nycPermits.ts` — NYC Open Data client, New York time conversion and GeoSearch lookups.
@@ -75,6 +75,6 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 | Production | GitHub Actions on main publishes to Netlify with Supabase, NYC permits and String. Public builds ignore member snapshots. | https://flyer-nyc.netlify.app |
 
 ## S8 rehearsal
-Use `/?demo=login` or open `/?demo=tony` and `/?demo=dj` in two tabs of one browser profile. Use `/?demo=reset` for a fresh take. Exit with `/?demo=off`. These routes use local fixtures and mock Bilt checkout. Supabase stays separate.
+Use `/?demo=login` or open `/?demo=tony` and `/?demo=dj` in two tabs of one browser profile. Use `/?demo=reset` for a fresh take. Use `/?demo=off` to clear the tab shortcut. Use **Profile → Log out** to leave a signed-in rehearsal account. These routes use local fixtures and mock Bilt checkout. Supabase stays separate.
 
 The Hosting section lists the member's flyers. The form accepts exact NYC times and updates through the original owner. The Whop function accepts the optional flyer query parameter and checks its live registration.

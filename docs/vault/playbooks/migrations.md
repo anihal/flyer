@@ -1,7 +1,7 @@
 # Playbook: Migrations
 
-Flyer production has 0001, 0002, 0004 and 0005. Migration 0003 remains pending.
-Use `--include-all` for a separately approved 0003 dry run. Confirm the exact list before applying. The live D7 checks passed on 2026-12-11.
+Flyer production has 0001, 0002, 0004 and 0005. The repository contains no 0003 migration.
+For a new project, apply the four files in numeric order after approval. Migration 0004 creates `whop_orders`. Migration 0005 enforces one pending checkout per user. The live D7 checks passed on 2026-12-11.
 
 Warning: ask your user before you write or run a migration.
 
