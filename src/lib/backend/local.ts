@@ -1,5 +1,6 @@
 // Local backend: seed data in a closure, with my own changes saved to localStorage.
 import { buildDemoData } from '../../data/demoCatalog.ts'
+import { CLUB_KEY } from '../demoClub.ts'
 import { answerCrew, CREW_KEY, inviteCrew, loadCrew, saveCrew } from '../demoCrew.ts'
 import { BAR_ID, SET_ID, buildDemoNight, DJ_ID, TONY_ID } from '../../data/demoNight.ts'
 import { DEMO_ME_ID } from '../../data/seed.ts'
@@ -22,6 +23,7 @@ const RESET_KEY = 'flyer:demo:reset'
 export function resetDemoNight() {
   try {
     localStorage.removeItem(CREW_KEY)
+    localStorage.removeItem(CLUB_KEY)
     for (const id of [TONY_ID, DJ_ID]) {
       localStorage.removeItem(demoKey(id))
       localStorage.removeItem(savedKey('local', id))
@@ -132,10 +134,20 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
   const userId = persona === 'tony' ? TONY_ID : persona === 'dj' ? DJ_ID : DEMO_ME_ID
   const key = persona ? demoKey(userId) : STORAGE_KEY
   const saved = readSaved(key)
-  const flyers: Flyer[] = [...seed.flyers, ...(saved?.flyers ?? [])]
-  const myFlyerIds = new Set((saved?.flyers ?? []).map((f) => f.id))
   const tonight = nightKey(now)
   const seedFlyerIds = new Set(seed.flyers.map((f) => f.id))
+  function mergeSaved(base: Flyer[], changes: Saved | null, owner: string) {
+    const own = (changes?.flyers ?? []).filter(f => f.created_by === owner
+      && (!seedFlyerIds.has(f.id) || changes?.night === tonight))
+    const byId = new Map(base.map(f => [f.id, f]))
+    for (const flyer of own) {
+      const original = byId.get(flyer.id)
+      if (!original || original.created_by === owner) byId.set(flyer.id, flyer)
+    }
+    return [...byId.values()]
+  }
+  const flyers = mergeSaved(seed.flyers, saved, userId)
+  const myFlyerIds = new Set((saved?.flyers ?? []).filter(f => !seedFlyerIds.has(f.id) || saved?.night === tonight).map(f => f.id))
   let rsvps = initialRsvps(userId, seed.rsvps, saved, tonight, seedFlyerIds)
   const profile = seed.users.find((u) => u.id === userId)!
   let me: User = { ...profile, name: saved?.name ?? (persona ? profile.name : 'You') }
@@ -149,7 +161,8 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
     const peerRows = initialRsvps(peerId, seed.rsvps, peer, tonight, seedFlyerIds)
     rsvps = [...rsvps.filter(r => r.user_id !== peerId), ...peerRows.filter(r => r.user_id === peerId)]
     const keep = flyers.filter(f => f.created_by !== peerId || seedFlyerIds.has(f.id))
-    flyers.splice(0, flyers.length, ...keep, ...(peer?.flyers ?? []))
+    const merged = mergeSaved(keep, peer, peerId)
+    flyers.splice(0, flyers.length, ...merged)
   }
   if (persona) refreshPeer()
 
@@ -176,6 +189,7 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
     if (typeof window === 'undefined') return () => {}
     const onStorage = (event: StorageEvent) => {
       if (event.key === RESET_KEY) return window.location.reload()
+      if (event.key === CLUB_KEY) return emit({ kind: 'flyers' })
       if (event.key === CREW_KEY) return emit({ kind: 'rsvps' })
       if (event.key !== demoKey(peerId)) return
       refreshPeer()
@@ -246,6 +260,20 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
       // Future portfolio dates at the same venue would obscure tonight's set.
       return !persona || f.created_by !== DJ_ID || !seedFlyerIds.has(f.id) || nightKey(new Date(f.starts_at)) <= tonight
     }),
+    async listHosted() {
+      return flyers.filter(f => f.created_by === userId && f.source === 'user')
+    },
+    async editFlyer(id, input, photo) {
+      const index = flyers.findIndex(f => f.id === id && f.created_by === userId && f.source === 'user')
+      const original = flyers[index]
+      if (!original) throw new Error('Only the host can edit a flyer')
+      const updated = { ...buildUserFlyer(userId, input, photo), id, boosted: original.boosted }
+      flyers[index] = updated
+      myFlyerIds.add(id)
+      persist()
+      emit({ kind: 'flyers' })
+      return updated
+    },
     async createFlyer(input, photo) {
       const flyer = buildUserFlyer(userId, input, photo)
       flyers.push(flyer)

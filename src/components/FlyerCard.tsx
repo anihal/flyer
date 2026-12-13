@@ -12,6 +12,10 @@ import { formatWindow, isHappeningNow } from '../lib/time.ts'
 import { neighborhoodFor } from '../lib/rewards.ts'
 import { shareFlyer } from '../lib/share.ts'
 
+const calendar = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+})
+
 const TOAST_MS = 2000
 
 // source_url comes from scraped pages. Block javascript: and other non-web schemes.
@@ -135,7 +139,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
 
         {flyer.description && <p className="mt-2 text-sm leading-snug break-words">{flyer.description}</p>}
 
-        <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
           {live && (
             <span className="flex items-center gap-1 text-hot">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-hot" />
@@ -143,6 +147,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
             </span>
           )}
           <span>{formatWindow(flyer, now)}</span>
+          <span className="basis-full text-xs">{calendar.formatRange(new Date(flyer.starts_at), new Date(flyer.ends_at))} · ET</span>
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -156,7 +161,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
         </p>
 
         {rsvpSlot && <div className="mt-3">{rsvpSlot}</div>}
-        {hasVinylClub(flyer, now) && <VinylClub />}
+        {hasVinylClub(flyer, now) && <VinylClub flyerId={flyer.id} />}
 
         {flyer.boosted && onClaimDrop && (
           <button

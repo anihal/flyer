@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getBackend } from '../lib/backend/index.ts'
 
 type Membership = { status: 'available' | 'pending' } | { status: 'active'; drop: string }
 
-async function requestClub(method: 'GET' | 'POST', signal: AbortSignal) {
+async function requestClub(method: 'GET' | 'POST', signal: AbortSignal, flyerId?: string) {
   const token = await getBackend().accessToken?.()
   if (!token) return null
-  const response = await fetch('/api/whop-club', {
+  const response = await fetch('/api/whop-club' + (flyerId ? '?flyer=' + encodeURIComponent(flyerId) : ''), {
     method,
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     headers: { authorization: `Bearer ${token}` },
@@ -19,25 +19,18 @@ async function requestClub(method: 'GET' | 'POST', signal: AbortSignal) {
   return await response.json() as Record<string, unknown> | null
 }
 
-export function VinylClub({ membersOnly = false }: { membersOnly?: boolean }) {
+export function VinylClub({ membersOnly = false, flyerId }: { membersOnly?: boolean, flyerId?: string }) {
   const [membership, setMembership] = useState<Membership | null>(null)
   const [busy, setBusy] = useState<'GET' | 'POST' | null>(null)
   const [error, setError] = useState('')
   const current = useRef<AbortController | null>(null)
 
-  function start(method: 'GET' | 'POST') {
-    if (method === 'GET') setMembership(null)
-    setBusy(method)
-    setError('')
-    void run(method)
-  }
-
-  async function run(method: 'GET' | 'POST') {
+  const run = useCallback(async (method: 'GET' | 'POST') => {
     current.current?.abort()
     const controller = new AbortController()
     current.current = controller
     try {
-      const data = await requestClub(method, controller.signal)
+      const data = await requestClub(method, controller.signal, flyerId)
       if (controller.signal.aborted) return
       if (data === null) {
         setMembership(null)
@@ -64,20 +57,29 @@ export function VinylClub({ membersOnly = false }: { membersOnly?: boolean }) {
       setError(method === 'POST' ? 'Couldn’t open Whop. Please try again.' : 'Couldn’t verify membership. Check again.')
     }
     setBusy(null)
-  }
+  }, [flyerId])
+
+  const start = useCallback((method: 'GET' | 'POST') => {
+    if (method === 'GET') setMembership(null)
+    setBusy(method)
+    setError('')
+    void run(method)
+  }, [run])
 
   useEffect(() => {
-    void run('GET')
+    // Wait for the mounted sheet before issuing a request, including during StrictMode replay.
+    const timer = window.setTimeout(() => void run('GET'), 0)
     // The browser may restore this page from its back-forward cache after checkout.
     function onShow(event: PageTransitionEvent) {
       if (event.persisted) start('GET')
     }
     window.addEventListener('pageshow', onShow)
     return () => {
+      window.clearTimeout(timer)
       current.current?.abort()
       window.removeEventListener('pageshow', onShow)
     }
-  }, [])
+  }, [run, start])
 
   if (membersOnly && membership?.status !== 'active') return null
   if (!membership) return error ? (

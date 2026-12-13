@@ -24,7 +24,10 @@ import { Avatar } from './components/Avatar.tsx'
 import { stitchNightOut } from './lib/nightStitcher.ts'
 import { demoPartnersFor } from './data/demoPartners.ts'
 import { CrewPanel } from './components/CrewPanel.tsx'
-import { BAR_ID } from './data/demoNight.ts'
+import { HostingPanel } from './components/HostingPanel.tsx'
+import { ClubPreview } from './components/ClubPreview.tsx'
+import { offersClub, setClubOffer } from './lib/demoClub.ts'
+import { BAR_ID, DJ_ID } from './data/demoNight.ts'
 import { NearbyNight } from './components/NearbyNight.tsx'
 import { NightStitcherCard } from './components/NightStitcherCard.tsx'
 import { NightPlanPanel } from './components/NightPlanPanel.tsx'
@@ -204,6 +207,25 @@ export default function App() {
   const [crawlOpen, setCrawlOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [postMode, setPostMode] = useState<'closed' | 'form' | 'pick'>('closed')
+  const [editing, setEditing] = useState<Flyer>()
+  const [hosted, setHosted] = useState<Flyer[] | null>([])
+  useEffect(() => {
+    if (!profileOpen) return
+    let active = true
+    void getBackend().listHosted().then(
+      rows => { if (active) setHosted(rows) },
+      () => { if (active) setHosted(null) },
+    )
+    return () => { active = false }
+  }, [profileOpen, data.flyers])
+
+  function startHosting(flyer?: Flyer) {
+    setEditing(flyer)
+    setProfileOpen(false)
+    setPicked(null)
+    setPostMode('form')
+  }
+
   const [picked, setPicked] = useState<LngLat | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [seenEvent, setSeenEvent] = useState<LastEvent | null>(null)
@@ -586,8 +608,7 @@ export default function App() {
             aria-label="Post a flyer"
             className="absolute bottom-12 right-5 grid size-14 place-items-center rounded-full bg-hot font-display text-4xl text-ink shadow-lg lg:static lg:flex lg:h-10 lg:w-32 lg:justify-center lg:gap-1 lg:text-sm"
             onClick={() => {
-              setPicked(null)
-              setPostMode('form')
+              startHosting()
             }}
           >
             <span className="lg:text-xl">+</span><span className="hidden lg:inline">Post a flyer</span>
@@ -737,6 +758,7 @@ export default function App() {
               meId={meId}
               onToggle={() => toggleGoing(selected.id, selectedGoing)}
             />
+            {rehearsal && offersClub(selected, data.now) && <ClubPreview owner={selected.created_by === meId} />}
             {crew && <CrewPanel friends={crewFriends} rows={crew.list()}
               onInvite={async ids => { crew.invite(ids); await data.refresh() }}
               onAnswer={async (id, accept) => { crew.answer(id, accept); await data.refresh(); reload() }} />}
@@ -796,12 +818,31 @@ export default function App() {
       {postMode !== 'closed' && (
         <div hidden={postMode === 'pick'}>
           <PostFlyerSheet
+            initial={editing}
+            canOfferClub={rehearsal && meId === DJ_ID}
+            clubEnabled={editing && offersClub(editing, data.now)}
             origin={origin}
             picked={picked}
             onStartPick={() => setPostMode('pick')}
             onClose={() => setPostMode('closed')}
-            onSubmit={async (input, photo) => {
-              const created = await data.createFlyer(input, photo)
+            onSubmit={async (input, photo, offerClub) => {
+              const created = editing
+                ? await getBackend().editFlyer(editing.id, input, photo)
+                : await data.createFlyer(input, photo)
+              if (rehearsal && meId === DJ_ID && offerClub !== undefined) {
+                try {
+                  setClubOffer(created, meId, offerClub)
+                } catch {
+                  setToast('Event saved. Could not save the club offer.')
+                }
+              }
+              if (editing) {
+                await data.refresh().catch(() => setToast('Event saved. Refresh to see your changes.'))
+                setEditing(undefined)
+                setPostMode('closed')
+                setProfileOpen(true)
+                return
+              }
               if (!narrowFlyers(applyFilters([created], filters, new Date(), origin, neighborGoingIds, biltIds, paidIds), discovery).length) {
                 clearAll()
               }
@@ -835,6 +876,12 @@ export default function App() {
       )}
       {profileOpen && data.me && (
         <ProfileSheet
+          hosting={<>
+            {hosted === null && <p role="alert">Couldn’t load your full event history.</p>}
+            <HostingPanel flyers={hosted ?? data.flyers} meId={data.me.id} now={data.now} users={data.users}
+              rsvps={data.rsvps} onHost={() => startHosting()} onEdit={startHosting} onSelect={showFlyer} />
+            {rehearsal && meId === DJ_ID && <ClubPreview owner />}
+          </>}
           referrals={rewardsPending ? undefined : rows}
           now={data.now}
           me={data.me}
