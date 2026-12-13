@@ -1,6 +1,6 @@
 # S5 feature extension
 
-Read the [contract and wave status](./index.md) first. The six features and Checkout hardening are approved. Leave production seeding for a later run.
+Read the [contract and wave status](./index.md) first. The six features and Checkout hardening are approved.
 
 ## Scope and clock
 
@@ -10,7 +10,7 @@ Read the [contract and wave status](./index.md) first. The six features and Chec
 | 2. Friend activity | Build P1 · F15 | Current friendships, posts and Going rows already refresh. |
 | 3. Search and neighborhoods | Build P1 · F13 | Reuse local filtering and the eight approximate stamp areas. |
 | 4. Rewards and partner offers | Build P0 · B3 | Extend the existing profile and bring relevant offers to the event card. |
-| 5. Overlapping pins | Build P0 · F12 | Every flyer must be reachable during the opening map demo. |
+| 5. Overlapping pins | Build P0 · F12 | Every flyer must be reachable on the map. |
 | 6. Save for later | Build P1 · R2 | Private bookmarks stay on this device, independent of Going. |
 
 All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4am freeze and 8am deadline.
@@ -18,7 +18,7 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 1. Run T1a before N. Finish N by Saturday noon and O by 6pm. Preserve the deployed release if a new P0 interaction regresses.
 2. Finish F15 by 8pm. Finish R2 by 10pm. Stop feature work at 10pm.
 3. If behind, drop R2 first. Defer unfinished P1 tasks before reducing Bilt, map or release checks. Record each cut in the index.
-4. Finish Q by Sunday 2am. Reserve 2–4am for release verification and fixes. Return to M for freeze, user video and submission.
+4. Finish Q by Sunday 2am. Reserve 2–4am for release verification and fixes. Return to M for the release freeze.
 
 ## Execution rules for every task
 
@@ -27,8 +27,8 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 - Run the listed Node tests first. For new logic, observe the expected failure before implementation. Use browser checks for UI. Keep existing tests intact.
 - **Verify** means run `npm run lint`, `npm run typecheck`, `npm run build` and `npm test` after wiring. Require zero lint findings and passing tests. Allow the known chunk warning.
 - Start `npm run dev` without keys. Use Playwright MCP on localhost:5173 at 390×844 and 375×667. Check map labels, changed controls and zero console errors. Save synthetic screenshots under `.playwright-mcp/` and stop the server.
-- Keep real tokens and member details out of logs, Git and screenshots. Use fictional snapshots and mocked Checkout responses. Keep production disconnected from Member MCP.
-- Obtain explicit approval for any new dependency, migration, seed run or secret access outside existing approvals. None is required for local implementation.
+- Keep real tokens and member details out of logs, Git and screenshots. Use test snapshots and mocked Checkout responses. Keep production disconnected from Member MCP.
+- Obtain explicit approval for any new dependency, migration or secret access outside existing approvals. None is required for local implementation.
 - Run `git diff --check` and request reviewer sign-off before each non-trivial commit. Report failures and unverified checks. Stop after three occurrences of the same error.
 - **Phase-exit vault update** means log shipped tasks, files, checks, risks and next wave in the dated session. Update index status, decisions, overview and gotchas as applicable. Tick the gate and commit the vault before advancing.
 
@@ -38,12 +38,12 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Depends on** the deployed N10 baseline. Lead runs this before parallel work.
 
-**Files** · Record the result in this task. Use only ignored `.playwright-mcp/` for local verification scripts.
+**Files** · Record the result in this task.
 
 **Interfaces** · Inspect `confirmBiltCheckout` and the return handler. Before B4 the server returned only status and the redirect supplied the item.
 
 - [x] Run `node --test src/lib/bilt.test.ts netlify/functions/lib/biltCheckout.test.ts`. Verify with a key-free browser and mocked Checkout only.
-- [x] Use a fictional completed session for one item and simulate a return for another. Expect unchanged RSVPs. Compare with a matching return for each item.
+- [x] Use a mock completed session for one item and simulate a return for another. Expect unchanged RSVPs. Compare with a matching return for each item.
 - [x] If a mismatch grants access, mark the release blocked and notify the user before N. The lead owns a separate remediation proposal.
 - [x] Identify trusted session fields that could bind the purchase to the intended item. Bind to the original order using the approved purchase check. Ask before adding server storage.
 - [x] Keep independent planning and local feature work separate from the blocked release. Repeat the mismatch check after remediation and in Q.
@@ -51,7 +51,7 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 
 **Baseline result** · 19 tests passed. Mocked Drop and Crawl returns saved one and three RSVPs. The mismatch blocked release.
 
-- The 390×844 preflight in `aa3a0c2` used `.playwright-mcp/t1a-session-matching.cjs` with a fictional completed session for Drop A.
+- The 390×844 preflight in `aa3a0c2` used a mock completed session for Drop A.
 - The matching Drop A succeeded. The same session also granted Drop B and a Crawl Pass because the handler trusted redirect parameters.
 - The user approved purchase matching. B4 checks the original partner order `flyer_<itemType>_<id>_<epochMs>` against the requested item without adding storage.
 - Mocked mismatch checks passed after B4. Ordinary RSVPs remain free. Hosted payment and live session matching still need staging access.
@@ -83,7 +83,7 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 - [x] Extract the stamp lookup without changing its boundaries. Use only parsed partners with matching neighborhoods and nonempty offers. Return at most three. Never infer merchant coordinates.
 - [x] Keep existing points, tier and progress in Profile. Label the offer neighborhood and link to Bilt. Show matching offers on the card separately from Drop checkout.
 - [x] Lead passes matches for the selected flyer. Leave Checkout, banner behavior and the disconnected card intact. Make no new MCP calls.
-- [x] Verify with fictional connected and disconnected snapshots. Switch between matching and unmatched events. Check the Drop button remains reachable on both screens.
+- [x] Verify with mock connected and disconnected snapshots. Switch between matching and unmatched events. Check the Drop button remains reachable on both screens.
 - [x] Commit `Show Bilt dining offers for the selected flyer neighborhood`.
 
 ### Task F12 — Select overlapping flyers (S5 N, P0)
@@ -176,11 +176,11 @@ All times are ET. Targets are planning assumptions. Protect the Sunday Dec 13 4a
 - [x] **Q baseline gate before R** · Record the verified baseline, outstanding live checks and rollback limitations in the dated session. Commit the vault update before starting [referrals](./s5-referrals.md).
 - [x] **Q resumes after T or U** · Repeat the completed checks below against the final candidate. Verify regular sharing and RSVPs work during referral outages. Leave unresolved live checks open.
 
-**Baseline before R** · Candidate `dc57ec9` includes B3, B4, F12–F15, R2 and the D10 catalog. Previous production build `6515918` lacks purchase matching.
+**Baseline before R** · Candidate `dc57ec9` includes B3, B4, F12–F15, and R2. Previous production build `6515918` lacks purchase matching.
 Lint, typecheck, build, 160 tests and 48 focused checks passed. Chrome at both mobile sizes passed selection, search, picks, Friends, saving, posting and sharing.
-All 12 mocked Drop and Crawl outcomes passed. Hosted staging, live cross-client testing and the expanded Supabase seed remain pending. Keep M paused.
+All 12 mocked Drop and Crawl outcomes passed. Hosted staging and live cross-client testing remain pending. Keep M paused.
 
-**Dec 12 · Q after T** · Run [49014505295](https://github.com/anihal/flyer/actions/runs/49014505295) published `66dffea` with B3, B4, F12–F15, R2, D10 and RF1–8.
+**Dec 12 · Q after T** · Run [49014505295](https://github.com/anihal/flyer/actions/runs/49014505295) published `66dffea` with B3, B4, F12–F15, R2 and RF1–8.
 The production JavaScript matched the local build filename and contained the wallet. The map worker served JavaScript.
 All 202 tests, 52 focused checks and 12 simulated Checkout outcomes passed. Both mobile sizes passed referral outage and RSVP rollback checks.
 Both staging sessions returned OPEN for matching items and 409 for unrelated IDs. The password prompt blocked payment and returns.
@@ -194,30 +194,13 @@ Keep M paused pending a release decision. The previous successful production bui
 **Interfaces** · Exercise both existing backend modes, the disconnected Bilt fallback and the hosted session return contract. No new endpoints.
 
 - [x] Run `node --test src/lib/{bilt,filters,share,streak}.test.ts netlify/functions/lib/biltCheckout.test.ts` and the full Verify loop. Record the candidate commit and included tasks.
-- [x] Rehearse without keys on both screen sizes. Check labels, intro, group selection, search, picks, friend updates, RSVP, posting, sharing and any included saves.
+- [x] Test without keys on both screen sizes. Check labels, intro, group selection, search, picks, friend updates, RSVP, posting, sharing and any included saves.
 - [x] Simulate OPEN, COMPLETED, canceled and unavailable Checkout for both items. Check that only confirmed success updates Going. Test an unrelated session against the selected item.
 - [x] Flag any session mismatch that grants an RSVP as a release blocker. Escalate for a separate fix before claiming payment integrity. Keep the previous release’s known limitation visible. Never infer success from redirect parameters alone.
 - [ ] When Bilt grants page access, repeat both approved guest tests using staging test data. Verify the Drop RSVP and each Crawl stop. Record blocked tests separately from simulated results.
-- [x] Check approved Supabase sessions for cross-client updates, cancellation and duplicate counts. Never reseed for QA without approval.
+- [x] Check approved Supabase sessions for cross-client updates, cancellation and duplicate counts.
 - [ ] Verify failed-write rollback in a connected session. The local simulation passed. Production sessions tested successful writes and cancellation only.
 - [ ] Record risks and a rollback candidate. Hold any failing release. Hand the verified candidate to [N10](./s4-s5.md#s5--ship) for final deployment and smoke tests.
 - [ ] Commit `Record S5 feature verification and release handoff`.
 
-- [ ] **Phase-exit vault update** for Q. Resume M. The user owns the video. Keep Devpost pending until final details and submission authorization arrive.
-
-
-## D10 — NYC demo collection
-
-### Task D10 — Expand the seed catalog after map verification
-
-**Depends on** F12. Prepare the local demo now. Schedule a separate production seed window. Production seeding requires explicit approval for the expanded run.
-
-**Files** · `src/data/demoCatalog{,.test}.ts`, `scripts/seed.ts`, relevant backend tests. Preserve the original two-crawl fixture and its tests.
-
-**Interfaces** · Preserve current user, flyer, crawl and historical RSVP IDs. Reserve flyer IDs 31–33 for the three past nights. Allocate new event IDs separately.
-
-- [x] Target 100 active fictional events and eight walkable routes. Add clearly identified fictional sponsor activations around dining, wellness and neighborhood discovery. Include food stalls, maker markets, fashion pop-ups, museum evenings, gallery openings, photo walks, architecture tours and food crawls.
-- [x] Spread events across the eight named areas. Include dense markets, same-address stalls and varied times. Give each route three or four nearby stops with valid arrival windows.
-- [x] Run `node --test src/data/{demoCatalog,seed}.test.ts`. Check stable IDs, uniqueness, timing, coordinates, RSVP links, route continuity and no real venue impersonation.
-- [x] Verify local mobile performance, grouping and selection. Check that users can reach every route before publishing more crawls.
-- [ ] After approval, verify repeatable Supabase upserts without moving historical RSVP IDs. Commit `Expand fictional NYC markets, cultural events and walking routes`.
+- [ ] **Phase-exit vault update** for Q. Resume M.

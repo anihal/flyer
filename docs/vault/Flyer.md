@@ -1,4 +1,4 @@
-# Flyer (working title)
+# Flyer
 
 Related notes: [[00-index]], [[overview]], [[decisions]].
 
@@ -25,29 +25,13 @@ A live map of what's happening around you right now — pop-ups, bar crawls, sam
 4. Friends get notified.
 5. They go.
 
-Supporting hooks: a "tonight near you" notification and a nights-out streak.
+The profile tracks consecutive nights out and visits to different neighborhoods.
 
-## Hackathon
-- **Event:** NYU EEG x Peri x Bilt hackathon, 36 hours, Bilt NYC HQ.
-- **Schedule:** Fri Dec 11 kickoff. Sat build and Bilt engineer talks. Sun Dec 13 submissions.
-- **Team:** Max 4 members.
+## Planning and hosting
 
-## Deadline
-- **Submit:** Devpost, by 8:00am Sunday Dec 13, 2026, with a 3-minute demo video.
-- **Video judging:** 8–9am.
-- **In-person judging:** 9:30am–12pm, for the 10–15 teams that judges pick.
+Flyer ranks nearby options by walking time from the selected venue. Tonight’s plan combines saved stops and RSVPs in chronological order.
+Hosts can publish events, manage dates and see attendees. [Creator memberships](plan/s7.md) provide access to private content separately from admission.
 
-## Tracks
-1. **Best Consumer App (Vert):** Primary track. Consumer app with a retention loop. $600 / $400 + guaranteed Vert interview. Lead the pitch with the retention loop.
-2. **Best Use of String:** Build something that uses the live web. Prize: String lights + Polaroid filters + internship interview. Angle: seed the map with real NYC events from the live web. This also solves cold start.
-3. **Netlify Track:** Best use of Netlify. $500 for 1st and 2nd. Angle: deploy on Netlify. Use Netlify Functions and Scheduled Functions for scraping and flyer expiry.
-4. **Grand Prize (EEG/Bilt):** Best overall. Bilt interviews for top performers. Angle: neighborhood and venue rewards for showing up. This fits Bilt's neighborhood and dining brand.
+## Project background
 
-## Creator memberships
-- [Whop creator monetization](plan/s7.md) offers Vinyl Club NYC memberships through Rooftop Vinyl Night. Bilt keeps neighborhood discovery and partner rewards.
-
-## Out of scope
-- Peri Forward Deployed track.
-
-## Demo priority
-The map must look alive and exciting within the first 20 seconds of the video.
+Built for the NYU EEG × Peri × Bilt hackathon in New York City. See [[overview]] for the system design and [[plan/index]] for implementation status.
