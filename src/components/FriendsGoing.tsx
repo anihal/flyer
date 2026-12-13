@@ -11,6 +11,8 @@ export interface FriendsGoingProps {
   users: User[]
   friendIds: string[]
   meId: string | null
+  hideRsvp?: boolean
+  showFriendCount?: boolean
   // The contract is `onToggle(): void`. A returned Promise keeps the button disabled until it settles.
   onToggle(): void | Promise<void>
 }
@@ -27,7 +29,7 @@ function goingLine(names: string[], total: number): string {
   return `${names.join(', ')} + ${rest} going`
 }
 
-export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle }: FriendsGoingProps) {
+export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, hideRsvp, showFriendCount, onToggle }: FriendsGoingProps) {
   const [pending, setPending] = useState(false)
 
   // Order: me ("You"), then friends, then everyone else.
@@ -46,7 +48,7 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
       ...restUsers,
     ]
     const names = [...(meGoing ? ['You'] : []), ...friendUsers.map((u) => firstName(u.name))].slice(0, MAX_NAMED)
-    return { meGoing, ordered, total: goingIds.size, line: goingLine(names, goingIds.size) }
+    return { meGoing, ordered, total: goingIds.size, friends: friendUsers.length, line: goingLine(names, goingIds.size) }
   }, [flyerId, rsvps, users, friendIds, meId])
 
   const shown = going.ordered.slice(0, MAX_AVATARS)
@@ -66,7 +68,7 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
 
   return (
     <div>
-      <button
+      {!hideRsvp && <button
         type="button"
         onClick={handleClick}
         disabled={pending || meId === null}
@@ -76,7 +78,7 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
         }`}
       >
         {going.meGoing ? 'Going ✓' : "I'm going"}
-      </button>
+      </button>}
       <div className="mt-2 flex items-center gap-2">
         {shown.length > 0 && (
           <div className="flex -space-x-2">
@@ -92,7 +94,8 @@ export function FriendsGoing({ flyerId, rsvps, users, friendIds, meId, onToggle 
             )}
           </div>
         )}
-        <p className="text-sm font-semibold">{going.line}</p>
+        <p className="text-sm font-semibold">{showFriendCount && going.friends > 0 && <span className="block">{going.friends} {going.friends === 1 ? 'friend' : 'friends'} going</span>}
+          {going.line}</p>
       </div>
     </div>
   )

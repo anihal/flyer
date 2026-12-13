@@ -9,7 +9,7 @@ interface ForYouProps {
   preferredVibes: ReadonlySet<Vibe>
   neighborGoingIds: ReadonlySet<string>
   origin: LngLat
-  source: 'gps' | 'fallback'
+  source: 'gps' | 'fallback' | 'demo'
   onVibesChange(vibes: Set<Vibe>): void
   onClose(): void
   onSelect(id: string): void

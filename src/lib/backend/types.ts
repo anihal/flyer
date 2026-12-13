@@ -3,6 +3,7 @@ import type { Crawl, CrawlStop, Flyer, InviteOutcome, NewFlyer, ReferralSummary,
 export type GoingVisit = Pick<Flyer, 'starts_at' | 'lat' | 'lng'>
 export type BackendEvent = { kind: 'rsvps' } | { kind: 'flyers' } | { kind: 'crawls' }
 export interface Backend {
+  readonly rehearsal?: boolean
   readonly mode: 'local' | 'supabase'
   me(): Promise<User> // supabase: anonymous sign-in on first call
   setDisplayName(name: string): Promise<User>

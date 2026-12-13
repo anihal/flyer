@@ -120,3 +120,12 @@ test('loadDemoPaid ignores bad passes and survives bad JSON or no storage', () =
   assert.deepEqual(loadDemoPaid(undefined), {})
   assert.deepEqual(addDemoPaid({}, ['x'], { itemType: 'drop', itemId: 'x', title: 'T' }, undefined), { x: { itemType: 'drop', itemId: 'x', title: 'T' } })
 })
+
+test('mock checkout passes stay with the account that booked', () => {
+  const store = memoryStorage()
+  const pass = { itemType: 'drop' as const, itemId: 'show', title: 'Afterglow' }
+  addDemoPaid({}, ['show'], pass, store, 'attendee')
+  assert.deepEqual(loadDemoPaid(store, 'attendee'), { show: pass })
+  assert.deepEqual(loadDemoPaid(store, 'host'), {})
+  assert.deepEqual(loadDemoPaid(store), {})
+})

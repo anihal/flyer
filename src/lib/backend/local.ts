@@ -1,15 +1,38 @@
 // Local backend: seed data in a closure, with my own changes saved to localStorage.
 import { buildDemoData } from '../../data/demoCatalog.ts'
+import { buildDemoNight, DJ_ID, TONY_ID } from '../../data/demoNight.ts'
 import { DEMO_ME_ID } from '../../data/seed.ts'
 import { WALK_RADIUS_M } from '../filters.ts'
 import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
 import { localInvites } from '../localInvites.ts'
+import { nightPlanKey } from '../nightPlan.ts'
+import { savedKey } from '../saved.ts'
 import { isActive, nightKey } from '../time.ts'
 import type { Flyer, NewFlyer, Rsvp, RsvpStatus, User } from '../types.ts'
 import type { Backend, BackendEvent } from './types.ts'
 
 const STORAGE_KEY = 'flyer:local:v1'
 const ACTIVITY_INTERVAL_MS = 20_000
+
+export type DemoPersona = 'tony' | 'dj'
+const demoKey = (id: string) => `flyer:demo:v1:${id}`
+const RESET_KEY = 'flyer:demo:reset'
+
+export function resetDemoNight() {
+  try {
+    for (const id of [TONY_ID, DJ_ID]) {
+      localStorage.removeItem(demoKey(id))
+      localStorage.removeItem(savedKey('local', id))
+      localStorage.removeItem(nightPlanKey('local', id))
+      localStorage.removeItem(`flyer:invites:v1:${id}`)
+      localStorage.removeItem(`flyer.demoPaid:${id}`)
+    }
+    // Other rehearsal tabs need to discard private in-memory state too.
+    localStorage.setItem(RESET_KEY, crypto.randomUUID())
+  } catch {
+    // Storage may be disabled. A fresh backend still starts in memory.
+  }
+}
 
 interface Saved {
   name: string | null
@@ -25,10 +48,10 @@ function isSaved(v: unknown): v is Saved {
 }
 
 // Returns null when nothing usable is saved, so the caller serves seed data.
-function readSaved(): Saved | null {
-  if (typeof localStorage === 'undefined') return null
+function readSaved(key: string): Saved | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(key)
     if (!raw) return null
     const data: unknown = JSON.parse(raw)
     if (!isSaved(data)) return null
@@ -43,10 +66,10 @@ function readSaved(): Saved | null {
   }
 }
 
-function writeSaved(saved: Saved): void {
-  if (typeof localStorage === 'undefined') return
+function writeSaved(key: string, saved: Saved): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(key, JSON.stringify(saved))
   } catch {
     // Quota or private mode: the session keeps working, only persistence is lost.
   }
@@ -55,13 +78,13 @@ function writeSaved(saved: Saved): void {
 // A saved list replaces the seed's RSVPs of mine, so removals survive a reload.
 // Seed flyers keep their ids but move to each new night, so a save from an earlier
 // night keeps only RSVPs on my own flyers. Otherwise a rehearsal RSVP inflates the streak.
-function initialRsvps(seedRsvps: Rsvp[], saved: Saved | null, tonight: string, seedFlyerIds: Set<string>): Rsvp[] {
+function initialRsvps(userId: string, seedRsvps: Rsvp[], saved: Saved | null, tonight: string, seedFlyerIds: Set<string>): Rsvp[] {
   if (!saved) return seedRsvps
-  if (saved.night === tonight) return [...seedRsvps.filter((r) => r.user_id !== DEMO_ME_ID), ...saved.rsvps]
+  if (saved.night === tonight) return [...seedRsvps.filter((r) => r.user_id !== userId), ...saved.rsvps]
   return [...seedRsvps, ...saved.rsvps.filter((r) => !seedFlyerIds.has(r.flyer_id))]
 }
 
-function buildUserFlyer(input: NewFlyer, photo?: File): Flyer {
+function buildUserFlyer(userId: string, input: NewFlyer, photo?: File): Flyer {
   const canBlob = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
   return {
     ...input,
@@ -69,7 +92,7 @@ function buildUserFlyer(input: NewFlyer, photo?: File): Flyer {
     image_url: photo && canBlob ? URL.createObjectURL(photo) : input.image_url,
     source: 'user',
     source_url: null,
-    created_by: DEMO_ME_ID,
+    created_by: userId,
     boosted: false,
   }
 }
@@ -101,32 +124,62 @@ function startActivity(tick: () => boolean): () => void {
   }
 }
 
-export function createLocalBackend(now: Date = new Date()): Backend {
-  const seed = buildDemoData(now)
-  const saved = readSaved()
+export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona): Backend {
+  const seed = persona ? buildDemoNight(now) : buildDemoData(now)
+  const userId = persona === 'tony' ? TONY_ID : persona === 'dj' ? DJ_ID : DEMO_ME_ID
+  const key = persona ? demoKey(userId) : STORAGE_KEY
+  const saved = readSaved(key)
   const flyers: Flyer[] = [...seed.flyers, ...(saved?.flyers ?? [])]
   const myFlyerIds = new Set((saved?.flyers ?? []).map((f) => f.id))
   const tonight = nightKey(now)
   const seedFlyerIds = new Set(seed.flyers.map((f) => f.id))
-  let rsvps: Rsvp[] = initialRsvps(seed.rsvps, saved, tonight, seedFlyerIds)
-  let me: User = { ...seed.users.find((u) => u.id === DEMO_ME_ID)!, name: saved?.name ?? 'You' }
+  let rsvps = initialRsvps(userId, seed.rsvps, saved, tonight, seedFlyerIds)
+  const profile = seed.users.find((u) => u.id === userId)!
+  let me: User = { ...profile, name: saved?.name ?? (persona ? profile.name : 'You') }
+
+  // Separate saves let both tabs write without overwriting each other's changes.
+  const peerId = userId === DJ_ID ? TONY_ID : DJ_ID
+  function refreshPeer() {
+    const peer = readSaved(demoKey(peerId))
+    const peerProfile = seed.users.find(u => u.id === peerId)
+    if (peerProfile && peer?.name) peerProfile.name = peer.name
+    const peerRows = initialRsvps(peerId, seed.rsvps, peer, tonight, seedFlyerIds)
+    rsvps = [...rsvps.filter(r => r.user_id !== peerId), ...peerRows.filter(r => r.user_id === peerId)]
+    const keep = flyers.filter(f => f.created_by !== peerId || seedFlyerIds.has(f.id))
+    flyers.splice(0, flyers.length, ...keep, ...(peer?.flyers ?? []))
+  }
+  if (persona) refreshPeer()
+
   const listeners = new Set<(e: BackendEvent) => void>()
 
   const persist = (): void =>
-    writeSaved({
-      name: me.name === 'You' ? null : me.name,
+    writeSaved(key, {
+      name: !persona && me.name === 'You' ? null : me.name,
       flyers: flyers.filter((f) => myFlyerIds.has(f.id)),
-      rsvps: rsvps.filter((r) => r.user_id === DEMO_ME_ID),
+      rsvps: rsvps.filter((r) => r.user_id === userId),
       night: tonight,
     })
   const emit = (e: BackendEvent): void => listeners.forEach((l) => l(e))
   const friendIds = (): string[] => [
-    ...new Set(seed.friendships.filter((f) => f.user_id === DEMO_ME_ID).map((f) => f.friend_id)),
+    ...new Set(seed.friendships.filter((f) => f.user_id === userId).map((f) => f.friend_id)),
   ]
 
   function upsertMine(flyerId: string, status: RsvpStatus | null): void {
-    rsvps = rsvps.filter((r) => !(r.user_id === DEMO_ME_ID && r.flyer_id === flyerId))
-    if (status) rsvps.push({ user_id: DEMO_ME_ID, flyer_id: flyerId, status, created_at: new Date().toISOString() })
+    rsvps = rsvps.filter((r) => !(r.user_id === userId && r.flyer_id === flyerId))
+    if (status) rsvps.push({ user_id: userId, flyer_id: flyerId, status, created_at: new Date().toISOString() })
+  }
+
+  function watchDemo() {
+    if (typeof window === 'undefined') return () => {}
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === RESET_KEY) return window.location.reload()
+      if (event.key !== demoKey(peerId)) return
+      refreshPeer()
+      emit({ kind: 'flyers' })
+      emit({ kind: 'rsvps' })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }
 
   function simulateFriend(): boolean {
@@ -139,6 +192,7 @@ export function createLocalBackend(now: Date = new Date()): Backend {
 
   return {
     mode: 'local',
+    rehearsal: Boolean(persona),
     ...localInvites(me.id, flyers),
     me: async () => me,
     async setDisplayName(name) {
@@ -146,11 +200,15 @@ export function createLocalBackend(now: Date = new Date()): Backend {
       persist()
       return me
     },
-    listUsers: async () => seed.users.map((u) => (u.id === DEMO_ME_ID ? me : u)),
+    listUsers: async () => seed.users.map((u) => (u.id === userId ? me : u)),
     listFriendIds: async () => friendIds(),
-    listActiveFlyers: async (at) => flyers.filter((f) => isActive(f, at)),
+    listActiveFlyers: async (at) => flyers.filter((f) => {
+      if (!isActive(f, at)) return false
+      // Future portfolio dates at the same venue would obscure tonight's set.
+      return !persona || f.created_by !== DJ_ID || !seedFlyerIds.has(f.id) || nightKey(new Date(f.starts_at)) <= tonight
+    }),
     async createFlyer(input, photo) {
-      const flyer = buildUserFlyer(input, photo)
+      const flyer = buildUserFlyer(userId, input, photo)
       flyers.push(flyer)
       myFlyerIds.add(flyer.id)
       persist()
@@ -160,12 +218,12 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     async listRsvps() {
       const at = new Date()
       const activeIds = new Set(flyers.filter((f) => isActive(f, at)).map((f) => f.id))
-      return rsvps.filter((r) => r.user_id === DEMO_ME_ID || activeIds.has(r.flyer_id))
+      return rsvps.filter((r) => r.user_id === userId || activeIds.has(r.flyer_id))
     },
     async listMyGoingVisits() {
       const byId = new Map(flyers.map((f) => [f.id, f]))
       return rsvps
-        .filter((r) => r.user_id === DEMO_ME_ID && r.status === 'going')
+        .filter((r) => r.user_id === userId && r.status === 'going')
         .flatMap((r) => {
           const f = byId.get(r.flyer_id)
           if (!f || !Number.isFinite(Date.parse(f.starts_at))) return []
@@ -188,7 +246,7 @@ export function createLocalBackend(now: Date = new Date()): Backend {
     },
     subscribe(onEvent) {
       listeners.add(onEvent)
-      const stop = startActivity(simulateFriend)
+      const stop = persona ? watchDemo() : startActivity(simulateFriend)
       return () => {
         listeners.delete(onEvent)
         stop()

@@ -5,7 +5,7 @@ export interface FilterBarProps {
   active: ReadonlySet<FilterId>
   onToggle(id: FilterId): void
   count: number
-  source: 'gps' | 'fallback'
+  source: 'gps' | 'fallback' | 'demo'
   hasCrawls: boolean
   onOpenCrawls(): void
 }
@@ -93,6 +93,7 @@ export function FilterBar({ active, onToggle, count, source, hasCrawls, onOpenCr
         <p role="status" className="rounded-full bg-paper px-3 py-1 font-display text-xs text-ink shadow">
           {countText}
         </p>
+        {source === 'demo' && <a href="/?demo=off" className="pointer-events-auto rounded-full bg-ink px-3 py-1 text-xs text-volt">Exit demo</a>}
         {source === 'fallback' && noteDelayPassed && (
           <p className="rounded-full bg-ink/85 px-3 py-1 text-xs text-paper/80 shadow lg:px-0">Using Midtown — location off</p>
         )}

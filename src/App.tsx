@@ -186,7 +186,8 @@ export default function App() {
   const [introReady, setIntroReady] = useState(false)
   const onIntroReady = useCallback(() => setIntroReady(true), [])
   const loading = !data.error && (!data.loaded || !introReady)
-  const { origin, source } = useLocation()
+  const rehearsal = getBackend().rehearsal
+  const { origin, source } = useLocation(rehearsal)
   const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | 'night' | null>(null)
   const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
   const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
@@ -207,9 +208,12 @@ export default function App() {
   const checkoutPending = useRef(false)
   const biltReturnHandledRef = useRef(false)
   // Payment-success flow by default while Bilt staging is locked. ?checkout=live restores the redirect. Read once on mount.
-  const [demoCheckoutMode] = useState(() => demoCheckoutEnabled(window.location.search))
+  const [demoCheckoutMode] = useState(() => rehearsal || demoCheckoutEnabled(window.location.search))
   const [demoCheckout, setDemoCheckout] = useState<DemoCheckout | null>(null)
-  const [demoPaid, setDemoPaid] = useState(loadDemoPaid)
+  const owner = rehearsal ? data.me?.id : undefined
+  const [passes, setPasses] = useState(() => ({ owner, paid: loadDemoPaid(undefined, owner) }))
+  if (passes.owner !== owner) setPasses({ owner, paid: loadDemoPaid(undefined, owner) })
+  const demoPaid = passes.paid
   // Settles the claim button's promise when the demo success sheet closes.
   const demoSettle = useRef<{ resolve(): void; reject(e: Error): void } | null>(null)
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
@@ -398,7 +402,8 @@ export default function App() {
       const covered = current.itemType === 'drop'
         ? [current.id]
         : data.stops.filter((s) => s.crawl_id === current.id).map((s) => s.flyer_id)
-      setDemoPaid(addDemoPaid(demoPaid, covered, { itemType: current.itemType, itemId: current.id, title: current.title }))
+      const pass = { itemType: current.itemType, itemId: current.id, title: current.title }
+      setPasses({ owner, paid: addDemoPaid(demoPaid, covered, pass, undefined, owner) })
       settle?.resolve()
     } catch (e) {
       setToast('Could not save your demo checkout')
@@ -712,6 +717,8 @@ export default function App() {
               rsvps={data.rsvps}
               users={data.users}
               friendIds={data.friendIds}
+              showFriendCount={rehearsal}
+              hideRsvp={rehearsal && selected.boosted && !selectedGoing}
               meId={meId}
               onToggle={() => toggleGoing(selected.id, selectedGoing)}
             />
