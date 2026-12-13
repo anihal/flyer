@@ -1,10 +1,9 @@
-import { pinRotationDeg } from './pinStyle.ts'
 import type { Flyer } from './types.ts'
 
 export function pinTransform(flyer: Flyer, selected: boolean) {
   return {
     scale: (flyer.boosted ? 1.25 : 1) * (selected ? 1.1 : 1),
-    rotation: selected ? 0 : pinRotationDeg(flyer.id),
+    rotation: 0,
   }
 }
 

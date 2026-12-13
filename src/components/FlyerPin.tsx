@@ -81,6 +81,8 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, near
   const stacked = groupCount > 1
   const sponsored = isSponsoredFlyer(flyer.id)
   const label = stacked ? `Choose from ${groupCount} flyers including ${flyer.title}, ${flyer.vibe}` : `${flyer.title}, ${flyer.vibe}`
+  // Quiet pins (no Drop, nobody going, not soon) shrink to a vibe dot so the featured flyers stay readable.
+  const quiet = !flyer.boosted && !sponsored && goingCount === 0 && !soon && !selected && stopNumber === undefined
 
   if (compact && stopNumber !== undefined) {
     return (
@@ -100,6 +102,29 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, near
     )
   }
 
+  if (quiet) {
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup={stacked ? 'dialog' : undefined}
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelect(flyer.id)
+        }}
+        className="flyer-pin-drop relative grid size-8 cursor-pointer place-items-center rounded-full border-2 border-ink bg-paper text-hot shadow-lg"
+        style={{ animationDelay: `${pinDelayMs(index)}ms` }}
+      >
+        <VibeIcon vibe={flyer.vibe} className="size-4" />
+        {stacked && (
+          <span className="absolute -right-2 -bottom-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-volt px-1 font-display text-[10px] text-ink">
+            {groupCount}
+          </span>
+        )}
+      </button>
+    )
+  }
+
   return (
     <button
       type="button"
@@ -109,7 +134,7 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, near
         e.stopPropagation()
         onSelect(flyer.id)
       }}
-      className="flyer-pin-drop relative block w-24 cursor-pointer rounded-sm bg-paper p-2 pt-3 text-left text-ink shadow-lg transition-transform duration-200"
+      className="flyer-pin-drop relative block w-24 cursor-pointer rounded-sm bg-paper p-2 text-left text-ink shadow-lg transition-transform duration-200"
       style={{
         transform: `rotate(${rotation}deg) scale(${scale})`,
         transformOrigin: '50% 100%',
@@ -117,27 +142,16 @@ export default function FlyerPin({ flyer, now, index, selected, goingCount, near
       }}
     >
       {stacked && (
-        <>
-          <span aria-hidden="true" className="absolute inset-0 -z-30 translate-x-1 rotate-6 rounded-sm bg-volt shadow" />
-          <span aria-hidden="true" className="absolute inset-0 -z-20 -translate-x-1 -rotate-6 rounded-sm bg-paper shadow" />
-          <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-sm bg-paper shadow" />
-          <span className="absolute -right-3 -bottom-3 z-10 grid h-6 min-w-6 place-items-center rounded-full border-2 border-ink bg-volt px-1 font-display text-xs text-ink shadow">
-            {groupCount}
-          </span>
-        </>
+        <span className="absolute -right-3 -bottom-3 z-10 grid h-6 min-w-6 place-items-center rounded-full border-2 border-ink bg-volt px-1 font-display text-xs text-ink shadow">
+          {groupCount}
+        </span>
       )}
-      {live && (
+      {live && flyer.boosted && (
         <span
           aria-hidden="true"
           className="flyer-pulse-ring pointer-events-none absolute inset-0 rounded-sm border-2 border-hot"
         />
       )}
-      <span
-        aria-hidden="true"
-        className={`absolute -top-2 left-1/2 h-4 w-10 -translate-x-1/2 -rotate-3 opacity-80 ${
-          flyer.boosted ? 'bg-hot' : 'bg-volt'
-        }`}
-      />
       {soon && (
         <span className="absolute -right-2 -top-4 whitespace-nowrap rounded-full bg-volt px-2 py-0.5 font-display text-[10px] text-ink shadow">
           in {minutes} min
