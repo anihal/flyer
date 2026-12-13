@@ -1,5 +1,6 @@
 // Local backend: seed data in a closure, with my own changes saved to localStorage.
 import { buildDemoData } from '../../data/demoCatalog.ts'
+import { nowFor } from '../demoClock.ts'
 import { CLUB_KEY } from '../demoClub.ts'
 import { answerCrew, CREW_KEY, inviteCrew, loadCrew, saveCrew } from '../demoCrew.ts'
 import { BAR_ID, SET_ID, buildDemoNight, DJ_ID, TONY_ID } from '../../data/demoNight.ts'
@@ -130,6 +131,8 @@ function startActivity(tick: () => boolean): () => void {
 }
 
 export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona): Backend {
+  const rehearsalAt = persona ? now.getTime() : undefined
+  const clock = () => nowFor({ rehearsalAt })
   const seed = persona ? buildDemoNight(now) : buildDemoData(now)
   const userId = persona === 'tony' ? TONY_ID : persona === 'dj' ? DJ_ID : DEMO_ME_ID
   const key = persona ? demoKey(userId) : STORAGE_KEY
@@ -182,7 +185,7 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
 
   function upsertMine(flyerId: string, status: RsvpStatus | null): void {
     rsvps = rsvps.filter((r) => !(r.user_id === userId && r.flyer_id === flyerId))
-    if (status) rsvps.push({ user_id: userId, flyer_id: flyerId, status, created_at: new Date().toISOString() })
+    if (status) rsvps.push({ user_id: userId, flyer_id: flyerId, status, created_at: clock().toISOString() })
   }
 
   function watchDemo() {
@@ -201,7 +204,7 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
   }
 
   function simulateFriend(): boolean {
-    const next = pickFriendRsvp(flyers, rsvps, friendIds(), new Date())
+    const next = pickFriendRsvp(flyers, rsvps, friendIds(), clock())
     if (!next) return false
     rsvps = [...rsvps.filter((r) => !(r.user_id === next.user_id && r.flyer_id === next.flyer_id)), next]
     emit({ kind: 'rsvps' })
@@ -209,13 +212,13 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
   }
 
   const bar = seed.flyers.find(f => f.id === BAR_ID)
-  const invites = localInvites(me.id, flyers)
+  const invites = localInvites(me.id, flyers, clock)
   const eligible = seed.rsvps.filter(r => r.flyer_id === SET_ID && r.status === 'going').map(r => r.user_id)
   const crewRows = () => bar ? loadCrew(bar.starts_at).filter(row => eligible.includes(row.userId)) : []
   const accepted = () => crewRows().filter(row => row.status === 'accepted')
 
   function changeCrew(update: (rows: ReturnType<typeof crewRows>) => ReturnType<typeof crewRows>) {
-    if (!bar || userId !== TONY_ID || !isActive(bar, new Date())) throw new Error('Unavailable invitation')
+    if (!bar || userId !== TONY_ID || !isActive(bar, clock())) throw new Error('Unavailable invitation')
     saveCrew(bar.starts_at, update(crewRows()))
     emit({ kind: 'rsvps' })
   }
@@ -223,6 +226,7 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
   return {
     mode: 'local',
     rehearsal: Boolean(persona),
+    rehearsalAt,
     ...invites,
     crew: userId === TONY_ID ? {
       eligible,
@@ -283,7 +287,7 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
       return flyer
     },
     async listRsvps() {
-      const at = new Date()
+      const at = clock()
       const activeIds = new Set(flyers.filter((f) => isActive(f, at)).map((f) => f.id))
       const rows = rsvps.filter((r) => r.user_id === userId || activeIds.has(r.flyer_id))
       // Read acceptance and its public RSVP from the same record, including after reload.

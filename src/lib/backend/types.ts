@@ -10,8 +10,17 @@ export interface Backend {
     answer(id: string, accept: boolean): void
   }
   readonly rehearsal?: boolean
+  readonly rehearsalAt?: number
   readonly mode: 'local' | 'supabase'
-  me(): Promise<User> // supabase: anonymous sign-in on first call
+  auth?: {
+    isGuest(): Promise<boolean>
+    isAnonymous(): Promise<boolean>
+    signIn(email: string, password: string): Promise<void>
+    signUp(email: string, password: string): Promise<'signed-in' | 'confirm'>
+    signOut(): Promise<void>
+    onChange(listener: () => void): () => void
+  }
+  me(): Promise<User>
   setDisplayName(name: string): Promise<User>
   listUsers(): Promise<User[]>
   listFriendIds(): Promise<string[]>

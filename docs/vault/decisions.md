@@ -181,3 +181,7 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
 - **2026-12-12 | Offer eligibility**
   - The DJ’s optional Afterglow Club is a local preview. Only registered live event and host pairs can initiate Whop checkout.
   - Keep the existing live Vinyl Club restricted to unboosted events. Never sell a real membership under the rehearsal identity.
+
+## S8 live presentation
+
+Keep existing Supabase identities when introducing guest browsing and email login. Only the demo backend supplies a fixed 7 pm ET timestamp for the current NYC event night. Both tabs use this for discovery and scheduling while the public map follows real time.

@@ -13,34 +13,84 @@ function unwrap(table: string, result: Result): unknown {
   return result.data
 }
 
-function profiles(client: SupabaseClient) {
-  let profile: Promise<User> | undefined
+function accounts(client: SupabaseClient, invalidate: () => void) {
+  const listeners = new Set<() => void>()
+  let identity: string | undefined
+  client.auth.onAuthStateChange((event, session) => {
+    const next = session?.user.id ?? ''
+    if (identity === next) return
+    const initial = identity === undefined && event === 'INITIAL_SESSION'
+    identity = next
+    invalidate()
+    if (!initial) listeners.forEach(listener => listener())
+  })
 
-  async function loadProfile(): Promise<User> {
-    const { session } = unwrap('auth', await client.auth.getSession())
-    const user = session?.user ?? unwrap('auth', await client.auth.signInAnonymously()).user
-    if (!user) throw new Error('auth: Missing anonymous user')
-    const id = user.id
+  return {
+    async isGuest() {
+      const { session } = unwrap('auth', await client.auth.getSession())
+      return !session
+    },
+    async isAnonymous() {
+      const { session } = unwrap('auth', await client.auth.getSession())
+      return !!session?.user.is_anonymous
+    },
+    async signIn(email, password) {
+      unwrap('auth', await client.auth.signInWithPassword({ email: email.trim(), password }))
+    },
+    async signUp(email, password) {
+      const { session } = unwrap('auth', await client.auth.signUp({ email: email.trim(), password }))
+      return session ? 'signed-in' : 'confirm'
+    },
+    async signOut() {
+      const { error } = await client.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    },
+    onChange(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  } satisfies NonNullable<Backend['auth']>
+}
+
+async function requireUser(me: Backend['me']) {
+  const user = await me()
+  if (!user.id) throw new Error('Sign in to continue')
+  return user
+}
+
+function profiles(client: SupabaseClient) {
+  let profile: { id: string; value: Promise<User> } | undefined
+  const auth = accounts(client, () => { profile = undefined })
+
+  async function loadProfile(id: string): Promise<User> {
     unwrap('users', await client.from('users').upsert({ id, name: 'Night Owl' }, { ignoreDuplicates: true }))
     return unwrap('users', await client.from('users').select().eq('id', id).single<User>())
   }
 
   // Concurrent initial reads must see the profile trigger's friendships and past RSVPs.
-  function me(): Promise<User> {
-    profile ??= loadProfile().catch((error) => {
-      profile = undefined
-      throw error
-    })
-    return profile
+  async function me(): Promise<User> {
+    const { session } = unwrap('auth', await client.auth.getSession())
+    // Legacy anonymous sessions still own RSVPs, hosted flyers and paid memberships.
+    if (!session) return { id: '', name: 'Guest', avatar_url: null }
+    const id = session.user.id
+    if (profile?.id !== id) {
+      const value = loadProfile(id).catch((error) => {
+        if (profile?.value === value) profile = undefined
+        throw error
+      })
+      profile = { id, value }
+    }
+    return profile.value
   }
 
   return {
+    auth,
     me,
     async setDisplayName(name) {
-      const { id } = await me()
+      const { id } = await requireUser(me)
       const result = await client.from('users').update({ name }).eq('id', id).select().single<User>()
       const updated = unwrap('users', result)
-      profile = Promise.resolve(updated)
+      if (profile?.id === id) profile.value = Promise.resolve(updated)
       return updated
     },
     async listUsers() {
@@ -49,10 +99,11 @@ function profiles(client: SupabaseClient) {
     },
     async listFriendIds() {
       const { id } = await me()
+      if (!id) return []
       const result = await client.from('friendships').select('friend_id').eq('user_id', id)
       return unwrap('friendships', result).map((row) => row.friend_id)
     },
-  } satisfies Pick<Backend, 'me' | 'setDisplayName' | 'listUsers' | 'listFriendIds'>
+  } satisfies Pick<Backend, 'auth' | 'me' | 'setDisplayName' | 'listUsers' | 'listFriendIds'>
 }
 
 function flyers(client: SupabaseClient, me: Backend['me']) {
@@ -72,19 +123,20 @@ function flyers(client: SupabaseClient, me: Backend['me']) {
     },
     async listHosted() {
       const { id } = await me()
+      if (!id) return []
       const result = await client.from('flyers').select().eq('created_by', id).eq('source', 'user')
         .order('starts_at', { ascending: false }).limit(100)
       return unwrap('flyers', result)
     },
     async editFlyer(flyerId, input, photo) {
-      const { id } = await me()
+      const { id } = await requireUser(me)
       const image_url = photo ? await uploadPhoto(id, photo) : input.image_url
       const result = await client.from('flyers').update({ ...input, image_url }).eq('id', flyerId)
         .eq('created_by', id).eq('source', 'user').select().single<Flyer>()
       return unwrap('flyers', result)
     },
     async createFlyer(input, photo) {
-      const { id } = await me()
+      const { id } = await requireUser(me)
       const image_url = photo ? await uploadPhoto(id, photo) : input.image_url
       const row = { ...input, image_url, source: 'user', source_url: null, created_by: id, boosted: false }
       return unwrap('flyers', await client.from('flyers').insert(row).select().single<Flyer>())
@@ -96,17 +148,19 @@ function rsvps(client: SupabaseClient, me: Backend['me']) {
   return {
     async listRsvps() {
       const { id } = await me()
+      const current = client.from('rsvps').select('*, flyers!inner(ends_at)')
+        .gt('flyers.ends_at', new Date().toISOString())
       const [others, mine] = await Promise.all([
-        client.from('rsvps').select('*, flyers!inner(ends_at)')
-          .neq('user_id', id).gt('flyers.ends_at', new Date().toISOString()),
-        client.from('rsvps').select().eq('user_id', id),
+        id ? current.neq('user_id', id) : current,
+        id ? client.from('rsvps').select().eq('user_id', id) : null,
       ])
       const active = unwrap('rsvps', others).map(({ user_id, flyer_id, status, created_at }): Rsvp =>
         ({ user_id, flyer_id, status, created_at }))
-      return [...active, ...unwrap('rsvps', mine)]
+      return mine ? [...active, ...unwrap('rsvps', mine)] : active
     },
     async listMyGoingVisits() {
       const { id } = await me()
+      if (!id) return []
       const result = await client.from('rsvps').select('flyers!inner(starts_at,lat,lng)')
         .eq('user_id', id).eq('status', 'going')
         .overrideTypes<{ flyers: GoingVisit }[], { merge: false }>()
@@ -116,7 +170,7 @@ function rsvps(client: SupabaseClient, me: Backend['me']) {
       return (await this.listMyGoingVisits()).map(visit => nightKey(new Date(visit.starts_at)))
     },
     async setRsvp(flyerId, status) {
-      const { id } = await me()
+      const { id } = await requireUser(me)
       const table = client.from('rsvps')
       const row = { user_id: id, flyer_id: flyerId, status }
       const result = status === null
@@ -136,12 +190,13 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     ...flyers(client, users.me),
     ...rsvps(client, users.me),
     async accessToken() {
-      await users.me()
-      const { data } = await client.auth.getSession()
-      return data.session?.access_token ?? null
+      const { id } = await users.me()
+      if (!id) return null
+      const { session } = unwrap('auth', await client.auth.getSession())
+      return session?.user.id === id ? session.access_token : null
     },
     ...connectedReferrals(async (name, params) => {
-      await users.me()
+      await requireUser(users.me)
       return client.rpc(name, params).abortSignal(AbortSignal.timeout(8000))
     }),
     async listCrawls() {
@@ -152,7 +207,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       return { crawls: unwrap('crawls', crawls), stops: unwrap('crawl_stops', stops) }
     },
     async joinCrawl(crawlId) {
-      const { id } = await users.me()
+      const { id } = await requireUser(users.me)
       const result = await client.from('crawl_stops').select('flyer_id').eq('crawl_id', crawlId)
       const ids = new Set(unwrap('crawl_stops', result).map((stop) => stop.flyer_id))
       if (!ids.size) return

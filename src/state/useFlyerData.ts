@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { nowFor } from '../lib/demoClock.ts'
 import { getBackend } from '../lib/backend/index.ts'
 import type { Backend, BackendEvent } from '../lib/backend/index.ts'
 import type { GoingVisit } from '../lib/backend/types.ts'
@@ -69,7 +70,7 @@ export function useFlyerData(): FlyerData {
   const [crawls, setCrawls] = useState<Crawl[]>([])
   const [stops, setStops] = useState<CrawlStop[]>([])
   const [visits, setVisits] = useState<GoingVisit[]>([])
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(() => nowFor(backend))
   const [lastEvent, setLastEvent] = useState<LastEvent | null>(null)
 
   // Refs mirror state so the subscribe callback never reads stale values.
@@ -105,7 +106,7 @@ export function useFlyerData(): FlyerData {
   }, [backend, applyRsvps])
 
   const fetchFlyers = useCallback(async () => {
-    const f = await backend.listActiveFlyers(new Date())
+    const f = await backend.listActiveFlyers(nowFor(backend))
     if (aliveRef.current) applyFlyers(f, loadedRef.current)
   }, [backend, applyFlyers])
 
@@ -121,7 +122,7 @@ export function useFlyerData(): FlyerData {
       backend.me(),
       backend.listUsers(),
       backend.listFriendIds(),
-      backend.listActiveFlyers(new Date()),
+      backend.listActiveFlyers(nowFor(backend)),
       backend.listRsvps(),
       backend.listMyGoingVisits(),
       backend.listCrawls(),
@@ -169,7 +170,7 @@ export function useFlyerData(): FlyerData {
       run().catch(logRefetchError)
     }
     const unsubscribe = backend.subscribe(onEvent)
-    const timer = setInterval(() => setNow(new Date()), TICK_MS)
+    const timer = setInterval(() => setNow(nowFor(backend)), TICK_MS)
     return () => {
       cancelled = true
       aliveRef.current = false
@@ -196,7 +197,7 @@ export function useFlyerData(): FlyerData {
       const prevRow = rsvpsRef.current.find((r) => r.user_id === myId && r.flyer_id === flyerId)
       const isMine = (r: Rsvp): boolean => r.user_id === myId && r.flyer_id === flyerId
       const optimistic: Rsvp[] = status
-        ? [{ user_id: myId, flyer_id: flyerId, status, created_at: new Date().toISOString() }]
+        ? [{ user_id: myId, flyer_id: flyerId, status, created_at: nowFor(backend).toISOString() }]
         : []
       // The friend diff is skipped because only my row changes.
       replaceMine(isMine, optimistic)
@@ -223,7 +224,7 @@ export function useFlyerData(): FlyerData {
       const created = await backend.createFlyer(input, photo)
       await fetchFlyers()
       // A “Now” post starts after the last minute tick. Show it in the live filter immediately.
-      setNow(new Date())
+      setNow(nowFor(backend))
       return created
     },
     [backend, fetchFlyers],
