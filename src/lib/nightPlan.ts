@@ -13,8 +13,50 @@ export function nightPlanKey(mode: 'local' | 'supabase', userId: string) {
   return `flyer:night:v1:${mode}:${userId}`
 }
 
+export function dinnerKey(mode: 'local' | 'supabase', userId: string) {
+  return `flyer:dinner:v1:${mode}:${userId}`
+}
+
 function str(v: unknown, max = 300): v is string {
   return typeof v === 'string' && v.length > 0 && v.length <= max
+}
+
+type Dinner = Pick<Flyer, 'id' | 'starts_at' | 'ends_at'>
+
+export function parseDinners(raw: string | null): Dinner[] {
+  if (!raw || raw.length > MAX_RAW) return []
+  try {
+    const rows: unknown = JSON.parse(raw)
+    if (!Array.isArray(rows)) return []
+    const dinners = new Map<string, Dinner>()
+    for (const row of rows.slice(0, LIMIT)) {
+      if (!str(row?.id, 128) || !str(row.starts_at, 64) || !str(row.ends_at, 64)) continue
+      const { id, starts_at, ends_at } = row
+      if (Date.parse(starts_at) < Date.parse(ends_at)) dinners.set(id, { id, starts_at, ends_at })
+    }
+    return [...dinners.values()]
+  } catch {
+    // A damaged local save should not prevent opening the map.
+    return []
+  }
+}
+
+export function activeDinnerIds(dinners: readonly Dinner[], flyers: readonly Flyer[], now: Date): string[] {
+  const ids: string[] = []
+  for (const dinner of dinners) {
+    if (Date.parse(dinner.ends_at) <= now.getTime()) continue
+    const flyer = flyers.find((f) => f.id === dinner.id)
+    if (flyer && isActive(flyer, now) && Date.parse(flyer.starts_at) === Date.parse(dinner.starts_at)) ids.push(dinner.id)
+  }
+  return ids
+}
+
+export function toggleSavedDinner(dinners: readonly Dinner[], flyer: Flyer, now: Date): Dinner[] {
+  const { id, starts_at, ends_at } = flyer
+  const rest = dinners.filter((d) => d.id !== id && Date.parse(d.ends_at) > now.getTime())
+  const saved = dinners.some((d) => d.id === id && Date.parse(d.starts_at) === Date.parse(starts_at) && Date.parse(d.ends_at) > now.getTime())
+  if (saved || !isActive(flyer, now)) return rest
+  return [{ id, starts_at, ends_at }, ...rest].slice(0, LIMIT)
 }
 
 export function parseNightPlan(raw: string | null): PlannedNight[] {
@@ -47,7 +89,7 @@ export function activePlan(plan: readonly PlannedNight[], now: Date): PlannedNig
 
 export function nightStops(
   plan: readonly PlannedNight[], flyers: readonly Flyer[], rsvps: readonly Rsvp[],
-  users: readonly User[], friendIds: readonly string[], meId: string | null, now: Date,
+  users: readonly User[], friendIds: readonly string[], meId: string | null, now: Date, dinnerIds: readonly string[] = [],
 ): NightStop[] {
   const byId = new Map(flyers.map((f) => [f.id, f]))
   const stops = new Map<string, NightStop>()
@@ -55,6 +97,11 @@ export function nightStops(
     const flyer = byId.get(night.flyerId)
     if (!flyer || !isActive(flyer, now) || stops.has(flyer.id)) continue
     stops.set(flyer.id, { flyer, night, friends: [] })
+  }
+
+  for (const id of dinnerIds.slice(0, LIMIT)) {
+    const flyer = byId.get(id)
+    if (flyer && isActive(flyer, now) && !stops.has(id)) stops.set(id, { flyer, night: null, friends: [] })
   }
 
   // Derive automatic stops so cancellations and failed RSVP writes leave manual plans intact.

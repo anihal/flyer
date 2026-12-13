@@ -73,3 +73,6 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 | Vite | Local demo or Supabase. Dev builds can read a Bilt member snapshot. | http://localhost:5173 |
 | Netlify Dev | Same backend choices plus Functions and staging Checkout with credentials. Store the snapshot on this origin for Checkout. | http://localhost:8888 |
 | Production | GitHub Actions on main publishes to Netlify with Supabase, NYC permits and String. Public builds ignore member snapshots. | https://flyer-nyc.netlify.app |
+
+## S8 rehearsal
+Use `/?demo=login` or open `/?demo=tony` and `/?demo=dj` in two tabs of one browser profile. Use `/?demo=reset` for a fresh take. Exit with `/?demo=off`. These routes use local fixtures and mock Bilt checkout. Supabase stays separate.
