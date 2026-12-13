@@ -1,4 +1,4 @@
-import { VINYL_FLYER } from '../../../src/lib/vinylClub.ts'
+import { liveOfferId, VINYL_FLYER } from '../../../src/lib/vinylClub.ts'
 
 export const VARIANT = 'plan_WbWg3TPM009B1'
 export const PRODUCT = 'prod_gULUf3pU7l2Yg'
@@ -46,10 +46,11 @@ export function checkoutUrl(id: string) {
   return `https://whop.com/checkout/${id}/`
 }
 
-export async function createCheckout(key: string, order: string, request = fetch) {
+export async function createCheckout(key: string, order: string, request = fetch, flyerId = VINYL_FLYER) {
+  if (!liveOfferId(flyerId)) throw new Error('Offer unavailable')
   const checkout = await whop(key, 'checkout_configurations', request, {
     account_id: ACCOUNT, variant_id: VARIANT, metadata: { flyer_order_id: order },
-    redirect_url: 'https://flyer-nyc.netlify.app/?flyer=' + VINYL_FLYER,
+    redirect_url: 'https://flyer-nyc.netlify.app/?flyer=' + encodeURIComponent(flyerId),
   }) as { id: string; purchase_url: string; variant?: { id: string }; mode: string }
   if (checkout.variant?.id !== VARIANT || checkout.mode !== 'payment'
     || checkout.purchase_url !== checkoutUrl(checkout.id)) throw new Error('Unexpected checkout')

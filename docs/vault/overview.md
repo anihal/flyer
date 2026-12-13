@@ -76,3 +76,5 @@ Waves K and L merged into main. S4 wave L added the opening map flight, neighbor
 
 ## S8 rehearsal
 Use `/?demo=login` or open `/?demo=tony` and `/?demo=dj` in two tabs of one browser profile. Use `/?demo=reset` for a fresh take. Exit with `/?demo=off`. These routes use local fixtures and mock Bilt checkout. Supabase stays separate.
+
+The Hosting section lists the member's flyers. The form accepts exact NYC times and updates through the original owner. The Whop function accepts the optional flyer query parameter and checks its live registration.

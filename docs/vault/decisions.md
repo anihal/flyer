@@ -177,3 +177,7 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
 - **2026-12-12 | Named demo invitations**
   - Store Tony’s invitations per bar occurrence. Derive accepted RSVPs and reward summaries from the same records. No external messages are sent.
+
+- **2026-12-12 | Offer eligibility**
+  - The DJ’s optional Afterglow Club is a local preview. Only registered live event and host pairs can initiate Whop checkout.
+  - Keep the existing live Vinyl Club restricted to unboosted events. Never sell a real membership under the rehearsal identity.

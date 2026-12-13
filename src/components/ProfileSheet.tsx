@@ -1,6 +1,6 @@
 import { VinylClub } from './VinylClub.tsx'
 import { useEffect, useRef } from 'react'
-import type { FocusEvent } from 'react'
+import type { FocusEvent, ReactNode } from 'react'
 import type { BiltMemberContext } from '../lib/bilt.ts'
 import { neighborhoodBadges } from '../lib/rewards.ts'
 import type { Flyer, ReferralSummary, User } from '../lib/types.ts'
@@ -10,6 +10,7 @@ import { RewardsWallet } from './RewardsWallet.tsx'
 import { Avatar } from './Avatar.tsx'
 
 interface ProfileSheetProps {
+  hosting: ReactNode
   referrals: ReferralSummary[] | null | undefined
   now: Date
   me: User
@@ -27,7 +28,7 @@ interface ProfileSheetProps {
   onClose(): void
 }
 
-export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyers, planCount, onOpenPlan, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
+export function ProfileSheet({ hosting, referrals, now, me, streak, nightsOut, goingFlyers, planCount, onOpenPlan, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
 
   // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
@@ -88,6 +89,7 @@ export function ProfileSheet({ referrals, now, me, streak, nightsOut, goingFlyer
         />
       </div>
 
+      {hosting}
       <div className="mt-4 text-center">
         <p className="font-display text-7xl leading-none text-hot">{streak}</p>
         <p className="mt-1 font-hand text-lg">night streak</p>

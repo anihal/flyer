@@ -16,6 +16,8 @@ export interface Backend {
   listUsers(): Promise<User[]>
   listFriendIds(): Promise<string[]>
   listActiveFlyers(now: Date): Promise<Flyer[]> // ends_at > now
+  listHosted(): Promise<Flyer[]>
+  editFlyer(id: string, input: NewFlyer, photo?: File): Promise<Flyer>
   createFlyer(input: NewFlyer, photo?: File): Promise<Flyer>
   listRsvps(): Promise<Rsvp[]> // rsvps on active flyers + all of mine
   listMyGoingVisits(): Promise<GoingVisit[]>

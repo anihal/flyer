@@ -70,13 +70,26 @@ function flyers(client: SupabaseClient, me: Backend['me']) {
       const result = await client.from('flyers').select().gt('ends_at', now.toISOString()).order('starts_at')
       return unwrap('flyers', result)
     },
+    async listHosted() {
+      const { id } = await me()
+      const result = await client.from('flyers').select().eq('created_by', id).eq('source', 'user')
+        .order('starts_at', { ascending: false }).limit(100)
+      return unwrap('flyers', result)
+    },
+    async editFlyer(flyerId, input, photo) {
+      const { id } = await me()
+      const image_url = photo ? await uploadPhoto(id, photo) : input.image_url
+      const result = await client.from('flyers').update({ ...input, image_url }).eq('id', flyerId)
+        .eq('created_by', id).eq('source', 'user').select().single<Flyer>()
+      return unwrap('flyers', result)
+    },
     async createFlyer(input, photo) {
       const { id } = await me()
       const image_url = photo ? await uploadPhoto(id, photo) : input.image_url
       const row = { ...input, image_url, source: 'user', source_url: null, created_by: id, boosted: false }
       return unwrap('flyers', await client.from('flyers').insert(row).select().single<Flyer>())
     },
-  } satisfies Pick<Backend, 'listActiveFlyers' | 'createFlyer'>
+  } satisfies Pick<Backend, 'listActiveFlyers' | 'listHosted' | 'editFlyer' | 'createFlyer'>
 }
 
 function rsvps(client: SupabaseClient, me: Backend['me']) {
