@@ -132,3 +132,7 @@ Non-obvious traps. Format: problem -> cause -> fix. Newest first. Copy `_templat
 
 - **2026-12-12 | Reopening the bar after midnight lost the crew**
   - Active RSVP reads omit the ended set. Use the rehearsal’s original eligible attendees for the invite list.
+
+- **2026-12-12 | Production badge blocked Back to Flyer after mock checkout**
+  - The success sheet used fixed padding. Use the same `--sheet-bottom` clearance as event cards and scroll short screens.
+  - Test the full sequence with the Netlify badge present, including a real pointer click on Back to Flyer.
