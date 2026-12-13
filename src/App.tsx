@@ -23,6 +23,8 @@ import { PostFlyerSheet } from './components/PostFlyerSheet.tsx'
 import { Avatar } from './components/Avatar.tsx'
 import { stitchNightOut } from './lib/nightStitcher.ts'
 import { demoPartnersFor } from './data/demoPartners.ts'
+import { CrewPanel } from './components/CrewPanel.tsx'
+import { BAR_ID } from './data/demoNight.ts'
 import { NearbyNight } from './components/NearbyNight.tsx'
 import { NightStitcherCard } from './components/NightStitcherCard.tsx'
 import { NightPlanPanel } from './components/NightPlanPanel.tsx'
@@ -174,7 +176,7 @@ function CardInvite({ flyer, incoming, summary, going, reload, refresh }: {
   return <InvitePanel flyer={flyer} summary={summary} mode={backend.mode} going={going}
     accepted={refreshFailed && !going} pending={pending} error={error} code={code}
     onInvite={() => act('invite')} onAccept={incoming ? () => act('accept') : undefined}
-    onSimulate={backend.mode === 'local' ? action => act(action) : undefined} />
+    onSimulate={backend.mode === 'local' && !(backend.crew && flyer.id === BAR_ID) ? action => act(action) : undefined} />
 }
 
 export default function App() {
@@ -261,6 +263,9 @@ export default function App() {
   if (deepLinkHandled && invite && invite.flyerId !== selectedId) setInvite(null)
   const incoming = invite?.flyerId === selectedId ? invite?.code : undefined
   const { rows, pending: rewardsPending, reload } = useReferrals(profileOpen ? 'profile' : selectedId, data.rsvps)
+  const crew = selected?.id === BAR_ID && selectedGoing ? getBackend().crew : undefined
+  const crewFriends = crew ? data.users.filter(user => data.friendIds.includes(user.id)
+    && crew.eligible.includes(user.id)) : []
   const invitePanel = selected && (
     <CardInvite key={selected.id + selected.starts_at} flyer={selected} incoming={incoming}
       summary={rows === null ? null : rows?.find(row => row.flyerId === selected.id && Date.parse(row.startsAt) === Date.parse(selected.starts_at))}
@@ -732,6 +737,9 @@ export default function App() {
               meId={meId}
               onToggle={() => toggleGoing(selected.id, selectedGoing)}
             />
+            {crew && <CrewPanel friends={crewFriends} rows={crew.list()}
+              onInvite={async ids => { crew.invite(ids); await data.refresh() }}
+              onAnswer={async (id, accept) => { crew.answer(id, accept); await data.refresh(); reload() }} />}
             </>
           }
         />

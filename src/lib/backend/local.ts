@@ -1,6 +1,7 @@
 // Local backend: seed data in a closure, with my own changes saved to localStorage.
 import { buildDemoData } from '../../data/demoCatalog.ts'
-import { buildDemoNight, DJ_ID, TONY_ID } from '../../data/demoNight.ts'
+import { answerCrew, CREW_KEY, inviteCrew, loadCrew, saveCrew } from '../demoCrew.ts'
+import { BAR_ID, SET_ID, buildDemoNight, DJ_ID, TONY_ID } from '../../data/demoNight.ts'
 import { DEMO_ME_ID } from '../../data/seed.ts'
 import { WALK_RADIUS_M } from '../filters.ts'
 import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
@@ -20,6 +21,7 @@ const RESET_KEY = 'flyer:demo:reset'
 
 export function resetDemoNight() {
   try {
+    localStorage.removeItem(CREW_KEY)
     for (const id of [TONY_ID, DJ_ID]) {
       localStorage.removeItem(demoKey(id))
       localStorage.removeItem(savedKey('local', id))
@@ -174,6 +176,7 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
     if (typeof window === 'undefined') return () => {}
     const onStorage = (event: StorageEvent) => {
       if (event.key === RESET_KEY) return window.location.reload()
+      if (event.key === CREW_KEY) return emit({ kind: 'rsvps' })
       if (event.key !== demoKey(peerId)) return
       refreshPeer()
       emit({ kind: 'flyers' })
@@ -191,10 +194,45 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
     return true
   }
 
+  const bar = seed.flyers.find(f => f.id === BAR_ID)
+  const invites = localInvites(me.id, flyers)
+  const eligible = seed.rsvps.filter(r => r.flyer_id === SET_ID && r.status === 'going').map(r => r.user_id)
+  const crewRows = () => bar ? loadCrew(bar.starts_at).filter(row => eligible.includes(row.userId)) : []
+  const accepted = () => crewRows().filter(row => row.status === 'accepted')
+
+  function changeCrew(update: (rows: ReturnType<typeof crewRows>) => ReturnType<typeof crewRows>) {
+    if (!bar || userId !== TONY_ID || !isActive(bar, new Date())) throw new Error('Unavailable invitation')
+    saveCrew(bar.starts_at, update(crewRows()))
+    emit({ kind: 'rsvps' })
+  }
+
   return {
     mode: 'local',
     rehearsal: Boolean(persona),
-    ...localInvites(me.id, flyers),
+    ...invites,
+    crew: userId === TONY_ID ? {
+      eligible,
+      list: crewRows,
+      invite(ids) {
+        if (!rsvps.some(r => r.flyer_id === BAR_ID && r.user_id === userId && r.status === 'going')) {
+          throw new Error('Join the event before inviting friends')
+        }
+        changeCrew(rows => inviteCrew(rows, eligible.filter(id => friendIds().includes(id)), ids))
+      },
+      answer(id, accept) {
+        changeCrew(rows => answerCrew(rows, id, accept))
+      },
+    } : undefined,
+    async listMyReferrals() {
+      const summaries = await invites.listMyReferrals()
+      if (!bar || userId !== TONY_ID) return summaries
+      const others = summaries.filter(row => row.flyerId !== BAR_ID)
+      const guests = accepted().length + (summaries.find(row => row.flyerId === BAR_ID)?.guests ?? 0)
+      if (guests) others.push({
+        flyerId: bar.id, title: bar.title, startsAt: bar.starts_at, endsAt: bar.ends_at, guests, joinedByInvite: false,
+      })
+      return others
+    },
     me: async () => me,
     async setDisplayName(name) {
       me = { ...me, name }
@@ -219,7 +257,14 @@ export function createLocalBackend(now: Date = new Date(), persona?: DemoPersona
     async listRsvps() {
       const at = new Date()
       const activeIds = new Set(flyers.filter((f) => isActive(f, at)).map((f) => f.id))
-      return rsvps.filter((r) => r.user_id === userId || activeIds.has(r.flyer_id))
+      const rows = rsvps.filter((r) => r.user_id === userId || activeIds.has(r.flyer_id))
+      // Read acceptance and its public RSVP from the same record, including after reload.
+      if (bar && activeIds.has(bar.id)) {
+        for (const row of accepted()) {
+          rows.push({ user_id: row.userId, flyer_id: bar.id, status: 'going', created_at: bar.starts_at })
+        }
+      }
+      return rows
     },
     async listMyGoingVisits() {
       const byId = new Map(flyers.map((f) => [f.id, f]))

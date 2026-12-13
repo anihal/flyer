@@ -187,7 +187,7 @@ Tasks in one wave touch separate files, so each one can run as a separate subage
 | | AA | Later | WH5 account recovery → WH6 tickets, VIP and organizer onboarding | Deferred until after submission |
 | **[S8](./s8.md)** Demo prep | AB | P0 | DM1 accounts → DM2 cast and fixtures | Demo profiles deployed. Email auth remains on the development branch |
 | | AC | P0 | DM3 Bilt booking → DM4 dinner and afterparty | Verified locally |
-| | AD | P0 | DM5 targeted invites and one accepted referral | Planned |
+| | AD | P0 | DM5 targeted invites and one accepted referral | Verified in rehearsal |
 | | AE | P0 | DM6 host portfolio → DM7 Whop offer | Planned |
 | | AF | P0 | DM8 reset and three-minute rehearsal | Planned |
 | **[S5 verification](./s5-features.md#wave-q--integration-and-release)** | Q resumes | P0 | Repeat T1 on candidate, include referral regressions | Local checks, live session matching and cross-client checks passed. Connected failed-write rollback and hosted Checkout pending |
