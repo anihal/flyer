@@ -8,7 +8,7 @@ Related notes: [[00-index]], [[Flyer]], [[overview]], [[gotchas]], [[decisions]]
 
 - [[Flyer]] is the canonical project brief. Other docs link to it. Do not copy it.
 - [[plan/index]] is the canonical build plan. Each sprint has one file in `plan/`. Read the index and only the active sprint file.
-- `README.md` is for judges. Keep it short and link to [[Flyer]] for detail.
+- `README.md` introduces the project. Keep it short and link to [[Flyer]] for detail.
 
 ## Session start
 

@@ -10,4 +10,4 @@ Warning: ask your user before you write or run a migration.
 3. Run `npx supabase login`. Confirm the project reference matches the configured Supabase URL.
 4. Preview with `npx supabase db push --remote=<ref> --skip-vault --dry-run` using the project reference in place of `<ref>`.
 5. Check the target and pending migrations. After approval, repeat the command without `--dry-run`.
-6. Verify the schema and access policies on that project. Get separate approval before running the seed script.
+6. Verify the schema and access policies on that project.

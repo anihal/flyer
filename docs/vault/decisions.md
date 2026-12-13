@@ -6,13 +6,6 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - Bilt events are boosted flyers (Drops) and crawl stops (covered by a Crawl Pass). My passes are events covered by a bought pass while I am going, the same rule as the card's PassTicket.
   - Both narrow like "walk" and "neighbors" (AND), so they combine with the time filters. See `src/lib/filters.ts` and `src/App.tsx` (`biltIds`, `paidIds`).
 
-- **2026-12-12 | Demo checkout shows the payment-successful state and a pass**
-  - Bilt's hosted staging page needs a password the team lacks. The user asked to skip simulating checkout and show only the success state and what the app does next.
-  - The user made this the default on the deployed site. `?checkout=live` switches a tab to the real redirect (`flyer.checkoutMode` in sessionStorage), and `?checkout=demo` switches back. The success flow makes no `/api/bilt-checkout` call. To restore the redirect as the default, flip `demoCheckoutEnabled` in `src/lib/bilt.ts`.
-  - The user asked for no "demo" wording in this UI, so disclosure that payment was simulated belongs in the video and Devpost copy. Flyer styling only, no Bilt branding.
-  - "Back to Flyer" runs the same claim steps as a confirmed return (`applyBiltClaim`) without the server check. Claims are free RSVPs and crawl joins, so this grants nothing extra.
-  - The purchase is saved in sessionStorage (`flyer.demoPaid`) for each covered event: the Drop's event, or every crawl stop. Those cards show PassTicket while I am going. Its QR pattern (`src/lib/passCode.ts`) is decorative and does not scan, which avoids adding a dependency. Real returns record no pass yet.
-
 - **2026-12-12 | Tonight’s plan routes events by start time**
   - Combine manually saved events with the user's active Going RSVPs. Keep each event once and prefer its saved dining pairing.
   - Canceling an RSVP leaves manual saves intact. Join friends with Going RSVPs for each event.
@@ -20,31 +13,30 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - See `src/lib/nightPlan.ts` and `src/components/NightPlanPanel.tsx`.
 
 - **2026-12-12 | Vinyl Club NYC uses per-user Whop checkout**
-  - The user approved real recurring checkout. Bind one pending order to each anonymous Supabase account. Reuse it across tabs.
+  - The user approved real recurring checkout. Bind one pending order to each Supabase account. Reuse it across tabs.
   - Only a signed payment can associate a membership. Check current Whop access before serving the set list. Keep RSVP independent.
-  - Access follows the browser session. Recoverable accounts and additional sellers remain deferred. See [[plan/s7]].
+  - Access follows the account. Additional sellers remain deferred. See [[plan/s7]].
 
 - **2026-12-12 | Desktop discovery shares the map's filtered flyers**
   - At 64rem and wider, reserve a sidebar for the list and reuse the mobile sheets inside it.
   - Keep the map mounted across layout changes. Resize its canvas before framing selections, search results and crawl routes.
   - Keep `src/state/useDesktop.ts`, Tailwind's `lg` breakpoint and the media query in `src/index.css` aligned.
 
-- **2026-12-12 | Publish main independently of the demo catalog**
+- **2026-12-12 | Serialize production releases from main**
   - GitHub Actions serializes production releases to the existing Netlify site. Only the deploy step receives the Netlify token. Keep application settings on Netlify.
-  - The approved seed extends 100 demo listings for at least 48 hours through Sunday evening ET. Daily renewal touches expired catalog rows and associated stop times only. Stable IDs preserve RSVPs. A new start creates a new referral occurrence. Three historical events stay in the past.
-  - Incoming invitations remain in memory for the matching card. Strip the URL code before processing Checkout, require explicit acceptance and keep simulation local.
+  - Incoming invitations remain in memory for the matching card. Strip the URL code before processing Checkout, and require explicit acceptance.
 
-- **2026-12-12 | Derive demo rewards from qualifying RSVPs**
+- **2026-12-12 | Derive referral rewards from qualifying RSVPs**
   - The RSVP key serializes competing invitations. A trigger records the first Going transition, including ordinary RSVPs. Cancellation keeps a record until the account or flyer disappears.
-  - The original event start identifies a connected occurrence. Local seed times shift on reload, so the device uses the NYC night. Keep up to 200 demo records per device user.
+  - The original event start identifies a connected occurrence. Local records use the NYC night. Keep up to 200 records per user on each device.
   - The approved rate is 25 each or 50 for eligible sponsor IDs. Host credit caps at five guests, plus 50 at three and another 100 at five.
   - See `supabase/migrations/0002_referrals.sql`, `src/lib/referralRewards.ts` and `src/lib/localInvites.ts`.
 
 - **2026-12-12 | Plan Flyer referral attribution separately from Bilt loyalty**
   - **Reason:** A copied link cannot establish an RSVP or attendance. Qualify an explicit invited Going action atomically and count each guest once per event occurrence.
-  - **Tradeoff:** The user approved writing, testing and applying a referral migration. It remains unapplied. Two private tables isolate codes and cancellation history from public RSVP rows.
-  - Keep wallet calculations in Flyer. Avoid real point issuance, Bilt identifiers and payment changes. Local simulations never reach Supabase.
-  - Anonymous identities limit abuse prevention. A new account can look like another guest. Never describe these demo rewards as redeemable.
+  - **Tradeoff:** Two private tables isolate codes and cancellation history from public RSVP rows.
+  - Keep wallet calculations in Flyer. Avoid real point issuance, Bilt identifiers and payment changes.
+  - Anonymous identities limit abuse prevention. A new account can look like another guest. Never describe these rewards as redeemable.
   - **Source:** [Referral contract](plan/index.md#referral-contract) and [scope and proposed rates](plan/s5-referrals.md).
 
 - **2026-12-12 | Confirm the item on Bilt returns**
@@ -57,15 +49,15 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - The chooser can reach distinct events at one address. See `src/components/FlyerMap.tsx`.
 
 - **2026-12-12 | Use existing data for discovery and friend activity**
-  - **Reason:** The approved [S5 extension](plan/s5-features.md) must run without keys and preserve the Bilt demo. Keep ranking separate from map filters and grouping.
+  - **Reason:** The approved [S5 extension](plan/s5-features.md) must run without keys and preserve Bilt integration behavior. Keep ranking separate from map filters and grouping.
   - **Tradeoff:** Partner offers use approximate event neighborhoods because the snapshot lacks coordinates. Recommendations use current Going rows and selected vibes. Friend activity shows current plans without a permanent history.
-  - **Tradeoff:** Approved private bookmarks live on the device. Store up to 200 per user and backend. Seed bookmarks expire on NYC night rollover. Bookmarks never affect RSVPs or sync across devices. Friends use a separate sheet.
+  - **Tradeoff:** Approved private bookmarks live on the device. Store up to 200 per user and backend. Time-sensitive bookmarks expire on NYC night rollover. Bookmarks never affect RSVPs or sync across devices. Friends use a separate sheet.
   - **Source:** [S5 contract](plan/index.md#s5-extension-contract), `src/lib/bilt.ts`, `src/lib/rewards.ts`, `supabase/migrations/0001_init.sql`.
 
 - **2026-12-12 | Reuse RSVP history for neighborhood stamps**
   - Both backends return start time and coordinates through `listMyGoingVisits()`. The streak and stamps share one history request.
   - A Going RSVP counts toward a stamp once its event starts. This estimates attendance without tracking the user.
-  - Count each NYC night once per neighborhood. Use eight approximate seed areas. Award regular status on the second distinct night.
+  - Count each NYC night once per neighborhood. Use eight approximate neighborhood boundaries. Award regular status on the second distinct night.
   - Supabase expiry limits this history. No separate rewards table stores stamps.
 
 - **2026-12-12 | Use structured JSON and stable destination URLs for String**
@@ -73,12 +65,8 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - Use the final page URL for deduplication. The source registry puts String first when configured.
   - Both sources run concurrently. One failed source leaves the other source’s valid rows available for ingestion.
 
-- **2026-12-12 | Verify seed identities before upserting profiles**
-  - A duplicate email can belong to another account. Check the existing Auth ID and email before writing related rows.
-  - Use each table’s primary key for repeatable upserts in `scripts/seed.ts`.
-
 - **2026-12-12 | Share profile initialization across concurrent reads**
-  - The app requests users, friendships and RSVPs in parallel. Each waits for the same profile promise so the demo trigger finishes first.
+  - The app requests users, friendships and RSVPs in parallel. Each waits for the same profile promise before reading related rows.
   - Clear the promise after a failure to allow another attempt. Replace it after a display name change.
   - See `src/lib/backend/supabase.ts`.
 
@@ -86,11 +74,6 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - PostgREST can upsert on `source_url` with a plain unique constraint. A partial index would require an extra predicate.
   - A check requires a URL for web flyers and keeps it null for user flyers.
   - See `supabase/migrations/0001_init.sql`.
-
-- **2026-12-11 | New profiles inherit demo connections and past attendance**
-  - An insert trigger links new profiles to existing seed users. It copies the demo user's going RSVPs for ended flyers.
-  - The trigger skips seed profiles. Visitors who arrive before seeding can sign in but receive no backfill.
-  - Keep the eight IDs in `supabase/migrations/0001_init.sql` aligned with `SEED_USER_IDS` in `src/data/seed.ts`.
 
 - **2026-12-11 | Bilt checkout return is confirmed in an effect, not during render**
   - **Reason:** `confirmBiltCheckout` is async. The F4 deep link must keep adjusting state during render.
@@ -128,12 +111,12 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - **Source:** `AGENTS.md` (Phase-exit gate); plan Global Constraints.
 
 - **2026-12-11 | Saved local RSVPs are scoped to a night**
-  - **Reason:** Seed flyer ids stay fixed, but their times move to each new night. Old RSVPs on seed flyers inflated the streak.
+  - **Reason:** Counting old RSVPs for a later occurrence of the same event inflated the streak.
   - **Tradeoff:** `flyer:local:v1` adds a `night` field (`nightKey`). A save from another night keeps only RSVPs on my own flyers.
   - **Source:** `src/lib/backend/local.ts` (`initialRsvps`)
 
 - **2026-12-11 | Source links allow only http and https**
-  - **Reason:** `source_url` comes from scraped pages. A `javascript:` URL in `href` would run script.
+  - **Reason:** `source_url` comes from scraped pages. Restrict links to web protocols to prevent code execution.
   - **Tradeoff:** Other schemes, such as `mailto:`, do not render. N3 must also check the scheme at ingest.
   - **Source:** `src/components/FlyerCard.tsx` (`safeHttpUrl`)
 
@@ -142,18 +125,12 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
   - **Tradeoff:** The App skeleton differs from the F3 step 4 text.
   - **Source:** `src/App.tsx`
 
-- **2026-12-11 | Store seed friendships in both directions**
+- **2026-12-11 | Store friendships in both directions**
   - **Reason:** `listFriendIds` reads only rows where `user_id` is me, and each side can see the row under RLS.
   - **Tradeoff:** Two rows per friendship. The D7 trigger and D9 queries must not assume one direction.
-  - **Source:** `src/data/seed.ts` (`buildFriendships`)
-
-- **2026-12-11 | Deterministic seed ids**
-  - **Reason:** Seed ids use `00000000-0000-4000-8000-<kind><n>`, so the D7 trigger can hardcode `SEED_USER_IDS`. Users use kind `01`, flyers `02`, crawls `03`.
-  - **Tradeoff:** Changing the id scheme needs a matching migration change.
-  - **Source:** `src/data/seed.ts` (`seedId`)
 
 - **2026-12-11 | Local backend persists only my data**
-  - **Reason:** Seed data rebuilds from `now` on each load, so it stays fresh. Only my flyers, RSVPs, and name persist under `flyer:local:v1`.
+  - **Reason:** The local backend stores flyers, RSVPs and the profile name under `flyer:local:v1`.
   - **Tradeoff:** Photos are `blob:` URLs, so they do not survive a reload.
   - **Source:** `src/lib/backend/local.ts`
 
@@ -169,23 +146,15 @@ Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
 - **2026-12-11 | Bilt member context comes from 2 MCP tools**
   - **Reason:** `get_loyalty_user` gives points and tier. `omnisearch` (DINING, neighborhood) gives Bilt partner venues with earn offers and merchant links. Nothing else is needed for the banner and profile.
-  - **Tradeoff:** The MCP has no member home-neighborhood field, so the demo passes the neighborhood by name. Only mapped fields go to `localStorage['flyer.bilt']`, never `loyaltyId` or raw responses.
+  - **Tradeoff:** The MCP has no member home-neighborhood field, so the client passes the neighborhood by name. Only mapped fields go to `localStorage['flyer.bilt']`, never `loyaltyId` or raw responses.
   - **Source:** Plan Task B1 Step 6; live MCP calls on 2026-12-11.
 
 - **2026-12-12 | Dinner is a private stop**
   - Store each dinner by user, backend and flyer occurrence. Merge with RSVP stops for the map. Saving never reserves a table.
 
-- **2026-12-12 | Named demo invitations**
-  - Store Tony’s invitations per bar occurrence. Derive accepted RSVPs and reward summaries from the same records. No external messages are sent.
-
 - **2026-12-12 | Offer eligibility**
-  - The DJ’s optional Afterglow Club is a local preview. Only registered live event and host pairs can initiate Whop checkout.
-  - Keep the existing live Vinyl Club restricted to unboosted events. Never sell a real membership under the rehearsal identity.
+  - Only registered event and host pairs can initiate Whop checkout. Vinyl Club requires an unboosted event.
 
-## S8 live presentation
-
-Keep existing Supabase identities when introducing guest browsing and email login. Only the demo backend supplies a fixed 7 pm ET timestamp for the current NYC event night. Both tabs use this for discovery and scheduling while the public map follows real time.
-
-## S8 production login
-
-Supabase Auth owns both presentation sessions. The admin-managed app_metadata.flyer_persona tag selects a local scenario after session resolution. It grants no permissions. Keep user-editable fields out of selection. The rehearsal backend exposes sign-out but no live payment token, and ignores hosted checkout returns. Use one browser profile across the two logins for shared fictional attendance.
+- **2026-12-12 | Account lifecycle**
+  - Preserve existing Supabase identities when adding guest browsing and email login. Rebuild private views and subscriptions when the signed-in user changes.
+  - Keep access decisions independent of user-editable profile fields. Check membership server-side before returning protected content.
