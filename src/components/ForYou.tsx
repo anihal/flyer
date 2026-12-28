@@ -1,5 +1,5 @@
-import { useEscape } from '../state/useEscape.ts'
-import { useEffect, useRef } from 'react'
+import { toggleSelection } from '../lib/filters.ts'
+import { DiscoverySheet } from './DiscoverySheet.tsx'
 import { distanceMeters, type LngLat } from '../lib/geo.ts'
 import { recommendFlyers } from '../lib/recommendations.ts'
 import { VIBES, type Flyer, type Vibe } from '../lib/types.ts'
@@ -18,35 +18,8 @@ interface ForYouProps {
 
 export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, source, onVibesChange, onClose, onSelect }: ForYouProps) {
   const picks = recommendFlyers(flyers, preferredVibes, neighborGoingIds, origin)
-  const close = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    const trigger = document.activeElement
-    close.current?.focus({ preventScroll: true })
-    return () => {
-      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
-    }
-  }, [])
-
-  useEscape(onClose)
-
-  function toggle(vibe: Vibe) {
-    const next = new Set(preferredVibes)
-    if (next.has(vibe)) next.delete(vibe)
-    else next.add(vibe)
-    onVibesChange(next)
-  }
-
   return (
-    <section
-      aria-label="For You"
-      className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl lg:pt-4"
-      style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
-    >
-      <div className="flex items-center justify-between lg:sticky lg:top-0 lg:bg-paper">
-        <h2 className="font-display text-xl">For You</h2>
-        <button ref={close} type="button" className="min-h-11 px-2 font-bold" onClick={onClose}>Close</button>
-      </div>
+    <DiscoverySheet title="For You" onClose={onClose}>
       <div className="flex items-center justify-between text-sm">
         <p>Pick your vibes for this visit</p>
         <button
@@ -64,7 +37,7 @@ export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, sourc
             key={vibe}
             type="button"
             aria-pressed={preferredVibes.has(vibe)}
-            onClick={() => toggle(vibe)}
+            onClick={() => onVibesChange(toggleSelection(preferredVibes, vibe))}
             className="flex min-h-9 items-center gap-1 rounded-full border border-ink px-2 text-xs font-bold capitalize aria-pressed:bg-ink aria-pressed:text-volt"
           >
             <VibeIcon vibe={vibe} />{vibe}
@@ -102,6 +75,6 @@ export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, sourc
         })}
       </ul>
       {!picks.length && <p className="py-4">No flyers match your current map filters.</p>}
-    </section>
+    </DiscoverySheet>
   )
 }

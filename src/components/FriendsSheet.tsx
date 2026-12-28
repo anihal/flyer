@@ -1,5 +1,4 @@
-import { useEscape } from '../state/useEscape.ts'
-import { useEffect, useRef } from 'react'
+import { DiscoverySheet } from './DiscoverySheet.tsx'
 import type { FriendActivity } from '../lib/friendActivity.ts'
 import { formatWindow } from '../lib/time.ts'
 import type { Flyer, User } from '../lib/types.ts'
@@ -15,17 +14,6 @@ interface FriendsSheetProps {
 }
 
 export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: FriendsSheetProps) {
-  const close = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    const trigger = document.activeElement
-    close.current?.focus({ preventScroll: true })
-    return () => {
-      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
-    }
-  }, [])
-
-  useEscape(onClose)
-
   const byId = new Map(flyers.map(f => [f.id, f]))
   const friends = new Map(users.map(u => [u.id, u]))
   const groups = new Map<string, FriendActivity[]>()
@@ -37,15 +25,7 @@ export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: Fr
   }
 
   return (
-    <section
-      aria-label="Friends"
-      className="desktop-panel fixed inset-x-0 bottom-0 z-20 max-h-[65dvh] animate-[sheet-up_220ms_ease-out] overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-4 pt-2 text-ink shadow-2xl lg:pt-4"
-      style={{ paddingBottom: 'max(var(--sheet-bottom, 16px), env(safe-area-inset-bottom))' }}
-    >
-      <div className="sticky top-0 flex items-center justify-between bg-paper">
-        <h2 className="font-display text-xl">Friends</h2>
-        <button ref={close} type="button" className="min-h-11 px-2 font-bold" onClick={onClose}>Close</button>
-      </div>
+    <DiscoverySheet title="Friends" stickyHeader onClose={onClose}>
       {!groups.size ? (
         <p className="py-4">No plans yet. Flyers your friends post or mark Going will appear here.</p>
       ) : (
@@ -86,6 +66,6 @@ export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: Fr
           })}
         </ul>
       )}
-    </section>
+    </DiscoverySheet>
   )
 }

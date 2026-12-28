@@ -7,6 +7,13 @@ export type FilterId = 'now' | 'soon' | 'walk' | 'neighbors' | 'bilt' | 'paid'
 
 export { WALK_RADIUS_M }
 
+export function toggleSelection<T>(selected: ReadonlySet<T>, item: T): Set<T> {
+  const next = new Set(selected)
+  if (next.has(item)) next.delete(item)
+  else next.add(item)
+  return next
+}
+
 export function applyFilters(
   flyers: Flyer[],
   active: ReadonlySet<FilterId>,

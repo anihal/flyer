@@ -1,7 +1,8 @@
 import { useEscape } from '../state/useEscape.ts'
 import { useEffect, useRef } from 'react'
 import type { DiscoveryQuery } from '../lib/discovery.ts'
-import { VIBES, type Vibe } from '../lib/types.ts'
+import { toggleSelection } from '../lib/filters.ts'
+import { VIBES } from '../lib/types.ts'
 import { VibeIcon } from './FlyerPin.tsx'
 
 interface DiscoveryControlsProps {
@@ -24,13 +25,6 @@ export function DiscoveryControls({ query, neighborhoods, count, hasSponsors, on
     event.preventDefault()
     onClose()
   })
-
-  function toggleVibe(vibe: Vibe) {
-    const vibes = new Set(query.vibes)
-    if (vibes.has(vibe)) vibes.delete(vibe)
-    else vibes.add(vibe)
-    onChange({ ...query, vibes })
-  }
 
   return (
     <form
@@ -79,7 +73,7 @@ export function DiscoveryControls({ query, neighborhoods, count, hasSponsors, on
             key={vibe}
             type="button"
             aria-pressed={query.vibes.has(vibe)}
-            onClick={() => toggleVibe(vibe)}
+            onClick={() => onChange({ ...query, vibes: toggleSelection(query.vibes, vibe) })}
             className="flex min-h-10 items-center justify-center gap-1 rounded-full bg-ink/10 text-sm font-semibold capitalize aria-pressed:bg-ink aria-pressed:text-volt"
           >
             <VibeIcon vibe={vibe} />{vibe}

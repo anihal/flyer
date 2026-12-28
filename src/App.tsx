@@ -45,7 +45,7 @@ import { PassTicket } from './components/PassTicket.tsx'
 import type { LngLat } from './lib/geo.ts'
 import type { Crawl, CrawlStop, Flyer, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
-import { WALK_RADIUS_M, applyFilters } from './lib/filters.ts'
+import { WALK_RADIUS_M, applyFilters, toggleSelection } from './lib/filters.ts'
 import type { FilterId } from './lib/filters.ts'
 import { useBookmarks } from './state/useBookmarks.ts'
 import { useFlyerData } from './state/useFlyerData.ts'
@@ -453,12 +453,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
 
   function toggleFilter(id: FilterId): void {
     setSearchResults([])
-    setFilters((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    setFilters((prev) => toggleSelection(prev, id))
   }
 
   // setRsvp has already rolled back its optimistic row when it throws.
