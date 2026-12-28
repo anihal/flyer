@@ -1,3 +1,4 @@
+import { isWebUrl } from '../normalize.ts'
 import { geocode, nyLocalToUtcIso, utcToNyLocal } from './nycPermits.ts'
 import type { EventSource, RawEvent } from './types.ts'
 
@@ -51,10 +52,6 @@ async function eventFromPage(
   }
 }
 
-function webUrl(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 2048 && /^https?:\/\//i.test(value) && URL.canParse(value)
-}
-
 export function createStringSource(apiUrl: string, apiKey: string, fetchFn: typeof fetch = fetch): EventSource {
   const base = apiUrl.replace(/\/$/, '')
   const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
@@ -99,8 +96,7 @@ export function createStringSource(apiUrl: string, apiKey: string, fetchFn: type
         for (const result of search.data.results.slice(0, 50)) {
           if (seen.size >= MAX_FETCHES || urls.length >= Math.min(4, limit - events.length)) break
           const url = result?.url
-          if (!webUrl(url)) continue
-          if (seen.has(url)) continue
+          if (!isWebUrl(url) || seen.has(url)) continue
           seen.add(url)
           urls.push(url)
         }
@@ -109,7 +105,7 @@ export function createStringSource(apiUrl: string, apiKey: string, fetchFn: type
           if (!page) return null
           // Google results from String are signed redirects that expire after six hours.
           const destination = page.finalUrl ?? url
-          if (!webUrl(destination) || new URL(destination).pathname.startsWith('/v1/search/link/')) return null
+          if (!isWebUrl(destination) || new URL(destination).pathname.startsWith('/v1/search/link/')) return null
           return eventFromPage(page.data, destination, fetchFn, budget)
         }))
         for (const event of batch) if (event) events.push(event)

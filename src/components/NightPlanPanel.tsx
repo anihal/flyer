@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEscape } from '../state/useEscape.ts'
 import { isDemoPartner } from '../data/demoPartners.ts'
 import type { NightStop } from '../lib/nightPlan.ts'
 import type { StitchedNight } from '../lib/nightStitcher.ts'
@@ -44,13 +44,7 @@ function WalkingDirections({ from, to }: { from: Flyer, to?: Flyer }) {
 }
 
 export function NightPlanPanel({ stops, now, onSelect, onClose }: NightPlanPanelProps) {
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [onClose])
+  useEscape(onClose)
 
   return (
     <section

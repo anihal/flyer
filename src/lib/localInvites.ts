@@ -1,12 +1,11 @@
-import { isActive, nightKey } from './time.ts'
+import { flyerOccurrence, isActive } from './time.ts'
 import type { Flyer, InviteOutcome, ReferralSummary } from './types.ts'
 
 const LIMIT = 200
 interface DemoInvite { id: string; occurrence: string; code: string; guests: number }
 
-function occurrence(f: Flyer, now: Date) {
-  // Demo IDs move to new time slots when the local seed refreshes.
-  return /^00000000-0000-4000-8000-02\d{10}$/.test(f.id) ? nightKey(now) : f.starts_at
+export function localInvitesKey(userId: string) {
+  return `flyer:invites:v1:${userId}`
 }
 
 function load(key: string): DemoInvite[] {
@@ -30,7 +29,7 @@ function load(key: string): DemoInvite[] {
 }
 
 export function localInvites(userId: string, flyers: Flyer[], clock = () => new Date()) {
-  const key = `flyer:invites:v1:${userId}`
+  const key = localInvitesKey(userId)
   let records = load(key)
 
   function save(record: DemoInvite) {
@@ -46,7 +45,7 @@ export function localInvites(userId: string, flyers: Flyer[], clock = () => new 
     const now = clock()
     const f = flyers.find(row => row.id === id)
     if (!f || !isActive(f, now)) return null
-    const stamp = occurrence(f, now)
+    const stamp = flyerOccurrence(f, now)
     return records.find(r => r.id === id && r.occurrence === stamp)
       ?? { id, occurrence: stamp, code: crypto.randomUUID(), guests: 0 }
   }
@@ -75,7 +74,7 @@ export function localInvites(userId: string, flyers: Flyer[], clock = () => new 
       const byId = new Map(flyers.map(f => [f.id, f]))
       return records.flatMap(({ id, occurrence: stamp, guests }) => {
         const f = byId.get(id)
-        if (!guests || !f || stamp !== occurrence(f, now)) return []
+        if (!guests || !f || stamp !== flyerOccurrence(f, now)) return []
         if (Date.parse(f.ends_at) <= now.getTime() - 7 * 86400000) return []
         return [{ flyerId: id, title: f.title, startsAt: f.starts_at, endsAt: f.ends_at, guests, joinedByInvite: false }]
       })

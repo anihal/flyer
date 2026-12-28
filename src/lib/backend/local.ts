@@ -5,9 +5,8 @@ import { CLUB_KEY } from '../demoClub.ts'
 import { answerCrew, CREW_KEY, inviteCrew, loadCrew, saveCrew } from '../demoCrew.ts'
 import { BAR_ID, SET_ID, buildDemoNight, DJ_ID, TONY_ID } from '../../data/demoNight.ts'
 import { DEMO_ME_ID } from '../../data/seed.ts'
-import { WALK_RADIUS_M } from '../filters.ts'
-import { distanceMeters, FALLBACK_LOCATION } from '../geo.ts'
-import { localInvites } from '../localInvites.ts'
+import { distanceMeters, FALLBACK_LOCATION, WALK_RADIUS_M } from '../geo.ts'
+import { localInvites, localInvitesKey } from '../localInvites.ts'
 import { dinnerKey, nightPlanKey } from '../nightPlan.ts'
 import { savedKey } from '../saved.ts'
 import { isActive, nightKey } from '../time.ts'
@@ -30,7 +29,7 @@ export function resetDemoNight() {
       localStorage.removeItem(savedKey('local', id))
       localStorage.removeItem(dinnerKey('local', id))
       localStorage.removeItem(nightPlanKey('local', id))
-      localStorage.removeItem(`flyer:invites:v1:${id}`)
+      localStorage.removeItem(localInvitesKey(id))
       localStorage.removeItem(`flyer.demoPaid:${id}`)
     }
     // Other rehearsal tabs need to discard private in-memory state too.
@@ -106,7 +105,7 @@ function buildUserFlyer(userId: string, input: NewFlyer, photo?: File): Flyer {
 function pickFriendRsvp(flyers: Flyer[], rsvps: Rsvp[], friendIds: string[], at: Date): Rsvp | null {
   const going = new Set(rsvps.filter((r) => r.status === 'going').map((r) => `${r.user_id}|${r.flyer_id}`))
   const near = flyers.filter(
-    (f) => isActive(f, at) && distanceMeters(FALLBACK_LOCATION, { lng: f.lng, lat: f.lat }) <= WALK_RADIUS_M,
+    (f) => isActive(f, at) && distanceMeters(FALLBACK_LOCATION, f) <= WALK_RADIUS_M,
   )
   const pairs = friendIds.flatMap((friendId) =>
     near.filter((f) => !going.has(`${friendId}|${f.id}`)).map((f) => ({ friendId, flyerId: f.id })),

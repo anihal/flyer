@@ -124,7 +124,8 @@ export function nightStops(
 }
 
 export function togglePlannedNight(plan: readonly PlannedNight[], night: StitchedNight, endsAt: string, now: Date): PlannedNight[] {
-  const rest = activePlan(plan, now).filter((n) => n.flyerId !== night.flyerId)
-  if (rest.length < activePlan(plan, now).length) return rest
+  const active = activePlan(plan, now)
+  const rest = active.filter((n) => n.flyerId !== night.flyerId)
+  if (rest.length < active.length) return rest
   return [{ ...night, endsAt }, ...rest].slice(0, LIMIT)
 }

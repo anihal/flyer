@@ -1,9 +1,9 @@
 import type { LngLat } from '../../../../src/lib/geo.ts'
+import { inNycBounds, MAX_DURATION_MS, TONIGHT_HORIZON_MS } from '../normalize.ts'
 import type { EventSource, RawEvent } from './types.ts'
 
 const SOURCE = 'nyc-permits'
 const ENDPOINT = 'https://data.cityofnewyork.us/resource/tvpp-9vvx.json'
-const TWELVE_HOURS = 12 * 60 * 60 * 1000
 const MAX_ROWS = 300
 const nyClock = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -49,9 +49,7 @@ export async function geocode(
     const coords = hit?.geometry?.coordinates
     if (!Array.isArray(coords)) return null
     const [lng, lat] = coords
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
-    if (lat < 40.47 || lat > 40.93 || lng < -74.27 || lng > -73.68) return null
-    return { lng, lat }
+    return inNycBounds(lat, lng) ? { lng, lat } : null
   } catch (error) {
     // A failed or timed-out lookup should leave just this event unlocated.
     if (signal.aborted || error instanceof TypeError || error instanceof SyntaxError) return null
@@ -98,9 +96,9 @@ export function parsePermitRows(rows: unknown): RawEvent[] {
 }
 
 function permitsUrl(now: Date, limit: number): URL {
-  // Older starts cannot be active within the 12-hour duration cap and crowd out small batches.
-  const earliest = utcToNyLocal(new Date(now.getTime() - TWELVE_HOURS))
-  const end = utcToNyLocal(new Date(now.getTime() + TWELVE_HOURS))
+  // Older starts cannot be active within the duration cap and crowd out small batches.
+  const earliest = utcToNyLocal(new Date(now.getTime() - MAX_DURATION_MS))
+  const end = utcToNyLocal(new Date(now.getTime() + TONIGHT_HORIZON_MS))
   const url = new URL(ENDPOINT)
   url.search = new URLSearchParams({
     $select: 'event_id,event_name,event_type,event_borough,event_location,start_date_time,end_date_time',
@@ -126,7 +124,7 @@ export function createNycPermitsSource(fetchFn: typeof fetch = fetch): EventSour
       for (const { event, borough } of permits(rows)) {
         if (budget.aborted || events.length >= limit) break
         // Multi-week installations fail normalization and would exhaust the lookup budget.
-        if (event.endsAt && Date.parse(event.endsAt) - Date.parse(event.startsAt) > TWELVE_HOURS) continue
+        if (event.endsAt && Date.parse(event.endsAt) - Date.parse(event.startsAt) > MAX_DURATION_MS) continue
         const query = event.address
         if (!query) continue
         if (!cache.has(query) && cache.size < 40) {

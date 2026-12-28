@@ -1,3 +1,4 @@
+import { useEscape } from '../state/useEscape.ts'
 import { VibeIcon } from './FlyerPin.tsx'
 import { VinylClub } from './VinylClub.tsx'
 import { hasVinylClub } from '../lib/vinylClub.ts'
@@ -50,20 +51,7 @@ export function FlyerCard({ flyer, saved, memoryOnly, onToggleSaved, offers, now
   const [claiming, setClaiming] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
-  // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
-  const onCloseRef = useRef(onClose)
-
-  useEffect(() => {
-    onCloseRef.current = onClose
-  })
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  useEscape(onClose)
 
   // A pending timer would set state after the card unmounts.
   useEffect(() => () => window.clearTimeout(timer.current), [])

@@ -10,6 +10,7 @@ export const MANHATTAN_CENTER: LngLat = { lng: -73.9857, lat: 40.7484 }
 export const MAP_STYLE_URL: string =
   import.meta.env?.VITE_MAP_STYLE_URL || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 
+export const WALK_RADIUS_M = 1200
 const EARTH_RADIUS_M = 6_371_000
 
 export function distanceMeters(a: LngLat, b: LngLat): number {
