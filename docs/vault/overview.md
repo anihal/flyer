@@ -25,10 +25,12 @@ Flyer combines a live NYC event map, social planning and creator tools. Producti
 - Wave R adds `src/lib/{inviteLinks,referralRewards,localInvites}.ts` and `src/lib/backend/referrals.ts`. The backend methods are lazy. Wave S added InvitePanel, useReferrals and sponsored discovery.
 - Profile renders `src/components/RewardsWallet.tsx`. It scores the caller’s current referral summaries separately from Bilt and drops events seven days after they end.
 - `supabase/migrations/0002_referrals.sql` defines private invitation records and authenticated RPCs. Applied in Wave S after dry run. Verified role grants.
-- `src/components/FriendsSheet.tsx` lists friends’ active posts and Going plans. `src/state/useBookmarks.ts` stores device bookmarks for FlyerCard and ProfileSheet independently of RSVPs.
+- `src/components/FriendsSheet.tsx` lists friends’ active posts and Going plans.
+- `src/components/DiscoverySheet.tsx` handles focus and layout for Friends and For You. Panels share Escape handling through `src/state/useEscape.ts`.
+- `src/state/useBookmarks.ts` and `useNightPlan.ts` use `useSavedRows.ts` for device storage. Each list keeps its own key and parser.
 - `src/components/DiscoveryControls.tsx` filters visible flyers by text, neighborhood and vibe. `ForYou.tsx` ranks three filtered picks using `src/lib/recommendations.ts`.
 - `src/main.tsx` — React entry.
-- `src/App.tsx` — Map screen. Owns selection, deep link (`?flyer=`), filters, posting, map picking, crawl panel, banners, profile, and toasts.
+- `src/App.tsx` — Map screen. Indexes RSVP counts and attendance by flyer. Owns selection, deep link (`?flyer=`), filters, posting, map picking, crawl panel, banners, profile, and toasts.
 - `src/state/useFlyerData.ts` — Loads all data, refetches on backend events, ticks `now` every 60 s.
 - `src/state/useLocation.ts` — GPS origin with the Midtown fallback.
 - `src/components/FlyerMap.tsx`, `FlyerPin.tsx`, `FlyerCard.tsx`, `Avatar.tsx` — Map, stacked pins with category icons, PinChooser and event card with neighborhood offers.
@@ -47,8 +49,8 @@ Flyer combines a live NYC event map, social planning and creator tools. Producti
 - `netlify/functions/lib/jobs.ts` — Concurrent source reads, deduplication by URL and seven-day expiry cutoffs.
 - `netlify/functions/lib/sources/{index,string}.ts` — Source registry and optional String search and extraction.
 - `netlify/functions/lib/sources/nycPermits.ts` — NYC Open Data client, New York time conversion and GeoSearch lookups.
-- `netlify/functions/lib/normalize.ts` — Converts eligible events to web flyers.
-- `src/lib/geo.ts` — Map style URL, fallback location, distance math.
+- `netlify/functions/lib/normalize.ts` — Converts eligible events to web flyers. Shares URL validation, NYC bounds and time limits with source adapters.
+- `src/lib/geo.ts` — Map style URL, fallback location, distance math and the 1,200-meter walking radius.
 - `src/lib/types.ts` — Shared types. They mirror the Postgres schema.
 - `netlify.toml` — Build, functions folder, `/api/*` redirect.
 

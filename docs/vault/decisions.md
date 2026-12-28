@@ -2,6 +2,11 @@
 
 Architecture decision log. Newest first. Copy `_templates/decision.md`.
 
+- **2026-12-28 | Derive attendance from one RSVP snapshot**
+  - `FlyerSession` builds counts, personal attendance and friend attendance together when RSVPs, friends or the current user change.
+  - Cards, passes, crawls and upcoming events reuse those lookups. This keeps them consistent during optimistic updates and rollbacks.
+  - Keep bookmarks and manual plans independent of RSVPs. Share persistence through `useSavedRows` while preserving separate keys and validation.
+
 - **2026-12-12 | "Bilt events" and "My passes" are narrowing filters**
   - Bilt events are boosted flyers (Drops) and crawl stops (covered by a Crawl Pass). My passes are events covered by a bought pass while I am going, the same rule as the card's PassTicket.
   - Both narrow like "walk" and "neighbors" (AND), so they combine with the time filters. See `src/lib/filters.ts` and `src/App.tsx` (`biltIds`, `paidIds`).
