@@ -1,3 +1,4 @@
+import { useEscape } from '../state/useEscape.ts'
 import { useEffect, useRef } from 'react'
 import { distanceMeters, type LngLat } from '../lib/geo.ts'
 import { recommendFlyers } from '../lib/recommendations.ts'
@@ -27,13 +28,7 @@ export function ForYou({ flyers, preferredVibes, neighborGoingIds, origin, sourc
     }
   }, [])
 
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [onClose])
+  useEscape(onClose)
 
   function toggle(vibe: Vibe) {
     const next = new Set(preferredVibes)

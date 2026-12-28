@@ -50,6 +50,11 @@ export function nightKey(d: Date): string {
   return `${night.getUTCFullYear()}-${pad2(night.getUTCMonth() + 1)}-${pad2(night.getUTCDate())}`
 }
 
+export function flyerOccurrence(flyer: Flyer, now: Date) {
+  // Seed and demoCatalog share the 02 UUID namespace and move their times each rehearsal.
+  return /^00000000-0000-4000-8000-02\d{10}$/.test(flyer.id) ? nightKey(now) : flyer.starts_at
+}
+
 export function formatClock(d: Date): string {
   const { hour, minute } = nyDateParts(d)
   const suffix = hour < 12 ? 'am' : 'pm'

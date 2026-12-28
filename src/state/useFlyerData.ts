@@ -129,17 +129,19 @@ export function useFlyerData(): FlyerData {
     ])
     if (isCancelled()) return
     friendIdsRef.current = fr
-    flyersRef.current = f
-    rsvpsRef.current = r
     setMe(m)
     setUsers(u)
     setFriendIds(fr)
-    setAllFlyers(f)
-    setRsvps(r)
+    applyFlyers(f, false)
+    applyRsvps(r, false)
     setVisits(history)
     setCrawls(c.crawls)
     setStops(c.stops)
-  }, [backend])
+  }, [backend, applyFlyers, applyRsvps])
+
+  const refresh = useCallback(async () => {
+    await Promise.all([fetchRsvps(), fetchFlyers(), fetchCrawls()])
+  }, [fetchRsvps, fetchFlyers, fetchCrawls])
 
   useEffect(() => {
     // Local flag per effect run, so a StrictMode first run cannot apply its load.
@@ -157,7 +159,7 @@ export function useFlyerData(): FlyerData {
       loadedRef.current = true
       setLoaded(true)
       if (!missedEvent) return
-      Promise.all([fetchRsvps(), fetchFlyers(), fetchCrawls()]).catch(logRefetchError)
+      refresh().catch(logRefetchError)
     }
     initialLoad().catch(logRefetchError)
     const onEvent = (e: BackendEvent): void => {
@@ -178,11 +180,7 @@ export function useFlyerData(): FlyerData {
       unsubscribe()
       clearInterval(timer)
     }
-  }, [backend, loadAll, fetchRsvps, fetchFlyers, fetchCrawls])
-
-  const refresh = useCallback(async () => {
-    await Promise.all([fetchRsvps(), fetchFlyers(), fetchCrawls()])
-  }, [fetchRsvps, fetchFlyers, fetchCrawls])
+  }, [backend, loadAll, fetchRsvps, fetchFlyers, fetchCrawls, refresh])
 
   const replaceMine = useCallback((isMine: (r: Rsvp) => boolean, rows: Rsvp[]) => {
     const next = [...rsvpsRef.current.filter((r) => !isMine(r)), ...rows]
@@ -194,8 +192,8 @@ export function useFlyerData(): FlyerData {
     async (flyerId: string, status: RsvpStatus | null) => {
       const myId = me?.id
       if (!myId) throw new Error('Not signed in')
-      const prevRow = rsvpsRef.current.find((r) => r.user_id === myId && r.flyer_id === flyerId)
       const isMine = (r: Rsvp): boolean => r.user_id === myId && r.flyer_id === flyerId
+      const prevRow = rsvpsRef.current.find(isMine)
       const optimistic: Rsvp[] = status
         ? [{ user_id: myId, flyer_id: flyerId, status, created_at: nowFor(backend).toISOString() }]
         : []

@@ -1,6 +1,6 @@
 import type { BiltPartner } from './bilt.ts'
 import type { LngLat } from './geo.ts'
-import { distanceMeters } from './geo.ts'
+import { distanceMeters, WALK_RADIUS_M } from './geo.ts'
 import { formatClock, isActive } from './time.ts'
 import type { Flyer } from './types.ts'
 
@@ -8,7 +8,7 @@ import type { Flyer } from './types.ts'
 const MS_PER_MIN = 60_000
 export const PRE_LEG_MIN_LEAD = 45
 export const PRE_LEG_OFFSET_MIN = 75
-export const WALK_RADIUS_M = 1200
+export { WALK_RADIUS_M }
 
 export interface StitchedNight {
   flyerId: string
@@ -45,7 +45,7 @@ export function stitchNightOut(flyer: Flyer, offers: readonly BiltPartner[], now
     partnerAt: partnerAt.toISOString(),
     partnerTimeLabel,
     flyerTimeLabel,
-    suggestLyft: distanceMeters(origin, { lng: flyer.lng, lat: flyer.lat }) > WALK_RADIUS_M,
+    suggestLyft: distanceMeters(origin, flyer) > WALK_RADIUS_M,
     summaryText,
   }
 }

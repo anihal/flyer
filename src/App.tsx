@@ -43,7 +43,7 @@ import type { BiltItemType } from './lib/bilt.ts'
 import { DemoCheckoutSheet } from './components/DemoCheckoutSheet.tsx'
 import { PassTicket } from './components/PassTicket.tsx'
 import type { LngLat } from './lib/geo.ts'
-import type { Crawl, CrawlStop, Flyer, Rsvp, Vibe } from './lib/types.ts'
+import type { Crawl, CrawlStop, Flyer, Vibe } from './lib/types.ts'
 import type { LastEvent } from './state/useFlyerData.ts'
 import { WALK_RADIUS_M, applyFilters } from './lib/filters.ts'
 import type { FilterId } from './lib/filters.ts'
@@ -106,16 +106,12 @@ function stripBiltReturn(itemType: BiltItemType): void {
 
 interface DemoCheckout { itemType: BiltItemType; id: string; title: string }
 
-function isGoing(rsvps: Rsvp[], meId: string | null, flyerId: string): boolean {
-  return rsvps.some((r) => r.flyer_id === flyerId && r.user_id === meId && r.status === 'going')
-}
-
 // Stops of one crawl in route order, with the active ones resolved to their flyers.
-function crawlRoute(crawl: Crawl | undefined, stops: CrawlStop[], flyers: Flyer[], now: Date): { stops: CrawlStop[]; active: Flyer[] } {
+function crawlRoute(crawl: Crawl | undefined, stops: CrawlStop[], flyers: Flyer[]): { stops: CrawlStop[]; active: Flyer[] } {
   if (!crawl) return { stops: [], active: [] }
   const mine = stops.filter((s) => s.crawl_id === crawl.id).sort((a, b) => a.position - b.position)
   const byId = new Map(flyers.map((f) => [f.id, f]))
-  const active = mine.map((s) => byId.get(s.flyer_id)).filter((f): f is Flyer => f !== undefined && isActive(f, now))
+  const active = mine.map((s) => byId.get(s.flyer_id)).filter((f): f is Flyer => f !== undefined)
   return { stops: mine, active }
 }
 
@@ -250,7 +246,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
   const [panel, setPanel] = useState<'search' | 'picks' | 'friends' | 'night' | null>(resume === 'friends' ? 'friends' : null)
   const [discovery, setDiscovery] = useState(EMPTY_DISCOVERY)
   const [preferredVibes, setPreferredVibes] = useState(new Set<Vibe>())
-  const hasSponsors = data.flyers.some(f => isSponsored(f.id) && isActive(f, data.now))
+  const hasSponsors = data.flyers.some(f => isSponsored(f.id))
   if (!hasSponsors && discovery.sponsoredOnly) setDiscovery({ ...discovery, sponsoredOnly: false })
   const searching = Boolean(discovery.sponsoredOnly || discovery.text.trim() || discovery.neighborhood || discovery.vibes.size)
   const [filters, setFilters] = useState<ReadonlySet<FilterId>>(new Set())
@@ -297,23 +293,25 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
   // Read once on mount. It never polls the Bilt MCP (60 calls/min limit).
   const [bilt] = useState(loadBiltMemberContext)
 
-  const goingCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const r of data.rsvps) {
-      if (r.status === 'going') counts.set(r.flyer_id, (counts.get(r.flyer_id) ?? 0) + 1)
+  const meId = data.me?.id ?? null
+  const { goingCounts, myGoingIds, neighborGoingIds } = useMemo(() => {
+    const goingCounts = new Map<string, number>()
+    const myGoingIds = new Set<string>()
+    const neighborGoingIds = new Set<string>()
+    const friends = new Set(data.friendIds)
+    for (const { status, flyer_id, user_id } of data.rsvps) {
+      if (status !== 'going') continue
+      goingCounts.set(flyer_id, (goingCounts.get(flyer_id) ?? 0) + 1)
+      if (user_id === meId) myGoingIds.add(flyer_id)
+      if (friends.has(user_id)) neighborGoingIds.add(flyer_id)
     }
-    return counts
-  }, [data.rsvps])
-
-  const neighborGoingIds = useMemo(
-    () => new Set(data.rsvps.filter((r) => r.status === 'going' && data.friendIds.includes(r.user_id)).map((r) => r.flyer_id)),
-    [data.rsvps, data.friendIds],
-  )
+    return { goingCounts, myGoingIds, neighborGoingIds }
+  }, [data.rsvps, data.friendIds, meId])
   const biltIds = useMemo(() => new Set(data.stops.map((s) => s.flyer_id)), [data.stops])
   // A pass shows on its events only while I am going, so the filter follows the same rule.
   const paidIds = useMemo(
-    () => new Set(Object.keys(demoPaid).filter((id) => isGoing(data.rsvps, data.me?.id ?? null, id))),
-    [demoPaid, data.rsvps, data.me],
+    () => new Set(Object.keys(demoPaid).filter((id) => myGoingIds.has(id))),
+    [demoPaid, myGoingIds],
   )
   const visible = useMemo(
     () => narrowFlyers(applyFilters(data.flyers, filters, data.now, origin, neighborGoingIds, biltIds, paidIds), discovery),
@@ -336,9 +334,8 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
   }
 
   const selected = data.flyers.find((f) => f.id === selectedId) ?? null
-  const meId = data.me?.id ?? null
   const { savedFlyers, toggleSaved, memoryOnly } = useBookmarks(meId, data.flyers, data.now)
-  const selectedGoing = selected !== null && isGoing(data.rsvps, meId, selected.id)
+  const selectedGoing = selected !== null && myGoingIds.has(selected.id)
 
   const nightPlan = useNightPlan(getBackend().mode, meId, data.now, data.flyers)
   const inPlan = panel === 'night'
@@ -360,7 +357,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
   // Only Tony's local rehearsal has a crew. Show the pending state before Alex replies.
   const waitingForAlex = crew?.list().filter(row => row.status === 'pending').map(row => row.userId)
   const demoReply = waitingForAlex?.includes(ALEX_ID) && waitingForAlex.includes(PAULIE_ID)
-    && isGoing(data.rsvps, meId, BAR_ID)
+    && myGoingIds.has(BAR_ID)
   useEffect(() => {
     if (!crew || !demoReply) return
     const timer = window.setTimeout(() => {
@@ -395,7 +392,7 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
 
   const [crawlId, setCrawlId] = useState<string | null>(typeof resume === 'object' ? resume.crawlId : null)
   const crawl = data.crawls.find((c) => c.id === crawlId) ?? data.crawls[0]
-  const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers, data.now), [crawl, data.stops, data.flyers, data.now])
+  const route = useMemo(() => crawlRoute(crawl, data.stops, data.flyers), [crawl, data.stops, data.flyers])
   // Only refit when the itinerary changes, so RSVP updates and the minute tick preserve panning.
   const routeFlyers = inPlan ? planFlyers : route.active
   const routeKey = routeFlyers.map(f => `${f.id}:${f.lng}:${f.lat}`).join(',')
@@ -408,15 +405,15 @@ function FlyerSession({ onLogin, invite, setInvite, resume }: {
     const ids = inPlan ? planFlyers.map(f => f.id) : route.stops.map(s => s.flyer_id)
     return new Map(ids.map((id, i) => [id, i + 1]))
   }, [inPlan, planFlyers, route.stops])
-  const crawlJoined = route.active.length > 0 && route.active.every((f) => isGoing(data.rsvps, meId, f.id))
+  const crawlJoined = route.active.length > 0 && route.active.every((f) => myGoingIds.has(f.id))
   const selectedStop = selected && data.stops.find((s) => s.flyer_id === selected.id)
   const selectedCrawlTitle = selectedStop && data.crawls.find((c) => c.id === selectedStop.crawl_id)?.title
 
   const upcoming = useMemo(
     () => data.flyers
-      .filter((f) => isActive(f, data.now) && isGoing(data.rsvps, meId, f.id))
+      .filter((f) => myGoingIds.has(f.id))
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)),
-    [data.flyers, data.rsvps, data.now, meId],
+    [data.flyers, myGoingIds],
   )
 
   useEffect(() => {

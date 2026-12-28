@@ -1,34 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { useSavedRows } from './useSavedRows.ts'
 import {
   activeDinnerIds, activePlan, dinnerKey, nightPlanKey, parseDinners, parseNightPlan, togglePlannedNight, toggleSavedDinner,
 } from '../lib/nightPlan.ts'
 import type { StitchedNight } from '../lib/nightStitcher.ts'
 import type { Flyer } from '../lib/types.ts'
-
-function useSavedRows<T>(key: string | null, parse: (raw: string | null) => T[]) {
-  function load() {
-    try {
-      return { key, rows: parse(key ? localStorage.getItem(key) : null), memoryOnly: false }
-    } catch {
-      return { key, rows: [], memoryOnly: true }
-    }
-  }
-
-  const [state, setState] = useState(load)
-  if (key !== state.key) setState(load())
-
-  function save(rows: T[]) {
-    if (!key) return
-    try {
-      localStorage.setItem(key, JSON.stringify(rows))
-      setState({ key, rows, memoryOnly: false })
-    } catch {
-      setState({ key, rows, memoryOnly: true })
-    }
-  }
-
-  return [state.rows, save, state.memoryOnly] as const
-}
 
 export function useNightPlan(mode: 'local' | 'supabase', userId: string | null, now: Date, flyers: readonly Flyer[]) {
   const [saved, savePlan] = useSavedRows(userId && nightPlanKey(mode, userId), parseNightPlan)

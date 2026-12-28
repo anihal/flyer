@@ -1,11 +1,11 @@
-import { distanceMeters } from './geo.ts'
+import { distanceMeters, WALK_RADIUS_M } from './geo.ts'
 import type { LngLat } from './geo.ts'
 import { isActive, isHappeningNow, isStartingSoon } from './time.ts'
 import type { Flyer } from './types.ts'
 
 export type FilterId = 'now' | 'soon' | 'walk' | 'neighbors' | 'bilt' | 'paid'
 
-export const WALK_RADIUS_M = 1200
+export { WALK_RADIUS_M }
 
 export function applyFilters(
   flyers: Flyer[],
@@ -27,7 +27,7 @@ export function applyFilters(
         const match = (active.has('now') && isHappeningNow(f, now)) || (active.has('soon') && isStartingSoon(f, now))
         if (!match) return false
       }
-      if (active.has('walk') && distanceMeters(origin, { lng: f.lng, lat: f.lat }) > WALK_RADIUS_M) return false
+      if (active.has('walk') && distanceMeters(origin, f) > WALK_RADIUS_M) return false
       if (active.has('neighbors') && !neighborGoingIds.has(f.id)) return false
       if (active.has('bilt') && !f.boosted && !biltIds.has(f.id)) return false
       if (active.has('paid') && !paidIds.has(f.id)) return false

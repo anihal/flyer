@@ -1,5 +1,5 @@
 import { VinylClub } from './VinylClub.tsx'
-import { useEffect, useRef } from 'react'
+import { useEscape } from '../state/useEscape.ts'
 import type { FocusEvent, ReactNode } from 'react'
 import type { BiltMemberContext } from '../lib/bilt.ts'
 import { neighborhoodBadges } from '../lib/rewards.ts'
@@ -32,20 +32,7 @@ interface ProfileSheetProps {
 export function ProfileSheet({ hosting, referrals, now, me, streak, nightsOut, goingFlyers, planCount, onOpenPlan, upcoming, savedFlyers, memoryOnly, onSelectSaved, bilt, onLogout, onRename, onClose }: ProfileSheetProps) {
   const badges = neighborhoodBadges(goingFlyers)
 
-  // A ref keeps the key listener bound once, even when the parent passes a new onClose each render.
-  const onCloseRef = useRef(onClose)
-
-  useEffect(() => {
-    onCloseRef.current = onClose
-  })
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  useEscape(onClose)
 
   async function onNameBlur(e: FocusEvent<HTMLInputElement>) {
     const input = e.currentTarget

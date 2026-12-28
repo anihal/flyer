@@ -1,3 +1,4 @@
+import { useEscape } from '../state/useEscape.ts'
 import { useEffect, useRef } from 'react'
 import type { FriendActivity } from '../lib/friendActivity.ts'
 import { formatWindow } from '../lib/time.ts'
@@ -23,13 +24,7 @@ export function FriendsSheet({ rows, flyers, users, now, onClose, onSelect }: Fr
     }
   }, [])
 
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [onClose])
+  useEscape(onClose)
 
   const byId = new Map(flyers.map(f => [f.id, f]))
   const friends = new Map(users.map(u => [u.id, u]))

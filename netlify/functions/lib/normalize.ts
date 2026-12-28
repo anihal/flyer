@@ -1,10 +1,10 @@
 import type { Flyer, Vibe } from '../../../src/lib/types.ts'
 import type { RawEvent } from './sources/types.ts'
 
-const TONIGHT_HORIZON_H = 12
-const MAX_DURATION_H = 12
-const DEFAULT_DURATION_H = 3
 const HOUR_MS = 3_600_000
+export const TONIGHT_HORIZON_MS = 12 * HOUR_MS
+export const MAX_DURATION_MS = 12 * HOUR_MS
+const DEFAULT_DURATION_MS = 3 * HOUR_MS
 const NYC = { south: 40.47, north: 40.93, west: -74.27, east: -73.68 }
 
 const keywords: readonly [RegExp, Vibe][] = [
@@ -30,22 +30,26 @@ function normalizeTitle(title: string): string {
   return Array.from(formatted).slice(0, 80).join('').trimEnd()
 }
 
-function isWebUrl(url: string): boolean {
-  return url.length <= 2048 && /^https?:\/\//i.test(url) && URL.canParse(url)
+export function inNycBounds(lat: number, lng: number): boolean {
+  return Number.isFinite(lat) && lat >= NYC.south && lat <= NYC.north
+    && Number.isFinite(lng) && lng >= NYC.west && lng <= NYC.east
+}
+
+export function isWebUrl(url: unknown): url is string {
+  return typeof url === 'string' && url.length <= 2048 && /^https?:\/\//i.test(url) && URL.canParse(url)
 }
 
 export function normalizeEvent(raw: RawEvent, now: Date): Omit<Flyer, 'id' | 'created_by'> | null {
   const { lat, lng } = raw
-  if (lat === null || !Number.isFinite(lat) || lat < NYC.south || lat > NYC.north) return null
-  if (lng === null || !Number.isFinite(lng) || lng < NYC.west || lng > NYC.east) return null
+  if (lat === null || lng === null || !inNycBounds(lat, lng)) return null
   if (!isWebUrl(raw.url) || raw.startsAt.length > 64 || (raw.endsAt?.length ?? 0) > 64) return null
 
   const start = Date.parse(raw.startsAt)
-  const end = raw.endsAt === null ? start + DEFAULT_DURATION_H * HOUR_MS : Date.parse(raw.endsAt)
+  const end = raw.endsAt === null ? start + DEFAULT_DURATION_MS : Date.parse(raw.endsAt)
   const current = now.getTime()
   if (![start, end, current].every(Number.isFinite)) return null
-  if (end <= current || start > current + TONIGHT_HORIZON_H * HOUR_MS) return null
-  if (end <= start || end - start > MAX_DURATION_H * HOUR_MS) return null
+  if (end <= current || start > current + TONIGHT_HORIZON_MS) return null
+  if (end <= start || end - start > MAX_DURATION_MS) return null
 
   const title = normalizeTitle(raw.title)
   if (!title) return null
@@ -58,7 +62,7 @@ export function normalizeEvent(raw: RawEvent, now: Date): Omit<Flyer, 'id' | 'cr
     address: raw.address?.slice(0, 500) ?? null,
     starts_at: new Date(start).toISOString(),
     ends_at: new Date(end).toISOString(),
-    image_url: raw.imageUrl && isWebUrl(raw.imageUrl) ? raw.imageUrl : null,
+    image_url: isWebUrl(raw.imageUrl) ? raw.imageUrl : null,
     source: 'web',
     source_url: raw.url,
     boosted: false,

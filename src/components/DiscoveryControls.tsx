@@ -1,3 +1,4 @@
+import { useEscape } from '../state/useEscape.ts'
 import { useEffect, useRef } from 'react'
 import type { DiscoveryQuery } from '../lib/discovery.ts'
 import { VIBES, type Vibe } from '../lib/types.ts'
@@ -19,16 +20,10 @@ export function DiscoveryControls({ query, neighborhoods, count, hasSponsors, on
     search.current?.focus()
   }, [])
 
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [onClose])
+  useEscape((event) => {
+    event.preventDefault()
+    onClose()
+  })
 
   function toggleVibe(vibe: Vibe) {
     const vibes = new Set(query.vibes)

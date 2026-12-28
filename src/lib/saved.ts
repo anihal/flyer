@@ -1,4 +1,4 @@
-import { isActive, nightKey } from './time.ts'
+import { flyerOccurrence, isActive } from './time.ts'
 import type { Flyer } from './types.ts'
 
 const LIMIT = 200
@@ -24,19 +24,13 @@ export function parseSaved(raw: string | null): Bookmark[] {
   }
 }
 
-function occurrence(flyer: Flyer, tonight: string) {
-  // Seed and demoCatalog share the 02 UUID namespace and move their times each rehearsal.
-  return /^00000000-0000-4000-8000-02\d{10}$/.test(flyer.id) ? tonight : flyer.starts_at
-}
-
 export function activeSaved(records: Bookmark[], flyers: Flyer[], now: Date) {
-  const tonight = nightKey(now)
   const saved = new Map(records.map((row) => [row.id, row.occurrence]))
-  return flyers.filter((f) => saved.get(f.id) === occurrence(f, tonight) && isActive(f, now))
+  return flyers.filter((f) => saved.has(f.id) && isActive(f, now) && saved.get(f.id) === flyerOccurrence(f, now))
 }
 
 export function toggleBookmark(records: Bookmark[], flyer: Flyer, now: Date) {
-  const stamp = occurrence(flyer, nightKey(now))
+  const stamp = flyerOccurrence(flyer, now)
   const rest = records.filter((row) => row.id !== flyer.id)
   if (!isActive(flyer, now) || records.some((row) => row.id === flyer.id && row.occurrence === stamp)) return rest
   return [{ id: flyer.id, occurrence: stamp }, ...rest].slice(0, LIMIT)

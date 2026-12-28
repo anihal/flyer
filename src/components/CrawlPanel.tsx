@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEscape } from '../state/useEscape.ts'
+import { useState } from 'react'
 import type { Crawl, CrawlStop, Flyer } from '../lib/types.ts'
 import { formatClock, isActive } from '../lib/time.ts'
 
@@ -22,13 +23,7 @@ export function CrawlPanel({ crawl, crawls, onChangeCrawl, stops, flyers, now, j
   const byId = new Map(flyers.map((f) => [f.id, f]))
   const sorted = [...stops].sort((a, b) => a.position - b.position)
 
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [onClose])
+  useEscape(onClose)
 
   async function join() {
     setPending(true)
